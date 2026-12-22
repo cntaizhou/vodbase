@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+import httpx
+
+from models.catalog import strip_unicom_prefix
+from models.store import mask_key, provider_base, provider_keys
+
+
+class ModelCallError(RuntimeError):
+    pass
+
+
+def _headers(provider: str, key: str) -> dict[str, str]:
+    if provider == "vidu":
+        return {"Authorization": f"Token {key}", "Content-Type": "application/json"}
+    if provider == "google":
+        return {"x-goog-api-key": key, "Content-Type": "application/json"}
+    if provider == "anthropic":
+        return {
+            "Authorization": f"Bearer {key}",
+            "anthropic-version": "2026-10-21",
+            "content-type": "application/json",
+        }
+    return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+
+
+def chat(provider: str, model: dict[str, Any], messages: list[dict[str, str]], timeout: float = 90) -> dict[str, Any]:
+    keys = provider_keys(provider)
+    if not keys:
+        raise ModelCallError(f"{provider} 没有可用密钥")
+    call_id = model.get("call_id") or ""
+    if provider == "unicom":
+        call_id = strip_unicom_prefix(model["id"])
+    if not call_id:
+        raise ModelCallError(f"{model['id']} 的调用 ID 待核对，未调用")
+    last_error = ""
+    started = time.time()
+    for key in keys:
+        try:
+            text = _chat_once(provider, call_id, key, messages, timeout)
+            return {
+                "ok": True,
+                "text": text,
+                "provider": provider,
+                "model": model["id"],
+                "call_id": call_id,
+                "key_mask": mask_key(key),
+                "elapsed_ms": int((time.time() - started) * 1000),
+            }
+        except Exception as exc:  # noqa: BLE001
+            last_error = str(exc)
+            continue
+    raise ModelCallError(last_error or "调用失败")
+
+
+def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, str]], timeout: float) -> str:
+    base = provider_base(provider).rstrip("/")
+    with httpx.Client(timeout=timeout) as client:
+        if provider in {"unicom", "deepseek", "volcengine", "openai"}:
+            path = "/v1/chat/completions" if provider == "unicom" else "/chat/completions"
+            if provider == "openai" and not base.endswith("/v1"):
+                path = "/v1/chat/completions"
+            url = base + path if not (provider == "openai" and base.endswith("/v1") and path.startswith("/v1")) else base + "/chat/completions"
+            if provider == "unicom":
+                url = base + "/v1/chat/completions"
+            elif provider == "openai":
+                url = (base if base.endswith("/v1") else base + "/v1") + "/chat/completions"
+            else:
+                url = base + "/chat/completions"
+            payload = {"model": call_id, "messages": messages, "temperature": 0.7}
+            res = client.post(url, headers=_headers(provider, key), json=payload)
+            res.raise_for_status()
+            data = res.json()
+            return data["choices"][0]["message"]["content"]
+        if provider == "anthropic":
+            url = base + "/v1/messages"
+            system = ""
+            converted = []
+            for msg in messages:
+                if msg["role"] == "system":
+                    system = msg["content"]
+                else:
+                    converted.append({"role": msg["role"], "content": msg["content"]})
+            payload = {"model": call_id, "max_tokens": 4000, "system": system, "messages": converted}
+            res = client.post(url, headers=_headers(provider, key), json=payload)
+            res.raise_for_status()
+            data = res.json()
+            return "".join(part.get("text", "") for part in data.get("content", []))
+        if provider == "google":
+            url = f"{base}/v1beta/models/{call_id}:generateContent"
+            contents = []
+            system = ""
+            for msg in messages:
+                if msg["role"] == "system":
+                    system = msg["content"]
+                else:
+                    contents.append({"role": "user" if msg["role"] == "user" else "model", "parts": [{"text": msg["content"]}]})
+            payload: dict[str, Any] = {"contents": contents}
+            if system:
+                payload["systemInstruction"] = {"parts": [{"text": system}]}
+            res = client.post(url, headers=_headers(provider, key), json=payload)
+            res.raise_for_status()
+            data = res.json()
+            parts = data["candidates"][0]["content"]["parts"]
+            return "".join(p.get("text", "") for p in parts)
+    raise ModelCallError(f"未实现的服务商 {provider}")
+
+
+def list_unicom_models() -> dict[str, Any]:
+    keys = provider_keys("unicom")
+    if not keys:
+        return {"ok": False, "reason": "没有联通密钥"}
+    base = provider_base("unicom").rstrip("/")
+    last = ""
+    for key in keys:
+        try:
+            with httpx.Client(timeout=30) as client:
+                res = client.get(base + "/v1/models", headers=_headers("unicom", key))
+                res.raise_for_status()
+                return {"ok": True, "data": res.json(), "key_mask": mask_key(key)}
+        except Exception as exc:  # noqa: BLE001
+            last = str(exc)
+    return {"ok": False, "reason": last}
+
+
+def check_unicom_text() -> dict[str, Any]:
+    keys = provider_keys("unicom")
+    if not keys:
+        return {"ok": False, "called": False, "reason": "本机没有联通密钥，没有真实调用"}
+    try:
+        result = chat(
+            "unicom",
+            {"id": "deepseek-v4-flash", "call_id": "deepseek-v4-flash"},
+            [{"role": "user", "content": "只回复：通"}],
+            timeout=40,
+        )
+        return {"ok": True, "called": True, "reply": result["text"][:80], "call_id": result["call_id"]}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "called": True, "reason": str(exc)}
+
+
+def check_unicom_video() -> dict[str, Any]:
+    keys = provider_keys("unicom")
+    if not keys:
+        return {"ok": False, "called": False, "reason": "本机没有联通密钥，没有真实调用"}
+    base = provider_base("unicom").rstrip("/")
+    model = strip_unicom_prefix("extb-prod-b/doubao-seedance-2-0-mini-260615-s")
+    last = ""
+    for key in keys:
+        try:
+            with httpx.Client(timeout=40) as client:
+                res = client.post(
+                    base + "/v1/video/generations",
+                    headers=_headers("unicom", key),
+                    json={"model": model, "prompt": "一片平静的湖面，日光缓慢移动。"},
+                )
+                body = res.text[:500]
+                if res.status_code >= 400:
+                    last = f"HTTP {res.status_code}: {body}"
+                    continue
+                data = res.json()
+                return {
+                    "ok": True,
+                    "called": True,
+                    "task_id": data.get("task_id") or data.get("id"),
+                    "status": data.get("status"),
+                    "call_id": model,
+                }
+        except Exception as exc:  # noqa: BLE001
+            last = str(exc)
+    return {"ok": False, "called": True, "reason": last or "联通视频调用失败", "call_id": model}
+
+
+def dump_safe(data: dict[str, Any]) -> str:
+    return json.dumps(data, ensure_ascii=False)

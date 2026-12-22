@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from app.db import init_db
+from app.envcheck import check_env
+from app.paths import OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
+from app.toolpath import ensure_tool_path
+from models.client import check_unicom_text, check_unicom_video, list_unicom_models
+from models.store import load_settings, public_config, save_local, load_local, save_settings, write_example
+from pipeline import project as proj
+
+HOST = "127.0.0.1"
+PORT = 8765
+
+app = FastAPI(title="千幕")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ProjectIn(BaseModel):
+    name: str = ""
+    kind: str = "promo"
+    subtype: str = "产品广告"
+    idea: str = ""
+    novel: str = ""
+    duration: int | None = None
+    style: str = ""
+    aspect: str = "16:9"
+
+
+class TextIn(BaseModel):
+    text: str
+
+
+class KeyIn(BaseModel):
+    provider: str
+    key: str
+
+
+class SettingsIn(BaseModel):
+    language: str | None = None
+    watermark_text: str | None = None
+
+
+class ExportIn(BaseModel):
+    sample: bool = True
+    watermark_text: str | None = None
+
+
+@app.on_event("startup")
+def startup() -> None:
+    ensure_tool_path()
+    ensure_dirs()
+    init_db()
+    write_example()
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    (RUNTIME / "qianmu.pid").write_text(str(os.getpid()), encoding="utf-8")
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"ok": "千幕", "phase": "第一期"}
+
+
+@app.get("/api/env")
+def env() -> dict[str, Any]:
+    return check_env()
+
+
+@app.get("/api/types")
+def types() -> dict[str, Any]:
+    return {
+        "types": [
+            {"id": "drama", "name": "剧情影像", "children": ["电影", "电视剧", "微短剧"], "phase1": True},
+            {"id": "promo", "name": "宣传广告", "children": ["商业广告", "产品广告", "企业宣传", "文旅宣传"], "phase1": True},
+            {"id": "anime", "name": "动画动漫", "children": ["动漫", "动画电影", "动画电视剧", "卡通"], "phase1": False},
+            {"id": "graphic", "name": "平面作品", "children": ["海报", "连环画"], "phase1": False},
+            {"id": "three", "name": "立体内容", "children": ["3D 角色", "场景", "产品展示"], "phase1": False},
+            {"id": "audio", "name": "声音与译制", "children": ["配音", "字幕", "多语言"], "phase1": False},
+        ]
+    }
+
+
+@app.get("/api/models")
+def models() -> dict[str, Any]:
+    return public_config()
+
+
+@app.post("/api/models/key")
+def save_key(body: KeyIn) -> dict[str, Any]:
+    data = load_local()
+    keys = data["providers"].setdefault(body.provider, {"keys": [], "enabled": True}).setdefault("keys", [])
+    value = body.key.strip()
+    if value and value not in keys:
+        keys.append(value)
+    save_local(data)
+    return public_config()
+
+
+@app.post("/api/unicom/check")
+def unicom_check() -> dict[str, Any]:
+    listed = list_unicom_models()
+    text = check_unicom_text()
+    video = check_unicom_video()
+    return {"models": listed, "text": text, "video": video}
+
+
+@app.get("/api/settings")
+def settings() -> dict[str, Any]:
+    return load_settings()
+
+
+@app.post("/api/settings")
+def update_settings(body: SettingsIn) -> dict[str, Any]:
+    data = {k: v for k, v in body.model_dump().items() if v is not None}
+    return save_settings(data)
+
+
+@app.get("/api/projects")
+def projects() -> list[dict[str, Any]]:
+    return proj.all_projects()
+
+
+@app.post("/api/projects")
+def create(body: ProjectIn) -> dict[str, Any]:
+    return proj.create_project(body.model_dump())
+
+
+@app.get("/api/projects/{pid}")
+def read_project(pid: str) -> dict[str, Any]:
+    try:
+        return proj.project_view(pid)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+def _run(fn, pid: str, *args):
+    try:
+        fn(pid, *args)
+        return proj.project_view(pid)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/projects/{pid}/write")
+def write(pid: str) -> dict[str, Any]:
+    return _run(proj.write_plan_and_script, pid)
+
+
+@app.post("/api/projects/{pid}/script")
+def script(pid: str, body: TextIn) -> dict[str, Any]:
+    return _run(proj.save_script, pid, body.text)
+
+
+@app.post("/api/projects/{pid}/revert")
+def revert(pid: str) -> dict[str, Any]:
+    return _run(proj.revert_script, pid)
+
+
+@app.post("/api/projects/{pid}/confirm-script")
+def confirm_script(pid: str) -> dict[str, Any]:
+    return _run(proj.confirm_script, pid)
+
+
+@app.post("/api/projects/{pid}/storyboard")
+def storyboard(pid: str) -> dict[str, Any]:
+    return _run(proj.build_storyboard, pid)
+
+
+@app.post("/api/projects/{pid}/preview")
+def preview(pid: str) -> dict[str, Any]:
+    return _run(proj.render_shots, pid, True)
+
+
+@app.post("/api/projects/{pid}/confirm-preview")
+def confirm_preview(pid: str) -> dict[str, Any]:
+    return _run(proj.confirm_preview, pid)
+
+
+@app.post("/api/projects/{pid}/generate")
+def generate(pid: str) -> dict[str, Any]:
+    return _run(proj.render_shots, pid, False)
+
+
+@app.post("/api/projects/{pid}/confirm-film")
+def confirm_film(pid: str) -> dict[str, Any]:
+    return _run(proj.confirm_film, pid)
+
+
+@app.post("/api/projects/{pid}/export")
+def export(pid: str, body: ExportIn) -> dict[str, Any]:
+    return _run(proj.export_film, pid, body.sample, body.watermark_text)
+
+
+@app.get("/media/{path:path}")
+def media(path: str):
+    target = (ROOT / path).resolve()
+    if ROOT not in target.parents and target != ROOT:
+        raise HTTPException(403, "不能读取开发目录以外的文件")
+    if not target.exists():
+        raise HTTPException(404, "文件不存在")
+    return FileResponse(target)
+
+
+if WEB_DIST.exists():
+    assets = WEB_DIST / "assets"
+    if assets.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+    @app.get("/{full_path:path}")
+    def spa(full_path: str):
+        target = (WEB_DIST / full_path).resolve()
+        if WEB_DIST.resolve() in target.parents and target.is_file():
+            return FileResponse(target)
+        index = WEB_DIST / "index.html"
+        if not index.exists():
+            raise HTTPException(404, "前端还没有构建")
+        return FileResponse(index)
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run("app.server:app", host=HOST, port=PORT, reload=False)
+
+
+if __name__ == "__main__":
+    main()
