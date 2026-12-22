@@ -1,0 +1,50 @@
+# 密钥和本机模型配置
+config/models.local.json
+config/*.local.json
+config/settings.local.json
+.env
+.env.*
+
+# 作品和成片
+projects/
+outputs/
+library/
+watermarks/
+trash/
+backups/
+
+# 可重装依赖和克隆
+vendor/
+.venv/
+node_modules/
+runtime/
+app/web/dist/
+app/web/node_modules/
+
+# 试跑与运行日志（开发日志单独保留）
+logs/*
+!logs/开发日志.md
+
+# SQLite
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# 用户导入与中间产物
+*.mp4
+*.mov
+*.wav
+*.mp3
+projects/**/shots/
+projects/**/versions/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 系统
+Thumbs.db
+Desktop.ini

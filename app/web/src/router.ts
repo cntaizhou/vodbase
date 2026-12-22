@@ -1,0 +1,17 @@
+import { createRouter, createWebHistory } from "vue-router";
+import Workbench from "./views/Workbench.vue";
+import CreateView from "./views/CreateView.vue";
+import ProjectView from "./views/ProjectView.vue";
+import ModelsView from "./views/ModelsView.vue";
+import SettingsView from "./views/SettingsView.vue";
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: "/", component: Workbench },
+    { path: "/create", component: CreateView },
+    { path: "/project/:id", component: ProjectView },
+    { path: "/models", component: ModelsView },
+    { path: "/settings", component: SettingsView },
+  ],
+});
