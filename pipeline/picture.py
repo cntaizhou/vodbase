@@ -52,11 +52,19 @@ def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", asp
     frame = "竖构图 9:16 电影静帧" if vertical else "横构图 16:9 电影静帧"
     if kind == "drama":
         scene = visual if len(visual) >= 4 else "室内窗边，人物侧影和安静的生活物件，低亮度"
+        upright = (
+            "相机竖直握持，画面正立。人物头部朝画面上方，身体竖直站立或端坐。"
+            "书架、门框、窗框和桌腿保持竖直，桌面保持水平。"
+            "不要把横构图旋转后放进竖画面，不要人物侧躺，不要书架横倒，不要桌面侧立。"
+            if vertical
+            else ""
+        )
         return (
-            f"{frame}，写实剧情摄影。"
+            f"{frame}，写实剧情摄影。{upright}"
             f"画面内容：{scene}。"
             "低亮度、低饱和度，侧逆光或轮廓光，浅景深，胶片颗粒。"
             "包装、招牌、屏幕、纸面、墙面和衣物都保持空白，不要印字。"
+            "信纸、信封、白纸和纸面必须是干净素面，没有笔迹、墨痕、横线、格子、模糊字迹、印章或任何书写痕迹。"
             "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标、印章、题字或字幕。"
             "不要画作品类型词，不要画品牌名。对白不要做成正脸口型特写。"
         )
@@ -115,9 +123,14 @@ def make_shot_still(
         size = "1424x800" if preview else "1920x1080"
     fallback_size = "1K" if preview else "2K"
     prompt = still_prompt(shot, brand, kind=kind, aspect=aspect)
+    extra = str(shot.get("still_prompt_extra") or "").strip()
+    if extra:
+        prompt = f"{prompt}{extra}"
     target = shot_dir / "still.png"
     try:
         result = _generate_with_size(model, prompt, target, size, fallback_size)
+        still_path = _normalize_still(Path(result["path"]), target, vertical)
+        result["path"] = str(still_path)
         log_usage(
             project_id=pid,
             provider=model["provider"],
@@ -150,6 +163,24 @@ def make_shot_still(
             detail=message[:300],
         )
         raise RuntimeError(message) from exc
+
+
+def _normalize_still(source: Path, target: Path, vertical: bool) -> Path:
+    from PIL import Image
+
+    if not source.exists() or source.stat().st_size < 1000:
+        raise RuntimeError("出图文件不完整，没有做成画面")
+    with Image.open(source) as image:
+        width, height = image.size
+        if vertical and width > height:
+            raise RuntimeError("出图是横画面，竖屏镜头没有做成")
+        if (not vertical) and height > width:
+            raise RuntimeError("出图是竖画面，横屏镜头没有做成")
+        converted = image.convert("RGB")
+        converted.save(target, "PNG")
+    if source.resolve() != target.resolve() and source.exists() and source.suffix.lower() != ".png":
+        source.unlink(missing_ok=True)
+    return target
 
 
 def _generate_with_size(model: dict[str, Any], prompt: str, target: Path, size: str, fallback_size: str) -> dict[str, Any]:

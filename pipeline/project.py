@@ -407,6 +407,18 @@ def is_type_title(text: str) -> bool:
     return is_type_or_badge(text)
 
 
+def is_black_shot(shot: dict[str, Any], kind: str = "promo") -> bool:
+    visual = str(shot.get("visual") or "")
+    if visual.startswith("黑场"):
+        return True
+    if kind == "promo":
+        return False
+    shot_type = str(shot.get("shot_type") or "")
+    if shot_type in {"文字动效", "片头片尾"}:
+        return True
+    return visual.startswith("字幕切换") or visual.startswith("片名出")
+
+
 def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
     folder = _dir(pid)
     shot_id = str(shot.get("id") or "S00")
@@ -428,7 +440,7 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
         brand = brand_from_payload(payload, str(row.get("name") or "")) if row.get("kind") == "promo" else ""
         kind = str(row.get("kind") or "promo")
         visual = str(shot.get("visual") or "")
-        black = visual.startswith("黑场")
+        black = is_black_shot(shot, kind)
         still_path = None
         still_model = ""
         still_call = ""
