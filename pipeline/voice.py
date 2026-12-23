@@ -10,7 +10,8 @@ from typing import Any
 import httpx
 
 from app.paths import ROOT, RUNTIME
-from pipeline.assemble import concat_wavs, media_duration, silence_wav
+from app.toolpath import which_tool
+from pipeline.assemble import media_duration, silence_wav
 
 GPT_ROOT = ROOT / "vendor" / "gpt-sovits"
 VOICE_DIR = ROOT / "library" / "voices"
@@ -170,6 +171,172 @@ def preview_line(text: str, dest: Path) -> dict[str, Any]:
     return synthesize(line, dest)
 
 
+def _ffmpeg() -> str:
+    return which_tool("ffmpeg") or "ffmpeg"
+
+
+def _shot_seconds(shot: dict[str, Any]) -> float:
+    return max(0.4, float(shot.get("duration") or 2.4))
+
+
+def _atempo_filter(speed: float) -> str:
+    remain = max(0.5, float(speed))
+    parts: list[str] = []
+    while remain > 2.0 + 1e-6:
+        parts.append("atempo=2.0")
+        remain /= 2.0
+    parts.append(f"atempo={remain:.5f}")
+    return ",".join(parts)
+
+
+def _fit_speech_to_limit(src: Path, dest: Path, limit: float) -> Path:
+    seconds = media_duration(src)
+    if seconds <= limit + 0.02 or limit <= 0.2:
+        return src
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [_ffmpeg(), "-y", "-i", str(src), "-filter:a", _atempo_filter(seconds / limit), str(dest)],
+        check=True,
+        capture_output=True,
+    )
+    return dest
+
+
+def _exact_silence(dest: Path, seconds: float, sample_rate: int = 32000) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anullsrc=r={sample_rate}:cl=mono",
+            "-t",
+            f"{max(0.04, seconds):.3f}",
+            "-c:a",
+            "pcm_s16le",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def _fit_mix_duration(src: Path, dest: Path, seconds: float, sample_rate: int = 32000) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-i",
+            str(src),
+            "-af",
+            f"apad=whole_dur={seconds:.3f}",
+            "-t",
+            f"{seconds:.3f}",
+            "-ac",
+            "1",
+            "-ar",
+            str(sample_rate),
+            "-c:a",
+            "pcm_s16le",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def mix_voice_timeline(shots: list[dict[str, Any]], folder: Path, spoken_wavs: dict[str, Path]) -> Path:
+    """把对白放到确认稿镜头起点。画面时长不跟着配音拉长。
+
+    一句比对白镜头长时，先接到后面的空白镜头。只有会撞上下一句对白、或超出全片时，才加快语速，不截掉字。
+    """
+    voice_dir = folder / "配音"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    starts: list[float] = []
+    cursor = 0.0
+    for shot in shots:
+        starts.append(cursor)
+        cursor += _shot_seconds(shot)
+    total = cursor
+    spoken_indexes = [index for index, shot in enumerate(shots) if str(shot.get("id") or "") in spoken_wavs]
+    events: list[tuple[float, Path]] = []
+    for pos, index in enumerate(spoken_indexes):
+        shot_id = str(shots[index].get("id") or "")
+        src = spoken_wavs[shot_id]
+        start = starts[index]
+        limit_end = starts[spoken_indexes[pos + 1]] if pos + 1 < len(spoken_indexes) else total
+        fitted = _fit_speech_to_limit(src, voice_dir / f"{shot_id}-fit.wav", max(0.2, limit_end - start))
+        events.append((start, fitted))
+    bed = voice_dir / "旁白-底.wav"
+    _exact_silence(bed, total)
+    mixed = voice_dir / "旁白.wav"
+    if not events:
+        _fit_mix_duration(bed, mixed, total)
+        return mixed
+    raw = voice_dir / "旁白-raw.wav"
+    command = [_ffmpeg(), "-y", "-i", str(bed)]
+    filters: list[str] = []
+    labels = ["[0:a]"]
+    for offset, (start, wav) in enumerate(events, start=1):
+        command.extend(["-i", str(wav)])
+        delay_ms = max(0, int(round(start * 1000)))
+        filters.append(f"[{offset}:a]adelay={delay_ms}:all=1[d{offset}]")
+        labels.append(f"[d{offset}]")
+    filters.append(
+        "".join(labels) + f"amix=inputs={1 + len(events)}:duration=first:dropout_transition=0:normalize=0[out]"
+    )
+    command.extend(
+        [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "[out]",
+            "-ac",
+            "1",
+            "-ar",
+            "32000",
+            "-c:a",
+            "pcm_s16le",
+            str(raw),
+        ]
+    )
+    subprocess.run(command, check=True, capture_output=True)
+    _fit_mix_duration(raw, mixed, total)
+    return mixed
+
+
+def remix_existing_voice(shots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
+    voice_dir = folder / "配音"
+    spoken_wavs: dict[str, Path] = {}
+    files = []
+    for shot in shots:
+        shot_id = str(shot.get("id") or "S00")
+        spoken = str(shot.get("dialogue") or shot.get("screen_caption") or "").strip()
+        dest = voice_dir / f"{shot_id}.wav"
+        duration = _shot_seconds(shot)
+        if spoken:
+            if not dest.exists() or dest.stat().st_size < 500:
+                raise RuntimeError(f"镜头 {shot_id} 的原配音不在，不能按确认稿重排时间轴")
+            spoken_wavs[shot_id] = dest
+            files.append(
+                {
+                    "id": shot_id,
+                    "text": spoken,
+                    "file": str(dest.relative_to(folder)).replace("\\", "/"),
+                    "seconds": media_duration(dest),
+                }
+            )
+        else:
+            files.append({"id": shot_id, "text": "", "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": duration})
+    mixed = mix_voice_timeline(shots, folder, spoken_wavs)
+    note = voice_dir / "说明.md"
+    note.write_text("本机配音。音色来自已放入的参考人声。文字来自确认稿旁白或对白。画面时长按确认稿和分镜，不因配音拉长。\n", encoding="utf-8")
+    return {"engine": "GPT-SoVITS", "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice()}
+
+
 def dub_shots(shots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
     status = gpt_ready()
     if not status["ready"]:
@@ -177,33 +344,21 @@ def dub_shots(shots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
     voice_dir = folder / "配音"
     voice_dir.mkdir(parents=True, exist_ok=True)
     files = []
-    parts = []
+    spoken_wavs: dict[str, Path] = {}
     for shot in shots:
         shot_id = str(shot.get("id") or "S00")
         spoken = str(shot.get("dialogue") or shot.get("screen_caption") or "").strip()
         dest = voice_dir / f"{shot_id}.wav"
-        duration = float(shot.get("duration") or 2.4)
+        duration = _shot_seconds(shot)
         if spoken:
             info = synthesize(spoken, dest)
             spoken_seconds = float(info.get("seconds") or duration)
-            if spoken_seconds > duration:
-                shot["duration"] = round(spoken_seconds + 0.15, 2)
-                duration = float(shot["duration"])
-            if spoken_seconds < duration:
-                padded = voice_dir / f"{shot_id}-pad.wav"
-                silence_wav(padded, duration - spoken_seconds)
-                mixed = voice_dir / f"{shot_id}-full.wav"
-                concat_wavs([dest, padded], mixed)
-                parts.append(mixed)
-            else:
-                parts.append(dest)
+            spoken_wavs[shot_id] = dest
             files.append({"id": shot_id, "text": spoken, "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": spoken_seconds})
         else:
             silence_wav(dest, duration)
-            parts.append(dest)
             files.append({"id": shot_id, "text": "", "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": duration})
-    mixed = voice_dir / "旁白.wav"
-    concat_wavs(parts, mixed)
+    mixed = mix_voice_timeline(shots, folder, spoken_wavs)
     note = voice_dir / "说明.md"
-    note.write_text("本机配音。音色来自已放入的参考人声。文字来自确认稿旁白或对白。\n", encoding="utf-8")
+    note.write_text("本机配音。音色来自已放入的参考人声。文字来自确认稿旁白或对白。画面时长按确认稿和分镜，不因配音拉长。\n", encoding="utf-8")
     return {"engine": "GPT-SoVITS", "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice()}
