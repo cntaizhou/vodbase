@@ -3,7 +3,7 @@
     <section class="card">
       <div class="banner">{{ envText }}</div>
       <h1>开始创作</h1>
-      <p class="muted">先选作品类型。这一期可进入宣传广告，把配音、字幕和成片补稳。</p>
+      <p class="muted">先选作品类型。这一期可进入宣传广告和微短剧。正式配音前先试听并锁定音色，字幕校对确认后才烧进画面。</p>
       <div class="grid six">
         <button v-for="item in types" :key="item.id" class="card" @click="go(item)">
           {{ item.name }}

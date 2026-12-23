@@ -61,6 +61,17 @@ class ExportIn(BaseModel):
     watermark_text: str | None = None
 
 
+class CueIn(BaseModel):
+    start: float
+    end: float
+    text: str
+
+
+class ProofreadIn(BaseModel):
+    cues: list[CueIn]
+    confirmed: bool = False
+
+
 @app.on_event("startup")
 def startup() -> None:
     ensure_tool_path()
@@ -73,7 +84,7 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "第二期"}
+    return {"ok": "千幕", "phase": "第三期"}
 
 
 @app.get("/api/env")
@@ -201,6 +212,11 @@ def voice_preview(pid: str) -> dict[str, Any]:
     return _run(proj.preview_voice, pid)
 
 
+@app.post("/api/projects/{pid}/voice-lock")
+def voice_lock(pid: str) -> dict[str, Any]:
+    return _run(proj.lock_voice, pid)
+
+
 @app.post("/api/projects/{pid}/voice")
 def voice(pid: str) -> dict[str, Any]:
     return _run(proj.formal_voice, pid)
@@ -209,6 +225,12 @@ def voice(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/subtitles")
 def subtitles(pid: str) -> dict[str, Any]:
     return _run(proj.make_subtitles, pid)
+
+
+@app.post("/api/projects/{pid}/proofread")
+def proofread(pid: str, body: ProofreadIn) -> dict[str, Any]:
+    cues = [item.model_dump() for item in body.cues]
+    return _run(proj.update_proofread, pid, cues, body.confirmed)
 
 
 @app.post("/api/projects/{pid}/assemble")

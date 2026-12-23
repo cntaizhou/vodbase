@@ -12,7 +12,7 @@
       <select v-model="subtype">
         <option v-for="item in current?.children || []" :key="item" :value="item">{{ item }}</option>
       </select>
-      <p v-if="!canEnter" class="muted">这一类作品放到主流程稳定后再做。这一期先把宣传广告主流程补稳。</p>
+      <p v-if="!canEnter" class="muted">这一类作品放到后面再做。这一期先做宣传广告和微短剧一集。</p>
       <label>作品名称</label>
       <input v-model="name" placeholder="例如：湖畔茶广告" />
       <label>想法</label>
@@ -21,7 +21,7 @@
       <textarea v-model="novel" rows="4" placeholder="也可以粘贴小说片段"></textarea>
       <label>时长（秒，可选）</label>
       <input v-model="duration" type="number" min="6" placeholder="不填则宣传广告默认 18 秒，微短剧默认 60 秒" />
-      <p class="muted">没填时长时，宣传广告默认 18 秒，微短剧默认 60 秒。画幅默认 16:9。</p>
+      <p class="muted">没填时长时，宣传广告默认 18 秒，微短剧默认 60 秒。宣传广告默认横屏，微短剧默认竖屏。</p>
       <p v-if="error" class="muted">{{ error }}</p>
       <div class="row">
         <button @click="submit" :disabled="!canEnter || busy">{{ busy ? "正在写出策划和稿" : "写出策划和稿" }}</button>
@@ -81,6 +81,8 @@ async function submit() {
         idea: idea.value,
         novel: novel.value,
         duration: duration.value ? Number(duration.value) : null,
+        aspect: typeId.value === "drama" ? "9:16" : "16:9",
+        style: typeId.value === "drama" ? "写实剧情" : "商业文字动效",
       }),
     });
     await api(`/api/projects/${created.id}/write`, { method: "POST" });

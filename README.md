@@ -2,7 +2,7 @@
 
 千幕是在本机运行的 AI 文化产业系统平台。仓库目录仍叫 `vodbase`。
 
-当前进度：第一期已通过，第二期进行中。第二期把宣传广告主流程补稳：本机配音、中文字幕时间轴、剪辑导出。不做登录、公网、宣发和海外发布。
+当前进度：第一期、第二期已通过，第三期进行中。第三期做字幕校对页和正式配音前的音色锁定，并用微短剧一集试跑。不做登录、公网、宣发和海外发布。
 
 ## 启动
 
@@ -19,16 +19,18 @@
 
 ## 这一期怎么走
 
-1. 工作台点「开始创作」，能看到全部六类。
-2. 进入宣传广告，写下想法。
+1. 工作台点「开始创作」，能看到全部六类。这一期可进入宣传广告和微短剧。
+2. 进入微短剧，写下想法。
 3. 查看并修改策划和稿，可以退回上一版。确认剧本之前，后面不能正式生成。
 4. 确认剧本后写分镜并做出试看。确认预览。
-5. 正式生成画面后，先试听配音，再正式配音。
-6. 字幕时间轴出来后先看字幕，再烧进成片。校对页放到主流程稳定后再做。
+5. 正式生成画面后，先试听配音，锁定音色后才开始正式配音。没锁定前不开始正式配音。
+6. 字幕时间轴出来后，在校对页改字、时间和断句。确认校对前，不把字幕烧进画面。确认后才烧录，再看成片。
 7. 看成片并确认。
 8. 导出样片或成片。样片可加上选定的文字水印。
 
-三处确认都会停下来等你点按钮：确认剧本、确认预览、确认成片。试听和看字幕不代替这三处。
+三处确认都会停下来等你点按钮：确认剧本、确认预览、确认成片。试听锁定和字幕校对不代替这三处。
+
+出图仍用火山 Seedream：预览 `Doubao-Seedream-5.0-flash`，正式 `Doubao-Seedream-5.5`。DeepSeek 只做文本。配音用本机 GPT-SoVITS。字幕时间轴用 FunASR。剪辑优先 ffmpeg-skill，接不通时改用本机 FFmpeg。画面不让模型画品牌字或类型词。
 
 ## 模型
 
@@ -49,15 +51,15 @@
 
 ## 许可证
 
-| 名称 | 地址 | 许可证 | 第一期用法 |
+| 名称 | 地址 | 许可证 | 这一期用法 |
 | --- | --- | --- | --- |
 | Drama Skills | https://github.com/zenstory-ai/drama-skills | MIT | 编剧方法，技能副本在 `skills/drama-skills` |
 | screenwriting-skills | https://github.com/jtydhr88/screenwriting-skills | MIT | 编剧方法，技能副本在 `skills/screenwriting-skills` |
 | Cinetic | https://github.com/Leonxlnx/cinetic | MIT | 完整套件这一期未接通，不把镜头标成已用 Cinetic 出画面 |
-| HyperFrames | https://github.com/heygen-com/hyperframes | Apache 2.0 | 第一期宣传广告画面路线，调用本机 `hyperframes render` |
+| HyperFrames | https://github.com/heygen-com/hyperframes | Apache 2.0 | 这一期画面包装路线，调用本机 `hyperframes render` |
 | ffmpeg-skill | https://github.com/kajisho5/ffmpeg-skill | MIT | 拼接、烧字幕、响度和导出。技能副本在 `skills/ffmpeg-skill`。接不通时改用本机 FFmpeg，并写进开发日志 |
-| FunASR | https://github.com/modelscope/FunASR | MIT（代码）；权重另有协议 | 中文字幕时间轴。字幕文字来自确认稿旁白或对白 |
-| GPT-SoVITS | https://github.com/bilibili/GPT-SoVITS | MIT | 本机配音。正式配音前可试听。没有可用音色时用中文说明，不假装已经配音 |
+| FunASR | https://github.com/modelscope/FunASR | MIT（代码）；权重另有协议 | 中文字幕时间轴。字幕文字来自确认稿旁白或对白，校对确认后才烧进画面 |
+| GPT-SoVITS | https://github.com/bilibili/GPT-SoVITS | MIT | 本机配音。正式配音前先试听并锁定音色。没有可用音色时用中文说明，不假装已经配音 |
 | 思源黑体 Source Han Sans CN | https://github.com/adobe-fonts/source-han-sans | SIL Open Font License 1.1 | 自带中文字体和字幕 |
 
 GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本机实际取用的代码若来自当前维护仓库，会在开发日志写明来源和版本。
