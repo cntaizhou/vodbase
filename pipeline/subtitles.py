@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -56,16 +57,79 @@ def script_cues(script: str, shots: list[dict[str, Any]]) -> list[dict[str, Any]
     return cues
 
 
+def parse_srt_time(value: str) -> float:
+    text = (value or "").strip()
+    found = re.fullmatch(r"(\d{1,2}):(\d{1,2}):(\d{1,2})[,.](\d{1,3})", text)
+    if found:
+        hours, minutes, seconds, millis = (int(found.group(1)), int(found.group(2)), int(found.group(3)), int(found.group(4).ljust(3, "0")[:3]))
+        return hours * 3600 + minutes * 60 + seconds + millis / 1000.0
+    found = re.fullmatch(r"(\d{1,2}):(\d{1,2})[,.](\d{1,3})", text)
+    if found:
+        minutes, seconds, millis = (int(found.group(1)), int(found.group(2)), int(found.group(3).ljust(3, "0")[:3]))
+        return minutes * 60 + seconds + millis / 1000.0
+    try:
+        return max(0.0, float(text.replace(",", ".")))
+    except ValueError:
+        return 0.0
+
+
+def parse_srt(text: str) -> list[dict[str, Any]]:
+    cues: list[dict[str, Any]] = []
+    blocks = [block.strip() for block in (text or "").replace("\r\n", "\n").split("\n\n") if block.strip()]
+    for block in blocks:
+        lines = [line for line in block.split("\n") if line.strip() != ""]
+        if len(lines) < 2:
+            continue
+        stamp = lines[0] if "-->" in lines[0] else (lines[1] if len(lines) > 1 else "")
+        body_start = 1 if "-->" in lines[0] else 2
+        if "-->" not in stamp:
+            continue
+        left, right = [part.strip() for part in stamp.split("-->", 1)]
+        body = "\n".join(lines[body_start:]).strip()
+        if not body:
+            continue
+        start = parse_srt_time(left)
+        end = parse_srt_time(right.split()[0])
+        if end <= start:
+            end = start + 0.4
+        cues.append({"start": round(start, 3), "end": round(end, 3), "text": body})
+    return cues
+
+
+def normalize_cues(raw: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    cues: list[dict[str, Any]] = []
+    for item in raw or []:
+        if not isinstance(item, dict):
+            continue
+        text = str(item.get("text") or "").replace("\r\n", "\n").strip()
+        if not text:
+            continue
+        try:
+            start = float(item.get("start") or 0)
+            end = float(item.get("end") or 0)
+        except (TypeError, ValueError):
+            continue
+        if end <= start:
+            end = start + 0.4
+        cues.append({"start": round(max(0.0, start), 3), "end": round(end, 3), "text": text})
+    cues.sort(key=lambda cue: (cue["start"], cue["end"]))
+    return cues
+
+
+def cues_signature(cues: list[dict[str, Any]] | None) -> list[tuple[float, float, str]]:
+    return [(float(cue["start"]), float(cue["end"]), str(cue.get("text") or "")) for cue in normalize_cues(cues)]
+
+
 def write_srt(cues: list[dict[str, Any]], dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     lines = []
     for index, cue in enumerate(cues, start=1):
-        text = str(cue.get("text") or "").strip()
+        text = str(cue.get("text") or "").replace("\r\n", "\n").strip()
         if not text:
             continue
         lines.append(str(index))
         lines.append(f"{_srt_time(float(cue['start']))} --> {_srt_time(float(cue['end']))}")
-        lines.append(text)
+        lines.extend(text.split("\n"))
         lines.append("")
     dest.write_text("\n".join(lines), encoding="utf-8")
 
@@ -150,7 +214,33 @@ def build_timeline(folder: Path, script: str, shots: list[dict[str, Any]], audio
         "file": "字幕/中文.srt",
         "asr": {k: asr_info.get(k) for k in ("text", "fallback", "reason") if k in asr_info},
         "proofread_done": False,
-        "proofread_note": "字幕校对页放到主流程稳定后再做。这一期先给出时间轴，烧录前可以先看字幕。",
+        "original_cues": [dict(cue) for cue in planned],
+        "proofread_note": "时间轴出来后，先校对字幕的字、时间和断句。确认校对前，不把字幕烧进画面。",
     }
     (subtitle_dir / "时间轴.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    (subtitle_dir / "校对前.srt").write_text(srt.read_text(encoding="utf-8"), encoding="utf-8")
+    (subtitle_dir / "校对前.json").write_text(json.dumps(planned, ensure_ascii=False, indent=2), encoding="utf-8")
+    return payload
+
+
+def save_proofread(folder: Path, cues: list[dict[str, Any]], confirmed: bool) -> dict[str, Any]:
+    subtitle_dir = folder / "字幕"
+    subtitle_dir.mkdir(parents=True, exist_ok=True)
+    planned = normalize_cues(cues)
+    if not planned:
+        raise RuntimeError("校对后的字幕是空的，请至少保留一条字幕")
+    srt = subtitle_dir / "中文.srt"
+    write_srt(planned, srt)
+    timeline_path = subtitle_dir / "时间轴.json"
+    payload: dict[str, Any] = {}
+    if timeline_path.exists():
+        payload = json.loads(timeline_path.read_text(encoding="utf-8"))
+    original = payload.get("original_cues") or payload.get("cues") or []
+    payload["cues"] = planned
+    payload["file"] = "字幕/中文.srt"
+    payload["proofread_done"] = confirmed
+    payload["proofread_changed"] = cues_signature(original) != cues_signature(planned)
+    payload["proofread_note"] = "已确认校对，可以烧进画面。" if confirmed else "字幕已改过，确认校对前不烧进画面。"
+    timeline_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    (subtitle_dir / "校对后.json").write_text(json.dumps(planned, ensure_ascii=False, indent=2), encoding="utf-8")
     return payload

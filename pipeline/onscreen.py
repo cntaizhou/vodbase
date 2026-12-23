@@ -20,7 +20,20 @@ NOTE_MARKERS = (
     "整体",
 )
 SILENT = {"", "无", "无。", "没有", "无旁白", "无对白", "无台词"}
-TYPE_OR_BADGE = {"广告", "宣传广告", "作品类型", "角标", "广告角标", "画面包装"}
+TYPE_OR_BADGE = {
+    "广告",
+    "宣传广告",
+    "作品类型",
+    "角标",
+    "广告角标",
+    "画面包装",
+    "微短剧",
+    "短剧",
+    "剧情影像",
+    "电影",
+    "电视剧",
+    "宣传片",
+}
 QUOTE = re.compile(r"[“\"「『]([^”\"」』]+)[”\"」』]")
 BEAT_HEAD = re.compile(
     r"镜头[一二三四五六七八九十\d]+[（(]?\s*(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*秒"
@@ -235,10 +248,57 @@ def parse_table_beats(script: str) -> list[dict[str, Any]]:
     return beats
 
 
+VO_LINE = re.compile(r"^\[(?:VO|画外音|旁白|对白)\]\s*(?:[^：:]{0,16}[：:])?\s*(.+)$", re.I)
+SCREEN_TAG = re.compile(r"^\[画面文字\]\s*(?:[^：:]{0,16}[：:])?\s*(.+)$")
+TIMED_LINE = re.compile(r"^[（(]\s*(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*s?\s*[）)]\s*(.*)$")
+
+
+def parse_timed_beats(script: str) -> list[dict[str, Any]]:
+    beats: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for raw in (script or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        timed = TIMED_LINE.match(line)
+        if timed:
+            if current:
+                beats.append(current)
+            visual = _clean(timed.group(3))
+            current = {
+                "start": float(timed.group(1)),
+                "end": float(timed.group(2)),
+                "screens": [],
+                "screen_raw": "",
+                "spoken": "",
+                "visual": visual,
+            }
+            continue
+        if current is None:
+            continue
+        vo = VO_LINE.match(line)
+        if vo:
+            spoken = _clean(vo.group(1))
+            current["spoken"] = "" if is_silent(spoken) else spoken
+            continue
+        screen = SCREEN_TAG.match(line)
+        if screen:
+            body = _clean(screen.group(1))
+            if body and not is_type_or_badge(body):
+                current["screens"].append(body)
+                current["screen_raw"] = "／".join(current["screens"])
+    if current:
+        beats.append(current)
+    return [beat for beat in beats if float(beat["end"]) > float(beat["start"])]
+
+
 def parse_script_beats(script: str) -> list[dict[str, Any]]:
     table = parse_table_beats(script)
     if table:
         return table
+    timed = parse_timed_beats(script)
+    if timed:
+        return timed
     text = script or ""
     heads = list(re.finditer(r"\*\*?镜头[^\n]*", text))
     if not heads:
@@ -305,6 +365,10 @@ def spoken_catalog(script: str) -> set[str]:
             lines.add(_plain(beat["spoken"]))
     for match in re.finditer(r"(旁白|对白|画外音|台词|解说)\s*[：:]\s*(.+)", script or ""):
         spoken = _clean(match.group(2))
+        if not is_silent(spoken):
+            lines.add(_plain(spoken))
+    for match in re.finditer(r"^\[(?:VO|画外音|旁白|对白)\]\s*(?:[^：:]{0,16}[：:])?\s*(.+)$", script or "", flags=re.M | re.I):
+        spoken = _clean(match.group(1))
         if not is_silent(spoken):
             lines.add(_plain(spoken))
     return {item for item in lines if item}

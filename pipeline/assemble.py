@@ -254,9 +254,41 @@ def mux_voice(video: Path, audio: Path, dest: Path) -> None:
     _set_engine("本机 FFmpeg")
 
 
+def _video_wh(path: Path) -> tuple[int, int]:
+    try:
+        raw = subprocess.check_output(
+            [
+                _ffprobe(),
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "csv=p=0:s=x",
+                str(path),
+            ],
+            text=True,
+        ).strip()
+        width_text, height_text = raw.split("x")[:2]
+        return int(width_text), int(height_text)
+    except Exception:
+        return 1920, 1080
+
+
+def _caption_size_for(width: int, height: int) -> int:
+    if height > width:
+        rendered = max(48, int(min(width, height) * 0.058))
+        return max(10, int(round(rendered * 288 / max(height, 1))))
+    return 36
+
+
 def burn_captions(src: Path, dest: Path, srt: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    width, height = _video_wh(src)
+    size = _caption_size_for(width, height)
     if skill_script("caption.py") and srt.exists():
         try:
             args = [
@@ -269,10 +301,16 @@ def burn_captions(src: Path, dest: Path, srt: Path) -> None:
                 "--lang",
                 "zh",
                 "--font-size",
-                "36",
+                str(size),
                 "--position",
                 "bottom",
+                "--max-lines",
+                "2",
+                "--wrap",
+                "phrase",
             ]
+            if height > width:
+                args.extend(["--fit-size", "on"])
             if font.exists():
                 args.extend(["--fonts-dir", str(font.parent), "--font", "Source Han Sans CN"])
             run_skill("caption.py", args)
@@ -283,7 +321,8 @@ def burn_captions(src: Path, dest: Path, srt: Path) -> None:
             pass
     srt_arg = srt.resolve().as_posix().replace(":", "\\:")
     font_arg = font.resolve().as_posix().replace(":", "\\:") if font.exists() else ""
-    style = "Fontsize=28,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=48"
+    fallback_size = 18 if height > width else 28
+    style = f"Fontsize={fallback_size},PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=48"
     if font_arg:
         vf = f"subtitles='{srt_arg}':force_style='FontName=Source Han Sans CN,{style}':fontsdir='{font.parent.resolve().as_posix().replace(':', '\\\\:')}'"
     else:

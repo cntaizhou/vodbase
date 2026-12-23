@@ -32,21 +32,42 @@ def image_model(preview: bool) -> dict[str, Any]:
     raise RuntimeError(f"预置清单里没有 {wanted}，没有出图")
 
 
-def still_prompt(shot: dict[str, Any], brand: str = "") -> str:
+TYPE_WORDS = re.compile(r"(微短剧|宣传广告|剧情影像|短剧|电影|电视剧|广告|品牌名)")
+
+
+def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", aspect: str = "16:9") -> str:
     visual = str(shot.get("visual") or "")
     visual = QUOTE.sub("", visual)
     visual = TEXT_HINT.sub("", visual)
-    visual = re.sub(r"(角标|画面文字|行动号召|广告|品牌名|标题|字幕|文字|汉字|字母|数字|商标|可读|定格)[^，。；]*", "", visual)
+    visual = TYPE_WORDS.sub("", visual)
+    if brand:
+        visual = visual.replace(brand, "")
+    title = str(shot.get("screen_title") or shot.get("subtitle") or "").strip()
+    if title:
+        visual = visual.replace(title, "")
+    visual = re.sub(r"(角标|画面文字|行动号召|广告|品牌名|标题|字幕|文字|汉字|字母|数字|商标|可读|定格|片名|片头|片尾|海报)[^，。；]*", "", visual)
     visual = visual.replace("字", "")
     visual = re.sub(r"[，。；、\s]+", "，", visual).strip("，")
+    vertical = str(aspect).replace("：", ":") in {"9:16", "9/16"}
+    frame = "竖构图 9:16 电影静帧" if vertical else "横构图 16:9 电影静帧"
+    if kind == "drama":
+        scene = visual if len(visual) >= 4 else "室内窗边，人物侧影和安静的生活物件，低亮度"
+        return (
+            f"{frame}，写实剧情摄影。"
+            f"画面内容：{scene}。"
+            "低亮度、低饱和度，侧逆光或轮廓光，浅景深，胶片颗粒。"
+            "包装、招牌、屏幕、纸面、墙面和衣物都保持空白，不要印字。"
+            "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标、印章、题字或字幕。"
+            "不要画作品类型词，不要画品牌名。对白不要做成正脸口型特写。"
+        )
     scene = visual if len(visual) >= 4 else "湖面、茶汤和清亮日光，素面茶罐与茶杯"
     return (
-        "横构图 16:9 电影静帧，写实商业摄影。"
+        f"{frame}，写实商业摄影。"
         f"画面内容：{scene}。"
         "青绿、米白、浅金色调，自然光，浅景深，产品质感清楚。"
         "包装盒、茶罐、标签、杯身、纸面和画面各处都保持空白，不要印字。"
         "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标、印章、题字或字幕。"
-        "品牌名只由后期叠字呈现，不要画进照片。"
+        "品牌名只由后期叠字呈现，不要画进照片。不要画作品类型词。"
     )
 
 
@@ -76,12 +97,24 @@ def _redact(text: str) -> str:
     return value
 
 
-def make_shot_still(pid: str, shot: dict[str, Any], preview: bool, shot_dir: Path, brand: str = "") -> dict[str, Any]:
+def make_shot_still(
+    pid: str,
+    shot: dict[str, Any],
+    preview: bool,
+    shot_dir: Path,
+    brand: str = "",
+    kind: str = "promo",
+    aspect: str = "16:9",
+) -> dict[str, Any]:
     model = image_model(preview)
     tier = "试看档" if preview else "成片档"
-    size = "1424x800" if preview else "1920x1080"
+    vertical = str(aspect).replace("：", ":") in {"9:16", "9/16"}
+    if vertical:
+        size = "800x1424" if preview else "1080x1920"
+    else:
+        size = "1424x800" if preview else "1920x1080"
     fallback_size = "1K" if preview else "2K"
-    prompt = still_prompt(shot, brand)
+    prompt = still_prompt(shot, brand, kind=kind, aspect=aspect)
     target = shot_dir / "still.png"
     try:
         result = _generate_with_size(model, prompt, target, size, fallback_size)

@@ -40,36 +40,98 @@ def _plain_text(text: str) -> str:
     return " ".join((text or "").split()).strip()
 
 
-def _wrap_title(title: str) -> str:
-    parts: list[str] = []
-    for line in (title or "").splitlines() or [title or "千幕"]:
+_BREAK_AFTER = set("，。！？；、：,.!?;:")
+
+
+def _title_chunks(title: str) -> list[str]:
+    chunks: list[str] = []
+    for line in (title or "").splitlines():
         text = line.strip()
         if not text:
             continue
-        if "，" in text and len(text) > 10:
+        if "，" in text and len(text) > 8:
             left, right = text.split("，", 1)
-            parts.append(left + "，")
+            chunks.append(left + "，")
             if right.strip():
-                parts.append(right.strip())
+                chunks.append(right.strip())
         else:
-            parts.append(text)
-    return "\n".join(parts) or "千幕"
+            chunks.append(text)
+    return chunks
+
+
+def _balance_wrap(text: str, per: int) -> list[str] | None:
+    if not text:
+        return []
+    if per <= 0 or len(text) <= per:
+        return [text]
+    if len(text) > per * 2:
+        return None
+    best: tuple[int, str, str] | None = None
+    for index in range(1, len(text)):
+        left, right = text[:index], text[index:]
+        if len(left) > per or len(right) > per:
+            continue
+        if len(left) == 1 or len(right) == 1:
+            continue
+        if right in _BREAK_AFTER or left[-1:] == "":
+            continue
+        score = abs(len(left) - len(right))
+        if left[-1] in _BREAK_AFTER:
+            score -= 4
+        if best is None or score < best[0]:
+            best = (score, left, right)
+    if not best:
+        return None
+    return [best[1], best[2]]
+
+
+def _layout_title(title: str, width: int, height: int, caption: str = "") -> tuple[str, int]:
+    chunks = _title_chunks(title)
+    if not chunks:
+        return "", 0
+    basis = min(width, height) if width and height else height
+    usable = width * 0.78
+    floor = max(28, int(basis * 0.042))
+    comfort = floor
+    budget = height * (0.46 if caption else 0.54)
+    longest = max(len(chunk) for chunk in chunks)
+    one_line = int(usable / (longest * 1.16)) if longest else int(basis * 0.11)
+    size = min(int(basis * 0.11), max(floor, one_line))
+    while size >= comfort:
+        per = max(4, int(usable / (size * 1.16)))
+        if all(len(chunk) <= per for chunk in chunks) and len(chunks) * size * 1.34 <= budget:
+            return "\n".join(chunks), size
+        size -= 2
+    size = min(int(basis * 0.11), max(comfort, one_line))
+    last_lines = chunks
+    while size >= floor:
+        per = max(4, int(usable / (size * 1.16)))
+        lines: list[str] = []
+        fits = True
+        for chunk in chunks:
+            wrapped = _balance_wrap(chunk, per)
+            if wrapped is None:
+                fits = False
+                break
+            lines.extend(wrapped)
+        if fits:
+            last_lines = lines
+            if len(lines) * size * 1.34 <= budget:
+                return "\n".join(lines), size
+        size -= 2
+    return "\n".join(last_lines), floor
+
+
+def _wrap_title(title: str, width: int = 0, size: int = 0) -> str:
+    if width and size:
+        text, _ = _layout_title(title, width, max(size, 1) * 8)
+        return text
+    return "\n".join(_title_chunks(title))
 
 
 def _title_size(title: str, width: int, height: int, caption: str = "") -> int:
-    lines = [part for part in (title or "").splitlines() if part.strip()] or [title or "千幕"]
-    size = int(height * 0.12)
-    usable = width * 0.78
-    floor = max(28, int(height * 0.042))
-    budget = height * (0.46 if caption else 0.54)
-    while size > floor:
-        per_line = max(4, int(usable / (size * 1.12)))
-        wrap_lines = sum(max(1, (len(part) + per_line - 1) // per_line) for part in lines)
-        block = wrap_lines * size * 1.34
-        if block <= budget:
-            return size
-        size -= 2
-    return floor
+    _, size = _layout_title(title, width, height, caption)
+    return size or max(28, int(min(width or height, height) * 0.042))
 
 
 def _caption_size(caption: str, height: int) -> int:
@@ -115,6 +177,7 @@ def write_composition(
     height: int,
     shot_index: int,
     still_path: Path | None = None,
+    plain: bool = False,
 ) -> Path:
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
@@ -123,21 +186,40 @@ def write_composition(
     if still_name:
         ink = "#f7f3ea"
         accent = "#f0d48a"
-    title_text = _wrap_title("\n".join(part.strip() for part in (title or "").splitlines() if part.strip()) or "千幕")
+    if plain:
+        bg = "#07090c"
+        ink = "#f7f3ea"
+        accent = "#f0d48a"
+    raw_title = "\n".join(part.strip() for part in (title or "").splitlines() if part.strip())
     caption_text = ""
     _ = subtitle
+    title_text, title_size = _layout_title(raw_title, width, height, caption_text) if raw_title else ("", 0)
     title_html = html.escape(title_text)
     sub_html = html.escape(caption_text)
     duration = max(1.5, float(seconds))
-    title_size = _title_size(title_text, width, height, caption_text)
     sub_size = _caption_size(caption_text, height)
     layout = shot_index % 4
     caption_block = f'<p id="sub">{sub_html}</p>' if caption_text else ""
+    title_block = (
+        f'<h1 id="title">{title_html}</h1>'
+        if title_text and plain
+        else (f'<h1 id="title">{title_html}</h1><div class="bar" id="bar"></div>' if title_text else "")
+    )
     copy_gap = max(28, int(height * 0.055))
     photo_block = f'<img class="photo" id="photo" src="{still_name}" alt="" />' if still_name else ""
-    shade_block = '<div class="shade" id="shade"></div>' if still_name else ""
-    wash_opacity = "0.18" if still_name else "1"
-    title_shadow = "text-shadow: 0 2px 18px rgba(0,0,0,0.72);" if still_name else ""
+    shade_block = '<div class="shade" id="shade"></div>' if still_name and (not plain or title_text) else ""
+    wash_opacity = "0" if plain else ("0.18" if still_name else "1")
+    title_shadow = "text-shadow: 0 2px 18px rgba(0,0,0,0.72);" if still_name or plain else ""
+    decor_block = (
+        ""
+        if plain
+        else """<div class="wash" id="wash"></div>
+      <div class="frame" id="frame"></div>
+      <div class="orb a" id="orbA"></div>
+      <div class="orb b" id="orbB"></div>"""
+    )
+    copy_align = "center" if plain else "flex-start"
+    copy_justify = "center" if plain else "flex-start"
     html_text = f"""<!doctype html>
 <html lang="zh-CN" style="overflow:hidden;margin:0">
 <head>
@@ -156,9 +238,9 @@ def write_composition(
     .orb {{ position: absolute; border-radius: 50%; background: {accent}; }}
     .orb.a {{ width: {int(height * 0.22)}px; height: {int(height * 0.22)}px; left: {int(width * 0.08)}px; top: {int(height * 0.12)}px; opacity: 0.22; }}
     .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.28; }}
-    .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.2)}px; bottom: {int(height * 0.1)}px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: {copy_gap}px; overflow: visible; }}
+    .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.2)}px; bottom: {int(height * 0.1)}px; display: flex; flex-direction: column; align-items: {copy_align}; justify-content: {copy_justify}; gap: {copy_gap}px; overflow: visible; }}
     .bar {{ position: relative; height: {max(16, int(height * 0.028))}px; width: {int(width * 0.26)}px; max-width: {int(width * 0.32)}px; background: {accent}; opacity: 1; transform-origin: left center; flex-shrink: 0; }}
-    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: normal; overflow-wrap: break-word; white-space: pre-line; {title_shadow} }}
+    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: keep-all; overflow-wrap: normal; white-space: pre-line; text-align: {"center" if plain else "left"}; {title_shadow} }}
     p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.95; line-height: 1.45; overflow: visible; word-break: break-word; {title_shadow} }}
     .tag {{ display: none; }}
   </style>
@@ -168,14 +250,10 @@ def write_composition(
     <div class="scene clip" data-start="0" data-duration="{duration:.2f}" data-track-index="0">
       {photo_block}
       {shade_block}
-      <div class="wash" id="wash"></div>
-      <div class="frame" id="frame"></div>
-      <div class="orb a" id="orbA"></div>
-      <div class="orb b" id="orbB"></div>
+      {decor_block}
       <div class="tag" id="tag"></div>
       <div class="copy">
-        <h1 id="title">{title_html}</h1>
-        <div class="bar" id="bar"></div>
+        {title_block}
         {caption_block}
       </div>
     </div>
@@ -184,15 +262,15 @@ def write_composition(
     window.__timelines = window.__timelines || {{}};
     var tl = gsap.timeline({{ paused: true }});
     {"tl.fromTo('#photo', { scale: 1.06 }, { scale: 1.0, duration: " + f"{duration:.2f}" + ", ease: 'none' }, 0);" if still_name else ""}
-    tl.from("#wash", {{ scale: 1.12, autoAlpha: 0.55, duration: 0.8, ease: "power2.out" }}, 0);
-    tl.from("#frame", {{ scale: 0.98, duration: 0.28, ease: "power2.out" }}, 0);
+    {"" if plain else 'tl.from("#wash", { scale: 1.12, autoAlpha: 0.55, duration: 0.8, ease: "power2.out" }, 0);'}
+    {"" if plain else 'tl.from("#frame", { scale: 0.98, duration: 0.28, ease: "power2.out" }, 0);'}
     tl.from("#tag", {{ autoAlpha: 0, duration: 0.01 }}, 0);
-    tl.from("#title", {{ y: {18 + layout * 4}, x: {-12 + layout * 6}, duration: 0.22, ease: "power3.out" }}, 0);
-    tl.fromTo("#bar", {{ scaleX: 1 }}, {{ scaleX: 1.12, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0);
+    {"tl.from('#title', { y: " + str(18 + layout * 4) + ", x: " + str(-12 + layout * 6) + ", duration: 0.22, ease: 'power3.out' }, 0);" if title_text else ""}
+    {"" if plain or not title_text else 'tl.fromTo("#bar", { scaleX: 1 }, { scaleX: 1.12, duration: Math.max(0.8, ' + f"{duration:.2f}" + ' * 0.45), ease: "power1.inOut" }, 0);'}
     {"tl.from('#sub', { y: 12, duration: 0.22, ease: 'power2.out' }, 0.08);" if caption_text else ""}
-    tl.to("#orbA", {{ x: {int(width * 0.18)}, y: {int(height * 0.08)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
-    tl.to("#orbB", {{ x: {-int(width * 0.03)}, y: {-int(height * 0.04)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
-    tl.to("#title", {{ y: -6, duration: Math.max(0.6, {duration:.2f} - 0.7), ease: "none" }}, 0.5);
+    {"" if plain else 'tl.to("#orbA", { x: ' + str(int(width * 0.18)) + ', y: ' + str(int(height * 0.08)) + ', duration: ' + f"{duration:.2f}" + ', ease: "sine.inOut" }, 0);'}
+    {"" if plain else 'tl.to("#orbB", { x: ' + str(-int(width * 0.03)) + ', y: ' + str(-int(height * 0.04)) + ', duration: ' + f"{duration:.2f}" + ', ease: "sine.inOut" }, 0);'}
+    {"tl.to('#title', { y: -6, duration: Math.max(0.6, " + f"{duration:.2f}" + " - 0.7), ease: 'none' }, 0.5);" if title_text else ""}
     window.__timelines["shot"] = tl;
   </script>
 </body>
@@ -227,9 +305,10 @@ def render_hyperframes_shot(
     preview: bool,
     shot_index: int = 0,
     still_path: Path | None = None,
+    plain: bool = False,
 ) -> dict[str, Any]:
     shot_dir = output.parent
-    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path)
+    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path, plain=plain)
     npx = which_tool("npx") or which_tool("npx.cmd") or "npx"
     quality = "draft" if preview else "standard"
     cmd = [
