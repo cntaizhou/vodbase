@@ -73,7 +73,7 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "第一期"}
+    return {"ok": "千幕", "phase": "第二期"}
 
 
 @app.get("/api/env")
@@ -194,6 +194,26 @@ def confirm_preview(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/generate")
 def generate(pid: str) -> dict[str, Any]:
     return _run(proj.render_shots, pid, False)
+
+
+@app.post("/api/projects/{pid}/voice-preview")
+def voice_preview(pid: str) -> dict[str, Any]:
+    return _run(proj.preview_voice, pid)
+
+
+@app.post("/api/projects/{pid}/voice")
+def voice(pid: str) -> dict[str, Any]:
+    return _run(proj.formal_voice, pid)
+
+
+@app.post("/api/projects/{pid}/subtitles")
+def subtitles(pid: str) -> dict[str, Any]:
+    return _run(proj.make_subtitles, pid)
+
+
+@app.post("/api/projects/{pid}/assemble")
+def assemble(pid: str) -> dict[str, Any]:
+    return _run(proj.burn_subtitles_and_assemble, pid)
 
 
 @app.post("/api/projects/{pid}/confirm-film")

@@ -12,7 +12,7 @@
       <select v-model="subtype">
         <option v-for="item in current?.children || []" :key="item" :value="item">{{ item }}</option>
       </select>
-      <p v-if="!canEnter" class="muted">这一类作品放到主流程稳定后再做。第一期先做宣传广告，或剧情影像里的微短剧一集。</p>
+      <p v-if="!canEnter" class="muted">这一类作品放到主流程稳定后再做。这一期先把宣传广告主流程补稳。</p>
       <label>作品名称</label>
       <input v-model="name" placeholder="例如：湖畔茶广告" />
       <label>想法</label>

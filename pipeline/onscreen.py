@@ -344,7 +344,25 @@ def _title_from_screens(screens: list[str], subtitle: str) -> str:
     return ""
 
 
+BADGE_CLAUSE = re.compile(
+    r"[；;，,\s]*(?:右上角)?(?:常驻)?角标[：:\s]*[“\"「『]?广告[”\"」』]?(?:常驻)?"
+)
+BADGE_LINE = re.compile(r"^(?:右上角)?(?:常驻)?角标[：:\s]*[“\"「『]?广告[”\"」』]?$")
+
+
+def strip_type_badge_text(script: str) -> str:
+    lines = []
+    for raw in (script or "").splitlines():
+        plain = re.sub(r"^[#*\-\s]+", "", raw.strip())
+        if BADGE_LINE.match(plain) or is_type_or_badge(plain):
+            continue
+        line = BADGE_CLAUSE.sub("", raw).rstrip(" ；;，,")
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def repair_script_titles(script: str, plan: str = "", idea: str = "", brand: str = "") -> str:
+    script = strip_type_badge_text(script)
     corpus = "\n".join(part for part in (script, plan, idea, brand) if part)
     lines = []
     header: list[str] = []

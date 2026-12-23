@@ -49,6 +49,29 @@
       <p>这次要生成 {{ payload.generate_plan?.shot_count || payload.storyboard?.length }} 个镜头。</p>
       <p>其中要调用模型的镜头：{{ payload.generate_plan?.model_shots ?? 0 }} 个。档位：成片档。</p>
       <button @click="generate" :disabled="busy">开始正式生成</button>
+      <video v-if="files.picture && !files.film" :src="files.picture" controls></video>
+    </section>
+
+    <section class="card" v-if="files.picture || payload.voice_status">
+      <h2>配音</h2>
+      <p v-if="voiceReason" class="muted">{{ voiceReason }}</p>
+      <p v-else class="muted">正式配音前先试听。试听用确认稿里的旁白或对白。</p>
+      <button @click="listenVoice" :disabled="busy || !files.picture">试听配音</button>
+      <audio v-if="files.voice_preview" :src="files.voice_preview" controls></audio>
+      <div class="row" style="margin-top: 10px">
+        <button @click="makeVoice" :disabled="busy || !payload.voice_preview_done">正式配音</button>
+      </div>
+      <audio v-if="files.voice" :src="files.voice" controls></audio>
+    </section>
+
+    <section class="card" v-if="payload.voice_done">
+      <h2>字幕</h2>
+      <p class="muted">字幕文字来自确认稿旁白或对白。时间轴由本机识别后对齐。校对页放到主流程稳定后再做，这一期先看字幕再烧进画面。</p>
+      <button @click="makeSubtitles" :disabled="busy">做出字幕时间轴</button>
+      <ol v-if="subtitleCues.length">
+        <li v-for="(cue, index) in subtitleCues" :key="index">{{ cue.start }}–{{ cue.end }} 秒 · {{ cue.text }}</li>
+      </ol>
+      <button v-if="payload.subtitles_ready && !files.film" @click="assembleFilm" :disabled="busy">看过字幕后烧进成片</button>
     </section>
 
     <section class="card" v-if="files.film">
@@ -85,6 +108,7 @@ type Project = {
   step: string;
   payload: Record<string, unknown>;
   files: Record<string, string>;
+  voice_status?: { ready?: boolean; reason?: string };
 };
 
 const route = useRoute();
@@ -114,15 +138,26 @@ const stepText = computed(() => {
 const userNeed = computed(() => {
   if (!payload.value.script_confirmed) return "看一遍剧本，可以改字，满意后点确认剧本";
   if (!payload.value.preview_confirmed) return "看试看画面，满意后点确认预览";
+  if (!files.value.picture) return "开始正式生成画面";
+  if (!payload.value.voice_preview_done) return "先试听配音";
+  if (!payload.value.voice_done) return "试听后开始正式配音";
+  if (!payload.value.subtitles_ready) return "做出字幕并先看一遍";
+  if (!files.value.film) return "看过字幕后烧进成片";
   if (!payload.value.film_confirmed) return "看成片，满意后点确认成片";
   return "选择水印并导出";
 });
 const nextText = computed(() => {
   if (!payload.value.script_confirmed) return "确认后才会写分镜，并且还不会正式生成";
   if (!payload.value.preview_confirmed) return "确认预览后才正式生成";
+  if (!files.value.film) return "配音和字幕做完后才能看成片";
   if (!payload.value.film_confirmed) return "确认成片后才能导出";
   return "可以导出样片或成片";
 });
+const voiceReason = computed(() => {
+  const status = (project.value as Project | null)?.voice_status || payload.value.voice_status;
+  return status && !status.ready ? String(status.reason || "") : "";
+});
+const subtitleCues = computed(() => payload.value.subtitles?.cues || []);
 const fallbackNote = computed(() => {
   const note = payload.value.plan_model?.fallback_note || payload.value.script_model?.fallback_note;
   return note ? String(note) : "";
@@ -167,6 +202,10 @@ const makeStoryboard = () => run(`/api/projects/${route.params.id}/storyboard`);
 const makePreview = () => run(`/api/projects/${route.params.id}/preview`);
 const confirmPreview = () => run(`/api/projects/${route.params.id}/confirm-preview`);
 const generate = () => run(`/api/projects/${route.params.id}/generate`);
+const listenVoice = () => run(`/api/projects/${route.params.id}/voice-preview`);
+const makeVoice = () => run(`/api/projects/${route.params.id}/voice`);
+const makeSubtitles = () => run(`/api/projects/${route.params.id}/subtitles`);
+const assembleFilm = () => run(`/api/projects/${route.params.id}/assemble`);
 const confirmFilm = () => run(`/api/projects/${route.params.id}/confirm-film`);
 const exportSample = () => run(`/api/projects/${route.params.id}/export`, { sample: true, watermark_text: watermark.value });
 const exportFilm = () => run(`/api/projects/${route.params.id}/export`, { sample: false, watermark_text: "" });
