@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import base64
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -173,6 +175,96 @@ def check_unicom_video() -> dict[str, Any]:
         except Exception as exc:  # noqa: BLE001
             last = str(exc)
     return {"ok": False, "called": True, "reason": last or "联通视频调用失败", "call_id": model}
+
+
+def generate_image(
+    provider: str,
+    model: dict[str, Any],
+    prompt: str,
+    output: str,
+    size: str = "1920x1080",
+    timeout: float = 120,
+) -> dict[str, Any]:
+    if provider != "volcengine":
+        raise ModelCallError("图片只走火山 Seedream，没有调用其他服务商")
+    keys = provider_keys(provider)
+    if not keys:
+        raise ModelCallError("火山引擎没有可用密钥，图片没有生成")
+    call_id = model.get("call_id") or ""
+    if not call_id:
+        raise ModelCallError(f"{model.get('id') or '图片模型'} 的调用 ID 待核对，未调用")
+    last_error = ""
+    started = time.time()
+    for key in keys:
+        try:
+            path = _image_once(call_id, key, prompt, output, size, timeout)
+            return {
+                "ok": True,
+                "provider": provider,
+                "model": model["id"],
+                "call_id": call_id,
+                "key_mask": mask_key(key),
+                "elapsed_ms": int((time.time() - started) * 1000),
+                "path": path,
+            }
+        except Exception as exc:  # noqa: BLE001
+            last_error = str(exc)
+            continue
+    name = str(model.get("name") or model.get("id") or "图片模型")
+    raise ModelCallError(_safe_image_error(last_error) or f"{name}（{call_id}）图片生成失败")
+
+
+def _safe_image_error(text: str) -> str:
+    value = text or ""
+    for key in provider_keys("volcengine"):
+        if key:
+            value = value.replace(key, "***")
+    return value[:240]
+
+
+def _image_once(call_id: str, key: str, prompt: str, output: str, size: str, timeout: float) -> str:
+    base = provider_base("volcengine").rstrip("/")
+    url = base + "/images/generations"
+    payload = {
+        "model": call_id,
+        "prompt": prompt,
+        "size": size,
+        "response_format": "url",
+        "watermark": False,
+    }
+    with httpx.Client(timeout=timeout) as client:
+        res = client.post(url, headers=_headers("volcengine", key), json=payload)
+        if res.status_code >= 400:
+            detail = ""
+            try:
+                body = res.json()
+                detail = str((body.get("error") or {}).get("message") or body.get("message") or "")
+            except Exception:  # noqa: BLE001
+                detail = res.text[:180]
+            raise ModelCallError(_safe_image_error(detail) or f"火山图片接口返回 {res.status_code}")
+        data = res.json()
+        items = data.get("data") or []
+        if not items:
+            raise ModelCallError("火山图片接口没有返回图片")
+        item = items[0]
+        raw = b""
+        if item.get("b64_json"):
+            raw = base64.b64decode(item["b64_json"])
+        elif item.get("url"):
+            pic = client.get(item["url"], timeout=timeout)
+            pic.raise_for_status()
+            raw = pic.content
+        if len(raw) < 1000:
+            raise ModelCallError("火山图片下载结果太小，这一张没有做成")
+        dest = Path(output)
+        if raw[:8] == b"\x89PNG\r\n\x1a\n":
+            dest = dest.with_suffix(".png")
+        elif raw[:2] == b"\xff\xd8":
+            dest = dest.with_suffix(".jpg")
+        elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+            dest = dest.with_suffix(".webp")
+        dest.write_bytes(raw)
+        return str(dest)
 
 
 def dump_safe(data: dict[str, Any]) -> str:

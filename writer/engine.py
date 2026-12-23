@@ -41,6 +41,9 @@ def call_writer(kind: str, tier: str, stage: str, prompt: str, project_id: str) 
         if not model.get("call_id") and model.get("call_id_status") == "待核对":
             errors.append(f"{model['id']} 调用 ID 待核对")
             continue
+        if "文本推理" not in (model.get("capabilities") or []):
+            errors.append(f"{model['id']} 不是文本模型")
+            continue
         if not provider_keys(model["provider"]):
             errors.append(f"{model['provider']} 没有可用密钥")
             continue

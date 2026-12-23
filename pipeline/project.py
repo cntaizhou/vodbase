@@ -15,6 +15,7 @@ from models.store import load_settings, pick_models
 from pipeline.assemble import burn_watermark, concat_clips
 from pipeline.dispatch import assign_route
 from pipeline.onscreen import align_shot_text, beat_at, brand_from_payload, parse_script_beats, repair_script_titles
+from pipeline.picture import make_shot_still
 from pipeline.render import render_hyperframes_shot
 from writer.engine import call_writer
 
@@ -349,7 +350,16 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     try:
         if route != "HyperFrames":
             raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线")
-        info = render_hyperframes_shot(output, title, subtitle, seconds, width, height, fps, preview, shot_index)
+        row = _payload(pid)
+        payload = row.get("payload") or {}
+        brand = brand_from_payload(payload, str(row.get("name") or ""))
+        still = make_shot_still(pid, shot, preview, shot_dir, brand=brand)
+        info = render_hyperframes_shot(
+            output, title, subtitle, seconds, width, height, fps, preview, shot_index, still_path=still["path"]
+        )
+        info["image_model"] = still["model"]
+        info["image_call_id"] = still["call_id"]
+        info["still"] = str(Path(still["path"]).name)
         return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
     except Exception as exc:  # noqa: BLE001
         return {"id": shot_id, "ok": False, "error": user_message(exc, "这个镜头没有做出画面")}
@@ -362,6 +372,14 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         raise RuntimeError("剧本还没有确认，后面不能正式生成")
     if not preview and not payload.get("preview_confirmed"):
         raise RuntimeError("预览还没有确认，不能正式生成")
+    folder = _dir(pid)
+    payload["script"] = repair_script_titles(
+        payload.get("script") or "",
+        payload.get("plan") or "",
+        payload.get("idea") or "",
+        brand_from_payload(payload, str(row.get("name") or "")),
+    )
+    _write(folder / "剧本.md", payload["script"])
     shots = _aligned_shots(payload, str(row.get("name") or ""))
     payload["storyboard"] = shots
     if not shots:
@@ -372,9 +390,13 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
     JOBS[pid] = {"stage": "preview" if preview else "final", "shots": payload.get("shots") or {}}
     tier = "试看档" if preview else "成片档"
     payload["current_tier"] = tier
+    from pipeline.picture import image_model
+
+    chosen_image = image_model(preview)
     payload["tier_models"] = {
         "文本": [m["id"] for m in pick_models("文本推理", tier)[:3]],
-        "说明": "纯代码画面路线不调用图片、视频模型。试看用试看档文字参数，正式生成用成片档文字参数。",
+        "图片": [chosen_image["id"]],
+        "说明": "文本只用文本模型。试看图片用 Doubao-Seedream-5.0-flash，正式图片用 Doubao-Seedream-5.5。DeepSeek 不出图。",
     }
 
     def mark(shot_id: str, **kwargs: Any) -> None:
@@ -411,6 +433,8 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
                     route=info.get("route") or "HyperFrames",
                     engine=info.get("engine") or "HyperFrames 命令行",
                     fallback="",
+                    image_model=info.get("image_model") or "",
+                    image_call_id=info.get("image_call_id") or "",
                 )
             else:
                 mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
@@ -456,9 +480,9 @@ def confirm_preview(pid: str) -> dict[str, Any]:
     payload["preview_confirmed"] = True
     payload["generate_plan"] = {
         "shot_count": len(payload.get("storyboard") or []),
-        "model_shots": 0,
+        "model_shots": len(payload.get("storyboard") or []),
         "tier": "成片档",
-        "note": "确认预览后改用成片档。本条竖切画面走 HyperFrames，不调用视频模型。",
+        "note": "确认预览后改用成片档。正式图片用 Doubao-Seedream-5.5，再叠上 HyperFrames 包装。不调用视频模型。",
     }
     return _persist(row, payload, "generate", "已确认预览")
 

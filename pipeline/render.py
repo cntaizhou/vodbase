@@ -92,6 +92,20 @@ def _copy_runtime(shot_dir: Path) -> None:
     shutil.copy2(bold_font_path(), shot_dir / "SourceHanSansCN-Bold.otf")
 
 
+def _place_still(shot_dir: Path, still_path: Path | None) -> str:
+    if not still_path:
+        return ""
+    source = Path(still_path)
+    if not source.exists() or source.stat().st_size < 1000:
+        raise RuntimeError("这个镜头的出图文件不完整，没有做成画面")
+    suffix = source.suffix.lower() if source.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
+    name = f"still{suffix}"
+    dest = shot_dir / name
+    if source.resolve() != dest.resolve():
+        shutil.copy2(source, dest)
+    return name
+
+
 def write_composition(
     shot_dir: Path,
     title: str,
@@ -100,10 +114,15 @@ def write_composition(
     width: int,
     height: int,
     shot_index: int,
+    still_path: Path | None = None,
 ) -> Path:
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
+    still_name = _place_still(shot_dir, still_path)
     bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
+    if still_name:
+        ink = "#f7f3ea"
+        accent = "#f0d48a"
     title_text = _wrap_title("\n".join(part.strip() for part in (title or "").splitlines() if part.strip()) or "千幕")
     caption_text = _plain_text(subtitle)
     title_html = html.escape(title_text)
@@ -114,6 +133,10 @@ def write_composition(
     layout = shot_index % 4
     caption_block = f'<p id="sub">{sub_html}</p>' if caption_text else ""
     copy_gap = max(28, int(height * 0.055))
+    photo_block = f'<img class="photo" id="photo" src="{still_name}" alt="" />' if still_name else ""
+    shade_block = '<div class="shade" id="shade"></div>' if still_name else ""
+    wash_opacity = "0.18" if still_name else "1"
+    title_shadow = "text-shadow: 0 2px 18px rgba(0,0,0,0.72);" if still_name else ""
     html_text = f"""<!doctype html>
 <html lang="zh-CN" style="overflow:hidden;margin:0">
 <head>
@@ -125,21 +148,25 @@ def write_composition(
     @font-face {{ font-family: "Han"; src: url("SourceHanSansCN-Bold.otf") format("opentype"); font-weight: 700; }}
     html, body {{ width: {width}px; height: {height}px; overflow: hidden; margin: 0; background: {bg}; color: {ink}; font-family: "Han", sans-serif; }}
     #stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden; }}
-    .wash {{ position: absolute; inset: -20%; background: radial-gradient(circle at 20% 20%, {soft}55, transparent 42%), radial-gradient(circle at 80% 70%, {accent}33, transparent 46%); }}
+    .photo {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }}
+    .shade {{ position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,16,12,0.62), rgba(8,16,12,0.18) 58%, rgba(8,16,12,0.38)); }}
+    .wash {{ position: absolute; inset: -20%; opacity: {wash_opacity}; background: radial-gradient(circle at 20% 20%, {soft}55, transparent 42%), radial-gradient(circle at 80% 70%, {accent}33, transparent 46%); }}
     .frame {{ position: absolute; inset: {int(height * 0.06)}px; border: 3px solid {accent}; opacity: 0.7; }}
     .orb {{ position: absolute; border-radius: 50%; background: {accent}; }}
-    .orb.a {{ width: {int(height * 0.22)}px; height: {int(height * 0.22)}px; left: {int(width * 0.08)}px; top: {int(height * 0.12)}px; opacity: 0.28; }}
-    .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.4; }}
+    .orb.a {{ width: {int(height * 0.22)}px; height: {int(height * 0.22)}px; left: {int(width * 0.08)}px; top: {int(height * 0.12)}px; opacity: 0.22; }}
+    .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.28; }}
     .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.2)}px; bottom: {int(height * 0.1)}px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: {copy_gap}px; overflow: visible; }}
-    .bar {{ position: relative; height: {max(16, int(height * 0.028))}px; width: {int(width * 0.36)}px; background: {accent}; opacity: 1; transform-origin: left center; flex-shrink: 0; }}
-    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: normal; overflow-wrap: break-word; white-space: pre-line; }}
-    p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.9; line-height: 1.45; overflow: visible; word-break: break-word; }}
+    .bar {{ position: relative; height: {max(16, int(height * 0.028))}px; width: {int(width * 0.26)}px; max-width: {int(width * 0.32)}px; background: {accent}; opacity: 1; transform-origin: left center; flex-shrink: 0; }}
+    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: normal; overflow-wrap: break-word; white-space: pre-line; {title_shadow} }}
+    p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.95; line-height: 1.45; overflow: visible; word-break: break-word; {title_shadow} }}
     .tag {{ position: absolute; right: {int(width * 0.08)}px; top: {int(height * 0.1)}px; padding: 8px 16px; border: 2px solid {accent}; color: {accent}; font-size: {int(height * 0.028)}px; }}
   </style>
 </head>
 <body>
   <div id="stage" data-composition-id="shot" data-width="{width}" data-height="{height}" data-start="0" data-duration="{duration:.2f}" data-fps="30">
     <div class="scene clip" data-start="0" data-duration="{duration:.2f}" data-track-index="0">
+      {photo_block}
+      {shade_block}
       <div class="wash" id="wash"></div>
       <div class="frame" id="frame"></div>
       <div class="orb a" id="orbA"></div>
@@ -155,14 +182,15 @@ def write_composition(
   <script>
     window.__timelines = window.__timelines || {{}};
     var tl = gsap.timeline({{ paused: true }});
+    {"tl.fromTo('#photo', { scale: 1.06 }, { scale: 1.0, duration: " + f"{duration:.2f}" + ", ease: 'none' }, 0);" if still_name else ""}
     tl.from("#wash", {{ scale: 1.12, autoAlpha: 0.55, duration: 0.8, ease: "power2.out" }}, 0);
     tl.from("#frame", {{ scale: 0.98, duration: 0.28, ease: "power2.out" }}, 0);
     tl.from("#tag", {{ y: -12, duration: 0.22, ease: "power3.out" }}, 0);
     tl.from("#title", {{ y: {18 + layout * 4}, x: {-12 + layout * 6}, duration: 0.22, ease: "power3.out" }}, 0);
-    tl.fromTo("#bar", {{ scaleX: 1 }}, {{ scaleX: 1.8, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0);
+    tl.fromTo("#bar", {{ scaleX: 1 }}, {{ scaleX: 1.12, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0);
     {"tl.from('#sub', { y: 12, duration: 0.22, ease: 'power2.out' }, 0.08);" if caption_text else ""}
     tl.to("#orbA", {{ x: {int(width * 0.18)}, y: {int(height * 0.08)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
-    tl.to("#orbB", {{ x: {-int(width * 0.16)}, y: {-int(height * 0.1)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
+    tl.to("#orbB", {{ x: {-int(width * 0.03)}, y: {-int(height * 0.04)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
     tl.to("#title", {{ y: -6, duration: Math.max(0.6, {duration:.2f} - 0.7), ease: "none" }}, 0.5);
     window.__timelines["shot"] = tl;
   </script>
@@ -197,9 +225,10 @@ def render_hyperframes_shot(
     fps: int,
     preview: bool,
     shot_index: int = 0,
+    still_path: Path | None = None,
 ) -> dict[str, Any]:
     shot_dir = output.parent
-    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index)
+    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path)
     npx = which_tool("npx") or which_tool("npx.cmd") or "npx"
     quality = "draft" if preview else "standard"
     cmd = [

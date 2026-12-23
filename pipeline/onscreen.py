@@ -20,6 +20,7 @@ NOTE_MARKERS = (
     "整体",
 )
 SILENT = {"", "无", "无。", "没有", "无旁白", "无对白", "无台词"}
+TYPE_OR_BADGE = {"广告", "宣传广告", "作品类型", "角标", "广告角标", "画面包装"}
 QUOTE = re.compile(r"[“\"「『]([^”\"」』]+)[”\"」』]")
 BEAT_HEAD = re.compile(
     r"镜头[一二三四五六七八九十\d]+[（(]?\s*(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*秒"
@@ -73,10 +74,16 @@ def looks_like_notes(text: str, visual: str = "") -> bool:
 
 
 def split_screen_phrases(cell: str) -> list[str]:
-    text = SCREEN_LABEL.sub("", _clean(cell or "")).strip(" ：:")
+    raw = cell or ""
+    if "\n" in raw:
+        found: list[str] = []
+        for line in raw.splitlines():
+            found.extend(split_screen_phrases(line))
+        return found
+    text = SCREEN_LABEL.sub("", _clean(raw)).strip(" ：:")
     quoted = [_clean(item).strip("“”\"「」『』") for item in QUOTE.findall(text) if _clean(item)]
     if quoted:
-        return quoted
+        return [item for item in quoted if item and not is_type_or_badge(item)]
     parts = re.split(r"[；;、/／｜|]", text)
     if len(parts) == 1:
         spaced = [item for item in re.split(r"\s+", text) if item]
@@ -85,9 +92,13 @@ def split_screen_phrases(cell: str) -> list[str]:
     found = []
     for part in parts:
         item = _clean(part).strip("“”\"「」『』")
-        if item and item not in {"画面文字", "主文字"} and not looks_like_notes(item):
+        if item and item not in {"画面文字", "主文字"} and not looks_like_notes(item) and not is_type_or_badge(item):
             found.append(item)
     return found
+
+
+def is_type_or_badge(text: str) -> bool:
+    return _plain(text) in TYPE_OR_BADGE
 
 
 def _split_screens(cell: str) -> list[str]:
@@ -166,7 +177,7 @@ def restore_phrase(text: str, corpus: str, brand: str = "") -> str:
 
 def display_title(raw: str, corpus: str, brand: str = "") -> str:
     phrases = split_screen_phrases(raw)
-    if not phrases and _clean(raw) and not looks_like_notes(raw):
+    if not phrases and _clean(raw) and not looks_like_notes(raw) and not is_type_or_badge(raw):
         phrases = [_clean(raw).strip("“”\"「」")]
     if not phrases:
         return ""
@@ -174,8 +185,8 @@ def display_title(raw: str, corpus: str, brand: str = "") -> str:
     joined = join_split_word(phrases, known, brand)
     if joined:
         return restore_phrase(joined, corpus, brand)
-    restored = [restore_phrase(item, corpus, brand) for item in phrases]
-    return "\n".join(item for item in restored if item)
+    restored = [restore_phrase(item, corpus, brand) for item in phrases if not is_type_or_badge(item)]
+    return "\n".join(item for item in restored if item and not is_type_or_badge(item))
 
 
 def parse_table_beats(script: str) -> list[dict[str, Any]]:
@@ -264,7 +275,7 @@ def parse_script_beats(script: str) -> list[dict[str, Any]]:
             if collecting:
                 if SPOKEN_LABEL.match(line) or SCREEN_STOP.match(line):
                     collecting = False
-                elif not looks_like_notes(line) and len(_plain(line)) <= 24:
+                elif not looks_like_notes(line) and not is_type_or_badge(line) and len(_plain(line)) <= 24:
                     raw_parts.append(line)
                     screens.extend(_split_screens(line) or [_clean(line)])
                     continue
@@ -366,6 +377,8 @@ def repair_script_titles(script: str, plan: str = "", idea: str = "", brand: str
         elif collecting:
             if SPOKEN_LABEL.match(plain) or SCREEN_STOP.match(plain) or plain.startswith("镜头"):
                 collecting = False
+            elif is_type_or_badge(plain):
+                line = ""
             elif plain and not looks_like_notes(plain) and len(_plain(plain)) <= 24:
                 line = display_title(plain, corpus, brand).replace("\n", "／") or plain
             else:

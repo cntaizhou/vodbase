@@ -29,6 +29,8 @@ def user_message(exc: BaseException | str, fallback: str = "这一步没有完�
         return "没有找到 HyperFrames 启动命令，画面没能生成。"
     if "hyperframes" in low and ("fail" in low or "error" in low):
         return "HyperFrames 没能做出这个镜头的画面。"
+    if "seedream" in low or "出图失败" in text:
+        return text[:180] if has_chinese(text) else "火山 Seedream 没能做出这个镜头的图片。"
     if has_chinese(text):
         cleaned = re.sub(r"\s+", " ", text)
         if re.search(r"[A-Za-z]{8,}", cleaned) and ("error" in low or "exception" in low or "traceback" in low or "winerror" in low):
