@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from app.paths import ROOT, RUNTIME
+from pipeline.assemble import concat_wavs, media_duration, silence_wav
+
+GPT_ROOT = ROOT / "vendor" / "gpt-sovits"
+VOICE_DIR = ROOT / "library" / "voices"
+API_HOST = "127.0.0.1"
+API_PORT = 9880
+NO_VOICE = "现在没有可用音色。请先放入一段参考人声，系统才能试听和正式配音。没有配音，不能假装已经配好。"
+NO_ENGINE = "本机配音还没有准备好。请先完成本机配音环境，再试听。没有配音，不能假装已经配好。"
+
+
+def gpt_python() -> Path | None:
+    candidates = [
+        RUNTIME / "gpt-sovits-venv" / "Scripts" / "python.exe",
+        RUNTIME / "python311" / "python.exe",
+        GPT_ROOT / "runtime" / "python.exe",
+    ]
+    for item in candidates:
+        if item.exists():
+            return item
+    return None
+
+
+def gpt_ready() -> dict[str, Any]:
+    python = gpt_python()
+    api = GPT_ROOT / "api_v2.py"
+    weights = _find_weights()
+    voice = find_voice()
+    return {
+        "python": str(python) if python else "",
+        "api": api.exists(),
+        "weights": bool(weights),
+        "voice": bool(voice),
+        "ready": bool(python and api.exists() and weights and voice),
+        "reason": _reason(python, api.exists(), bool(weights), bool(voice)),
+    }
+
+
+def _reason(python: Path | None, api: bool, weights: bool, voice: bool) -> str:
+    if not python or not api:
+        return NO_ENGINE
+    if not weights:
+        return "本机配音模型还没有放到开发目录，现在不能配音。"
+    if not voice:
+        return NO_VOICE
+    return ""
+
+
+def _find_weights() -> dict[str, Path] | None:
+    pretrained = GPT_ROOT / "GPT_SoVITS" / "pretrained_models"
+    if not pretrained.exists():
+        return None
+    gpt = next(pretrained.rglob("s1*.ckpt"), None) or next(pretrained.rglob("*.ckpt"), None)
+    sovits = next(pretrained.rglob("s2G*.pth"), None) or next(pretrained.rglob("s2*.pth"), None)
+    if gpt and sovits:
+        return {"gpt": gpt, "sovits": sovits}
+    return None
+
+
+def find_voice() -> dict[str, str] | None:
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    meta = VOICE_DIR / "default.json"
+    if meta.exists():
+        data = json.loads(meta.read_text(encoding="utf-8"))
+        wav = Path(data.get("wav") or "")
+        if not wav.is_absolute():
+            wav = VOICE_DIR / wav
+        prompt = str(data.get("prompt_text") or "").strip()
+        if wav.exists() and wav.stat().st_size > 1000 and prompt:
+            return {"wav": str(wav.resolve()), "prompt_text": prompt, "name": str(data.get("name") or "默认音色")}
+    for wav in sorted(VOICE_DIR.glob("*.wav")) + sorted(VOICE_DIR.glob("*.mp3")):
+        sidecar = wav.with_suffix(".txt")
+        prompt = sidecar.read_text(encoding="utf-8").strip() if sidecar.exists() else ""
+        if wav.stat().st_size > 1000 and prompt:
+            return {"wav": str(wav.resolve()), "prompt_text": prompt, "name": wav.stem}
+    return None
+
+
+def save_voice(wav: Path, prompt_text: str, name: str = "默认音色") -> None:
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    dest = VOICE_DIR / "default.wav"
+    dest.write_bytes(wav.read_bytes())
+    (VOICE_DIR / "default.json").write_text(
+        json.dumps({"wav": dest.name, "prompt_text": prompt_text, "name": name}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def _api_alive() -> bool:
+    try:
+        response = httpx.get(f"http://{API_HOST}:{API_PORT}/docs", timeout=2.0)
+        return response.status_code < 500
+    except Exception:
+        return False
+
+
+def ensure_api() -> None:
+    status = gpt_ready()
+    if not status["python"] or not status["api"] or not status["weights"]:
+        raise RuntimeError(status["reason"] or NO_ENGINE)
+    if _api_alive():
+        return
+    python = gpt_python()
+    assert python
+    log = RUNTIME / "gpt-sovits-api.log"
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    subprocess.Popen(
+        [str(python), "api_v2.py", "-a", API_HOST, "-p", str(API_PORT), "-c", "GPT_SoVITS/configs/tts_infer.yaml"],
+        cwd=str(GPT_ROOT),
+        env=env,
+        stdout=log.open("a", encoding="utf-8"),
+        stderr=subprocess.STDOUT,
+    )
+    for _ in range(90):
+        if _api_alive():
+            return
+        time.sleep(2)
+    raise RuntimeError("本机配音服务没有启动成功。请查看运行记录后再试。")
+
+
+def synthesize(text: str, dest: Path) -> dict[str, Any]:
+    voice = find_voice()
+    if not voice:
+        raise RuntimeError(NO_VOICE)
+    ensure_api()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    body = {
+        "text": text,
+        "text_lang": "zh",
+        "ref_audio_path": voice["wav"],
+        "prompt_text": voice["prompt_text"],
+        "prompt_lang": "zh",
+        "text_split_method": "cut5",
+        "batch_size": 1,
+        "media_type": "wav",
+        "streaming_mode": False,
+    }
+    response = httpx.post(f"http://{API_HOST}:{API_PORT}/tts", json=body, timeout=180.0)
+    if response.status_code != 200 or not response.content or response.headers.get("content-type", "").startswith("application/json"):
+        detail = ""
+        try:
+            detail = str(response.json())
+        except Exception:
+            detail = response.text[:180]
+        raise RuntimeError(f"这一句没有配出来。{detail}".strip())
+    dest.write_bytes(response.content)
+    if dest.stat().st_size < 500:
+        raise RuntimeError("配音文件是空的，没有假装已经配音。")
+    return {"path": str(dest), "seconds": media_duration(dest), "voice": voice["name"], "engine": "GPT-SoVITS"}
+
+
+def preview_line(text: str, dest: Path) -> dict[str, Any]:
+    status = gpt_ready()
+    if not status["ready"]:
+        raise RuntimeError(status["reason"] or NO_VOICE)
+    line = (text or "").strip() or "这是一段试听。"
+    return synthesize(line, dest)
+
+
+def dub_shots(shots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
+    status = gpt_ready()
+    if not status["ready"]:
+        raise RuntimeError(status["reason"] or NO_VOICE)
+    voice_dir = folder / "配音"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    files = []
+    parts = []
+    for shot in shots:
+        shot_id = str(shot.get("id") or "S00")
+        spoken = str(shot.get("dialogue") or shot.get("screen_caption") or "").strip()
+        dest = voice_dir / f"{shot_id}.wav"
+        duration = float(shot.get("duration") or 2.4)
+        if spoken:
+            info = synthesize(spoken, dest)
+            spoken_seconds = float(info.get("seconds") or duration)
+            if spoken_seconds > duration:
+                shot["duration"] = round(spoken_seconds + 0.15, 2)
+                duration = float(shot["duration"])
+            if spoken_seconds < duration:
+                padded = voice_dir / f"{shot_id}-pad.wav"
+                silence_wav(padded, duration - spoken_seconds)
+                mixed = voice_dir / f"{shot_id}-full.wav"
+                concat_wavs([dest, padded], mixed)
+                parts.append(mixed)
+            else:
+                parts.append(dest)
+            files.append({"id": shot_id, "text": spoken, "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": spoken_seconds})
+        else:
+            silence_wav(dest, duration)
+            parts.append(dest)
+            files.append({"id": shot_id, "text": "", "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": duration})
+    mixed = voice_dir / "旁白.wav"
+    concat_wavs(parts, mixed)
+    note = voice_dir / "说明.md"
+    note.write_text("本机配音。音色来自已放入的参考人声。文字来自确认稿旁白或对白。\n", encoding="utf-8")
+    return {"engine": "GPT-SoVITS", "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice()}

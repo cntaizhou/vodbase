@@ -1,44 +1,325 @@
 from __future__ import annotations
 
+import json
 import subprocess
-import sys
 from pathlib import Path
+from typing import Any
 
-from app.paths import FONTS
+from app.paths import FONTS, ROOT
 from app.toolpath import which_tool
+from pipeline.skill import run_skill, skill_ready, skill_script
+
+LAST_EDIT_ENGINE = "本机 FFmpeg"
+
+
+def edit_engine() -> str:
+    return LAST_EDIT_ENGINE
 
 
 def _ffmpeg() -> str:
     return which_tool("ffmpeg") or "ffmpeg"
 
 
+def _ffprobe() -> str:
+    return which_tool("ffprobe") or "ffprobe"
+
+
+def _set_engine(name: str) -> None:
+    global LAST_EDIT_ENGINE
+    LAST_EDIT_ENGINE = name
+
+
+def probe_media(path: Path) -> dict[str, Any]:
+    if skill_script("probe.py"):
+        try:
+            data = run_skill("probe.py", [str(path)])
+            data["engine"] = "ffmpeg-skill"
+            return data
+        except Exception:
+            pass
+    raw = subprocess.check_output(
+        [
+            _ffprobe(),
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration:stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels",
+            "-of",
+            "json",
+            str(path),
+        ],
+        text=True,
+    )
+    return {"engine": "ffprobe", "probe": json.loads(raw)}
+
+
+def media_duration(path: Path) -> float:
+    raw = subprocess.check_output(
+        [_ffprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+        text=True,
+    ).strip()
+    try:
+        return float(raw)
+    except ValueError:
+        return 0.0
+
+
 def concat_clips(clips: list[Path], output: Path, fps: int = 30, width: int = 1920, height: int = 1080) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
-    skill_join = Path(__file__).resolve().parents[1] / "vendor" / "ffmpeg-skill" / "scripts" / "join.py"
-    if skill_join.exists():
-        cmd = [sys.executable, str(skill_join), *[str(c) for c in clips], "-o", str(output), "--width", str(width), "--height", str(height), "--fps", str(fps)]
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode == 0 and output.exists():
-            return
+    if skill_script("join.py"):
+        try:
+            run_skill(
+                "join.py",
+                [
+                    *[str(item) for item in clips],
+                    "-o",
+                    str(output),
+                    "--width",
+                    str(width),
+                    "--height",
+                    str(height),
+                    "--fps",
+                    str(fps),
+                    "--fit",
+                    "pad",
+                    "--transition",
+                    "none",
+                    "--on-silent",
+                    "warn",
+                    "--overwrite",
+                ],
+            )
+            if output.exists() and output.stat().st_size > 1000:
+                _set_engine("ffmpeg-skill")
+                return
+        except Exception:
+            pass
     lst = output.with_suffix(".txt")
     lines = []
-    normalized = []
     for index, clip in enumerate(clips):
         dest = output.parent / f"norm-{index:02d}.mp4"
         subprocess.run(
             [
-                _ffmpeg(), "-y", "-i", str(clip),
-                "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={fps}",
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an", str(dest),
+                _ffmpeg(),
+                "-y",
+                "-i",
+                str(clip),
+                "-vf",
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={fps}",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(dest),
             ],
             check=True,
             capture_output=True,
         )
-        normalized.append(dest)
         lines.append(f"file '{dest.resolve().as_posix()}'")
     lst.write_text("\n".join(lines), encoding="utf-8")
     subprocess.run(
-        [_ffmpeg(), "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(output)],
+        [
+            _ffmpeg(),
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(lst),
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            "-an",
+            str(output),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    _set_engine("本机 FFmpeg")
+
+
+def fit_clip_duration(src: Path, dest: Path, seconds: float, fps: int = 30) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    current = media_duration(src) or seconds
+    target = max(0.4, float(seconds))
+    if abs(current - target) < 0.08:
+        dest.write_bytes(src.read_bytes())
+        return
+    if current < target:
+        pad = target - current
+        subprocess.run(
+            [
+                _ffmpeg(),
+                "-y",
+                "-i",
+                str(src),
+                "-vf",
+                f"tpad=stop_mode=clone:stop_duration={pad:.3f},fps={fps}",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(dest),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-i",
+            str(src),
+            "-t",
+            f"{target:.3f}",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-an",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def silence_wav(dest: Path, seconds: float, sample_rate: int = 32000) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anullsrc=r={sample_rate}:cl=mono",
+            "-t",
+            f"{max(0.2, seconds):.3f}",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def concat_wavs(parts: list[Path], dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    lst = dest.with_suffix(".txt")
+    lst.write_text("\n".join(f"file '{item.resolve().as_posix()}'" for item in parts), encoding="utf-8")
+    subprocess.run(
+        [_ffmpeg(), "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "pcm_s16le", str(dest)],
+        check=True,
+        capture_output=True,
+    )
+
+
+def mux_voice(video: Path, audio: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if skill_script("audio.py"):
+        try:
+            run_skill("audio.py", [str(video), "--replace", str(audio), "-o", str(dest), "--overwrite"])
+            if dest.exists() and dest.stat().st_size > 1000:
+                _set_engine("ffmpeg-skill")
+                return
+        except Exception:
+            pass
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-i",
+            str(video),
+            "-i",
+            str(audio),
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    _set_engine("本机 FFmpeg")
+
+
+def burn_captions(src: Path, dest: Path, srt: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    if skill_script("caption.py") and srt.exists():
+        try:
+            args = [
+                str(src),
+                "--srt",
+                str(srt),
+                "-o",
+                str(dest),
+                "--overwrite",
+                "--lang",
+                "zh",
+                "--font-size",
+                "36",
+                "--position",
+                "bottom",
+            ]
+            if font.exists():
+                args.extend(["--fonts-dir", str(font.parent), "--font", "Source Han Sans CN"])
+            run_skill("caption.py", args)
+            if dest.exists() and dest.stat().st_size > 1000:
+                _set_engine("ffmpeg-skill")
+                return
+        except Exception:
+            pass
+    srt_arg = srt.resolve().as_posix().replace(":", "\\:")
+    font_arg = font.resolve().as_posix().replace(":", "\\:") if font.exists() else ""
+    style = "Fontsize=28,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=48"
+    if font_arg:
+        vf = f"subtitles='{srt_arg}':force_style='FontName=Source Han Sans CN,{style}':fontsdir='{font.parent.resolve().as_posix().replace(':', '\\\\:')}'"
+    else:
+        vf = f"subtitles='{srt_arg}':force_style='{style}'"
+    subprocess.run(
+        [_ffmpeg(), "-y", "-i", str(src), "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "copy", str(dest)],
+        check=True,
+        capture_output=True,
+    )
+    _set_engine("本机 FFmpeg")
+
+
+def normalize_loudness(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if skill_script("loudness.py"):
+        try:
+            run_skill("loudness.py", [str(src), "-o", str(dest), "-I", "-14", "--tp", "-1", "--overwrite"])
+            if dest.exists() and dest.stat().st_size > 1000:
+                _set_engine("ffmpeg-skill")
+                return
+        except Exception:
+            pass
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-i",
+            str(src),
+            "-c:v",
+            "copy",
+            "-af",
+            "loudnorm=I=-14:TP=-1:LRA=11",
+            "-c:a",
+            "aac",
+            str(dest),
+        ],
         check=True,
         capture_output=True,
     )
@@ -47,20 +328,51 @@ def concat_clips(clips: list[Path], output: Path, fps: int = 30, width: int = 19
 def burn_watermark(src: Path, dest: Path, text: str) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
-    skill_overlay = Path(__file__).resolve().parents[1] / "vendor" / "ffmpeg-skill" / "scripts" / "overlay.py"
+    skill_overlay = skill_script("overlay.py") or (ROOT / "vendor" / "ffmpeg-skill" / "scripts" / "overlay.py")
     if text and skill_overlay.exists() and font.exists():
-        proc = subprocess.run(
-            [sys.executable, str(skill_overlay), str(src), "-o", str(dest), "--text", text, "--font-file", str(font), "--position", "bottom-right", "--box"],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode == 0 and dest.exists():
-            return
+        try:
+            run_skill(
+                "overlay.py",
+                [
+                    str(src),
+                    "-o",
+                    str(dest),
+                    "--text",
+                    text,
+                    "--font-file",
+                    str(font),
+                    "--position",
+                    "bottom-right",
+                    "--box",
+                    "--overwrite",
+                ],
+            )
+            if dest.exists() and dest.stat().st_size > 1000:
+                _set_engine("ffmpeg-skill")
+                return
+        except Exception:
+            pass
     safe = text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "")
     font_arg = font.resolve().as_posix().replace(":", "\\:")
     vf = f"drawtext=fontfile='{font_arg}':text='{safe}':x=w-tw-36:y=h-th-36:fontsize=36:fontcolor=white@0.75:box=1:boxcolor=black@0.35"
-    subprocess.run(
-        [_ffmpeg(), "-y", "-i", str(src), "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an", str(dest)],
-        check=True,
-        capture_output=True,
-    )
+    has_audio = _has_audio(src)
+    cmd = [_ffmpeg(), "-y", "-i", str(src), "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+    if has_audio:
+        cmd.extend(["-c:a", "copy"])
+    else:
+        cmd.append("-an")
+    cmd.append(str(dest))
+    subprocess.run(cmd, check=True, capture_output=True)
+    _set_engine("本机 FFmpeg")
+
+
+def _has_audio(path: Path) -> bool:
+    raw = subprocess.check_output(
+        [_ffprobe(), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
+        text=True,
+    ).strip()
+    return bool(raw)
+
+
+def ffmpeg_skill_connected() -> bool:
+    return skill_ready()

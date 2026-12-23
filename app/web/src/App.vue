@@ -3,7 +3,7 @@
     <header class="page topbar">
       <div>
         <strong class="brand">千幕</strong>
-        <div class="muted">第一期竖切 · 本机运行</div>
+        <div class="muted">第二期 · 宣传广告主流程 · 本机运行</div>
       </div>
       <nav class="row">
         <router-link to="/">工作台</router-link>

@@ -124,7 +124,8 @@ def write_composition(
         ink = "#f7f3ea"
         accent = "#f0d48a"
     title_text = _wrap_title("\n".join(part.strip() for part in (title or "").splitlines() if part.strip()) or "千幕")
-    caption_text = _plain_text(subtitle)
+    caption_text = ""
+    _ = subtitle
     title_html = html.escape(title_text)
     sub_html = html.escape(caption_text)
     duration = max(1.5, float(seconds))
@@ -159,7 +160,7 @@ def write_composition(
     .bar {{ position: relative; height: {max(16, int(height * 0.028))}px; width: {int(width * 0.26)}px; max-width: {int(width * 0.32)}px; background: {accent}; opacity: 1; transform-origin: left center; flex-shrink: 0; }}
     h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: normal; overflow-wrap: break-word; white-space: pre-line; {title_shadow} }}
     p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.95; line-height: 1.45; overflow: visible; word-break: break-word; {title_shadow} }}
-    .tag {{ position: absolute; right: {int(width * 0.08)}px; top: {int(height * 0.1)}px; padding: 8px 16px; border: 2px solid {accent}; color: {accent}; font-size: {int(height * 0.028)}px; }}
+    .tag {{ display: none; }}
   </style>
 </head>
 <body>
@@ -171,7 +172,7 @@ def write_composition(
       <div class="frame" id="frame"></div>
       <div class="orb a" id="orbA"></div>
       <div class="orb b" id="orbB"></div>
-      <div class="tag" id="tag">画面包装</div>
+      <div class="tag" id="tag"></div>
       <div class="copy">
         <h1 id="title">{title_html}</h1>
         <div class="bar" id="bar"></div>
@@ -185,7 +186,7 @@ def write_composition(
     {"tl.fromTo('#photo', { scale: 1.06 }, { scale: 1.0, duration: " + f"{duration:.2f}" + ", ease: 'none' }, 0);" if still_name else ""}
     tl.from("#wash", {{ scale: 1.12, autoAlpha: 0.55, duration: 0.8, ease: "power2.out" }}, 0);
     tl.from("#frame", {{ scale: 0.98, duration: 0.28, ease: "power2.out" }}, 0);
-    tl.from("#tag", {{ y: -12, duration: 0.22, ease: "power3.out" }}, 0);
+    tl.from("#tag", {{ autoAlpha: 0, duration: 0.01 }}, 0);
     tl.from("#title", {{ y: {18 + layout * 4}, x: {-12 + layout * 6}, duration: 0.22, ease: "power3.out" }}, 0);
     tl.fromTo("#bar", {{ scaleX: 1 }}, {{ scaleX: 1.12, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0);
     {"tl.from('#sub', { y: 12, duration: 0.22, ease: 'power2.out' }, 0.08);" if caption_text else ""}

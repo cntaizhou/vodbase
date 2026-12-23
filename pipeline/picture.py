@@ -36,15 +36,17 @@ def still_prompt(shot: dict[str, Any], brand: str = "") -> str:
     visual = str(shot.get("visual") or "")
     visual = QUOTE.sub("", visual)
     visual = TEXT_HINT.sub("", visual)
-    visual = re.sub(r"(角标|画面文字|行动号召|广告)[^，。；]*", "", visual)
+    visual = re.sub(r"(角标|画面文字|行动号召|广告|品牌名|标题|字幕|文字|汉字|字母|数字|商标|可读|定格)[^，。；]*", "", visual)
+    visual = visual.replace("字", "")
     visual = re.sub(r"[，。；、\s]+", "，", visual).strip("，")
-    name = brand.strip() or "湖畔茶"
-    scene = visual or "湖面、茶汤和清亮日光"
+    scene = visual if len(visual) >= 4 else "湖面、茶汤和清亮日光，素面茶罐与茶杯"
     return (
-        f"横构图 16:9 电影静帧，写实商业广告摄影，品牌是中国绿茶「{name}」。"
+        "横构图 16:9 电影静帧，写实商业摄影。"
         f"画面内容：{scene}。"
         "青绿、米白、浅金色调，自然光，浅景深，产品质感清楚。"
-        "画面里不要出现任何文字、汉字、字母、数字、商标、logo、水印、角标或字幕。"
+        "包装盒、茶罐、标签、杯身、纸面和画面各处都保持空白，不要印字。"
+        "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标、印章、题字或字幕。"
+        "品牌名只由后期叠字呈现，不要画进照片。"
     )
 
 
