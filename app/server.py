@@ -12,7 +12,8 @@ from pydantic import BaseModel
 
 from app.db import init_db
 from app.envcheck import check_env
-from app.paths import OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
+from app.errors import user_message
+from app.paths import FONTS, OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
 from app.toolpath import ensure_tool_path
 from models.client import check_unicom_text, check_unicom_video, list_unicom_models
 from models.store import load_settings, public_config, save_local, load_local, save_settings, write_example
@@ -144,7 +145,7 @@ def read_project(pid: str) -> dict[str, Any]:
     try:
         return proj.project_view(pid)
     except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
 
 
 def _run(fn, pid: str, *args):
@@ -152,7 +153,7 @@ def _run(fn, pid: str, *args):
         fn(pid, *args)
         return proj.project_view(pid)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(400, str(exc)) from exc
+        raise HTTPException(400, user_message(exc, "这一步没有完成，请再试一次。")) from exc
 
 
 @app.post("/api/projects/{pid}/write")
@@ -203,6 +204,17 @@ def confirm_film(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/export")
 def export(pid: str, body: ExportIn) -> dict[str, Any]:
     return _run(proj.export_film, pid, body.sample, body.watermark_text)
+
+
+@app.get("/fonts/{name}")
+def fonts(name: str):
+    allowed = {"SourceHanSansCN-Regular.otf", "SourceHanSansCN-Bold.otf"}
+    if name not in allowed:
+        raise HTTPException(404, "字体不存在")
+    target = FONTS / "source-han-sans" / name
+    if not target.exists():
+        raise HTTPException(404, "字体不存在")
+    return FileResponse(target, media_type="font/otf")
 
 
 @app.get("/media/{path:path}")

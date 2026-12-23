@@ -1,24 +1,23 @@
 from __future__ import annotations
 
-import math
+import html
+import os
+import shutil
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
+from app.errors import user_message
+from app.paths import FONTS, ROOT
+from app.toolpath import ensure_tool_path, which_tool
 
-from app.paths import FONTS, ROOT, SKILLS
-from app.toolpath import which_tool
-
-STAGE_DIR = SKILLS / "cinetic-studio" / "scripts"
-if str(STAGE_DIR) not in sys.path:
-    sys.path.insert(0, str(STAGE_DIR))
-
-try:
-    import stage as cinetic_stage  # type: ignore
-except Exception:  # noqa: BLE001
-    cinetic_stage = None
+HF_ASSETS = ROOT / "assets" / "hyperframes"
+PALETTES = (
+    ("#102018", "#e8c468", "#f4efe4", "#7dba8a"),
+    ("#1b2433", "#f0b35a", "#f7f1e6", "#8eb4d4"),
+    ("#241810", "#e7c27a", "#f6efe4", "#c9845a"),
+    ("#14261f", "#d9e7a8", "#f3f6ea", "#6aa37a"),
+)
 
 
 def font_path() -> Path:
@@ -32,19 +31,118 @@ def font_path() -> Path:
     raise FileNotFoundError("缺少自带中文字体 Source Han Sans")
 
 
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(font_path()), size=size)
+def bold_font_path() -> Path:
+    bold = FONTS / "source-han-sans" / "SourceHanSansCN-Bold.otf"
+    return bold if bold.exists() else font_path()
 
 
-def _phase(t: float, a: float, b: float) -> float:
-    if cinetic_stage:
-        return float(cinetic_stage.phase(t, a, b))
-    if b <= a:
-        return 1.0
-    return min(1.0, max(0.0, (t - a) / (b - a)))
+def _clip(text: str, limit: int) -> str:
+    value = " ".join((text or "").split())
+    if len(value) <= limit:
+        return value
+    return value[: limit - 1] + "…"
 
 
-def render_text_shot(
+def _copy_runtime(shot_dir: Path) -> None:
+    gsap = HF_ASSETS / "gsap.min.js"
+    runtime = HF_ASSETS / "hyperframe.runtime.iife.js"
+    if not gsap.exists() or not runtime.exists():
+        raise RuntimeError("缺少 HyperFrames 本机运行文件")
+    shutil.copy2(gsap, shot_dir / "gsap.min.js")
+    shutil.copy2(runtime, shot_dir / "hyperframe.runtime.iife.js")
+    shutil.copy2(font_path(), shot_dir / "SourceHanSansCN-Regular.otf")
+    shutil.copy2(bold_font_path(), shot_dir / "SourceHanSansCN-Bold.otf")
+
+
+def write_composition(
+    shot_dir: Path,
+    title: str,
+    subtitle: str,
+    seconds: float,
+    width: int,
+    height: int,
+    shot_index: int,
+) -> Path:
+    shot_dir.mkdir(parents=True, exist_ok=True)
+    _copy_runtime(shot_dir)
+    bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
+    title_html = html.escape(_clip(title, 16) or "千幕")
+    sub_html = html.escape(_clip(subtitle, 28))
+    duration = max(1.5, float(seconds))
+    title_size = int(height * 0.12)
+    sub_size = int(height * 0.042)
+    layout = shot_index % 4
+    html_text = f"""<!doctype html>
+<html lang="zh-CN" style="overflow:hidden;margin:0">
+<head>
+  <meta charset="UTF-8" />
+  <script src="gsap.min.js"></script>
+  <script src="hyperframe.runtime.iife.js"></script>
+  <style>
+    @font-face {{ font-family: "Han"; src: url("SourceHanSansCN-Regular.otf") format("opentype"); font-weight: 400; }}
+    @font-face {{ font-family: "Han"; src: url("SourceHanSansCN-Bold.otf") format("opentype"); font-weight: 700; }}
+    html, body {{ width: {width}px; height: {height}px; overflow: hidden; margin: 0; background: {bg}; color: {ink}; font-family: "Han", sans-serif; }}
+    #stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden; }}
+    .wash {{ position: absolute; inset: -20%; background: radial-gradient(circle at 20% 20%, {soft}55, transparent 42%), radial-gradient(circle at 80% 70%, {accent}33, transparent 46%); }}
+    .frame {{ position: absolute; inset: {int(height * 0.06)}px; border: 3px solid {accent}; opacity: 0.7; }}
+    .orb {{ position: absolute; border-radius: 50%; background: {accent}; }}
+    .orb.a {{ width: {int(height * 0.22)}px; height: {int(height * 0.22)}px; left: {int(width * 0.08)}px; top: {int(height * 0.12)}px; opacity: 0.28; }}
+    .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.4; }}
+    .bar {{ position: absolute; left: {int(width * 0.1)}px; top: {int(height * 0.62)}px; height: {max(6, int(height * 0.012))}px; width: {int(width * 0.18)}px; background: {accent}; transform-origin: left center; }}
+    h1 {{ position: absolute; left: {int(width * 0.1)}px; top: {int(height * 0.34)}px; margin: 0; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; }}
+    p {{ position: absolute; left: {int(width * 0.1)}px; top: {int(height * 0.68)}px; margin: 0; font-size: {sub_size}px; color: {ink}; opacity: 0.9; }}
+    .tag {{ position: absolute; right: {int(width * 0.08)}px; top: {int(height * 0.1)}px; padding: 8px 16px; border: 2px solid {accent}; color: {accent}; font-size: {int(height * 0.028)}px; }}
+  </style>
+</head>
+<body>
+  <div id="stage" data-composition-id="shot" data-width="{width}" data-height="{height}" data-start="0" data-duration="{duration:.2f}" data-fps="30">
+    <div class="scene clip" data-start="0" data-duration="{duration:.2f}" data-track-index="0">
+      <div class="wash" id="wash"></div>
+      <div class="frame" id="frame"></div>
+      <div class="orb a" id="orbA"></div>
+      <div class="orb b" id="orbB"></div>
+      <div class="tag" id="tag">画面包装</div>
+      <h1 id="title">{title_html}</h1>
+      <div class="bar" id="bar"></div>
+      <p id="sub">{sub_html}</p>
+    </div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {{}};
+    var tl = gsap.timeline({{ paused: true }});
+    tl.from("#wash", {{ scale: 1.12, autoAlpha: 0.4, duration: 0.8, ease: "power2.out" }}, 0);
+    tl.from("#frame", {{ autoAlpha: 0, scale: 0.96, duration: 0.5, ease: "power2.out" }}, 0.05);
+    tl.from("#tag", {{ y: -24, autoAlpha: 0, duration: 0.45, ease: "power3.out" }}, 0.12);
+    tl.from("#title", {{ y: {40 + layout * 8}, x: {-20 + layout * 10}, autoAlpha: 0, duration: 0.7, ease: "power3.out" }}, 0.18);
+    tl.fromTo("#bar", {{ scaleX: 0.15 }}, {{ scaleX: 3.4, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0.2);
+    tl.from("#sub", {{ y: 28, autoAlpha: 0, duration: 0.55, ease: "power2.out" }}, 0.42);
+    tl.to("#orbA", {{ x: {int(width * 0.18)}, y: {int(height * 0.08)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
+    tl.to("#orbB", {{ x: {-int(width * 0.16)}, y: {-int(height * 0.1)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
+    tl.to("#title", {{ y: -10, duration: Math.max(0.6, {duration:.2f} - 0.9), ease: "none" }}, 0.9);
+    window.__timelines["shot"] = tl;
+  </script>
+</body>
+</html>
+"""
+    index = shot_dir / "index.html"
+    index.write_text(html_text, encoding="utf-8")
+    return index
+
+
+def _hyperframes_env() -> dict[str, str]:
+    ensure_tool_path()
+    env = os.environ.copy()
+    ffmpeg = which_tool("ffmpeg")
+    ffprobe = which_tool("ffprobe")
+    if ffmpeg:
+        env["HYPERFRAMES_FFMPEG_PATH"] = ffmpeg
+    if ffprobe:
+        env["HYPERFRAMES_FFPROBE_PATH"] = ffprobe
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
+def render_hyperframes_shot(
     output: Path,
     title: str,
     subtitle: str,
@@ -53,81 +151,55 @@ def render_text_shot(
     height: int,
     fps: int,
     preview: bool,
+    shot_index: int = 0,
 ) -> dict[str, Any]:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    frames = max(1, int(round(seconds * fps)))
-    bg = (12, 18, 32) if not preview else (28, 36, 52)
-    accent = (232, 196, 104)
-    ffmpeg_bin = which_tool("ffmpeg") or "ffmpeg"
-    ffmpeg = subprocess.Popen(
-        [
-            ffmpeg_bin,
-            "-y",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgb24",
-            "-s",
-            f"{width}x{height}",
-            "-r",
-            str(fps),
-            "-i",
-            "-",
-            "-an",
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            str(output),
-        ],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
-    assert ffmpeg.stdin is not None
-    title_font = _font(int(height * (0.08 if preview else 0.09)))
-    sub_font = _font(int(height * 0.038))
+    shot_dir = output.parent
+    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index)
+    npx = which_tool("npx") or which_tool("npx.cmd") or "npx"
+    quality = "draft" if preview else "standard"
+    cmd = [
+        npx,
+        "--yes",
+        "hyperframes",
+        "render",
+        str(shot_dir),
+        "-o",
+        str(output),
+        "--fps",
+        str(fps),
+        "--quality",
+        quality,
+        "--workers",
+        "1",
+    ]
+    log_path = shot_dir / ("preview-render.log" if preview else "final-render.log")
     try:
-        for i in range(frames):
-            t = i / fps
-            p = _phase(t, 0.0, min(0.8, seconds * 0.45))
-            img = Image.new("RGB", (width, height), bg)
-            draw = ImageDraw.Draw(img)
-            bar_w = int(width * (0.18 + 0.5 * p))
-            draw.rectangle((int(width * 0.12), int(height * 0.62), int(width * 0.12) + bar_w, int(height * 0.635)), fill=accent)
-            y = int(height * (0.42 - 0.04 * p))
-            draw.text((int(width * 0.12), y), title[:18], font=title_font, fill=(245, 245, 242))
-            draw.text((int(width * 0.12), int(height * 0.68)), subtitle[:28], font=sub_font, fill=(190, 198, 210))
-            ffmpeg.stdin.write(img.tobytes())
-        ffmpeg.stdin.close()
-        stderr = ffmpeg.stderr.read().decode("utf-8", errors="ignore") if ffmpeg.stderr else ""
-        code = ffmpeg.wait()
-        if code != 0 or not output.exists():
-            raise RuntimeError(stderr[-400:] or "Cinetic 路线渲染失败")
-    except Exception:
-        ffmpeg.kill()
-        raise
+        proc = subprocess.run(
+            cmd,
+            cwd=str(ROOT),
+            env=_hyperframes_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            timeout=300,
+        )
+    except subprocess.TimeoutExpired as exc:
+        log_path.write_text(str(exc), encoding="utf-8")
+        raise RuntimeError("HyperFrames 渲染超时，这个镜头没有做完") from exc
+    log_path.write_text((proc.stdout or "") + "\n" + (proc.stderr or ""), encoding="utf-8")
+    if proc.returncode != 0 or not output.exists() or output.stat().st_size < 1000:
+        raise RuntimeError(user_message(proc.stderr or proc.stdout or "", "HyperFrames 没能做出这个镜头的画面"))
     return {
         "ok": True,
-        "route": "Cinetic",
-        "engine": "cinetic-studio/stage.py + Pillow 排字 + FFmpeg",
+        "route": "HyperFrames",
+        "engine": "HyperFrames 命令行",
         "path": str(output),
         "preview": preview,
         "width": width,
         "height": height,
         "fps": fps,
     }
-
-
-def render_hyperframes_fallback(output: Path, title: str, subtitle: str, seconds: float, width: int, height: int, fps: int) -> dict[str, Any]:
-    # Cinetic 失败后的包装后备：仍用本机字体和 FFmpeg 做出可播放文字画面。
-    result = render_text_shot(output, title, subtitle, seconds, width, height, fps, preview=False)
-    result["route"] = "HyperFrames"
-    result["engine"] = "HyperFrames 后备：本机字体文字画面 + FFmpeg"
-    result["fallback"] = True
-    return result
 
 
 def probe(path: Path) -> dict[str, Any]:

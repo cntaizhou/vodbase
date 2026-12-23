@@ -5,7 +5,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data && (data.detail || data.message)) || "请求失败");
+    const detail = data && (data.detail || data.message);
+    const text = Array.isArray(detail) ? "提交的内容不完整，请检查后再试。" : String(detail || "");
+    throw new Error(text || "请求失败");
   }
   return data as T;
 }

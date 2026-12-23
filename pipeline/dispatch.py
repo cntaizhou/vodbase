@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 STYLE_WORDS = ("动画", "水墨", "皮影", "剪纸", "像素", "漫画", "微缩", "板书", "蓝图", "黏土", "定格", "风格化")
+PHASE1_PICTURE_ROUTE = "HyperFrames"
 
 
 def assign_route(shot: dict[str, Any], project: dict[str, Any]) -> dict[str, Any]:
@@ -36,6 +37,13 @@ def assign_route(shot: dict[str, Any], project: dict[str, Any]) -> dict[str, Any
         route, reason, backup = "Cinetic", "宣传广告未命中其他规则时的默认路线", "HyperFrames"
     else:
         route, reason, backup = "AI 生图生视频", "其他作品未命中规则时的默认路线", "首帧加缓慢推拉"
+
+    # 第一期竖切只接通 HyperFrames。宣传广告镜头改走这条已接通路线，不把未跑通的工具标成已用上。
+    if work == "promo" and route != "已有素材":
+        if route != PHASE1_PICTURE_ROUTE:
+            reason = f"第一期先接通 HyperFrames。原调度指向 {route}，本镜头改由已接通路线做出画面"
+        route = PHASE1_PICTURE_ROUTE
+        backup = "Cinetic"
 
     shot = dict(shot)
     shot["route"] = route

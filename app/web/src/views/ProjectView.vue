@@ -8,6 +8,7 @@
         <div>下一步：{{ nextText }}</div>
       </div>
       <p v-if="error" class="muted">{{ error }}</p>
+      <p v-if="payload.last_error" class="muted">{{ payload.last_error }}</p>
       <p v-if="fallbackNote" class="muted">{{ fallbackNote }}</p>
     </section>
 
@@ -33,6 +34,7 @@
         <div v-for="shot in payload.storyboard" :key="shot.id" class="card">
           <strong>{{ shot.id }}</strong> · {{ shot.visual }}
           <div class="muted">{{ shot.duration }} 秒 · {{ shotStatus(shot.id) }}</div>
+          <div class="muted" v-if="shot.route">路线：{{ shot.route }}</div>
         </div>
         <button @click="makePreview" :disabled="busy">做出试看</button>
       </div>
@@ -130,7 +132,8 @@ function shotStatus(id: string) {
   const item = payload.value.shots?.[id];
   if (!item) return "待生成";
   const extra = item.error ? ` · ${item.error}` : "";
-  return `${item.status} ${item.progress || 0}%${extra}`;
+  const engine = item.engine ? ` · ${item.engine}` : "";
+  return `${item.status} ${item.progress || 0}%${engine}${extra}`;
 }
 
 async function load(keepScript = false) {

@@ -51,8 +51,8 @@
 | --- | --- | --- | --- |
 | Drama Skills | https://github.com/zenstory-ai/drama-skills | MIT | 编剧方法，技能副本在 `skills/drama-skills` |
 | screenwriting-skills | https://github.com/jtydhr88/screenwriting-skills | MIT | 编剧方法，技能副本在 `skills/screenwriting-skills` |
-| Cinetic | https://github.com/Leonxlnx/cinetic | MIT | 宣传广告文字动效，使用 `skills/cinetic-studio/scripts/stage.py` |
-| HyperFrames | https://github.com/heygen-com/hyperframes | Apache 2.0 | Cinetic 失败后的后备包装 |
+| Cinetic | https://github.com/Leonxlnx/cinetic | MIT | 完整套件这一期未接通，不把镜头标成已用 Cinetic 出画面 |
+| HyperFrames | https://github.com/heygen-com/hyperframes | Apache 2.0 | 第一期宣传广告画面路线，调用本机 `hyperframes render` |
 | ffmpeg-skill | https://github.com/kajisho5/ffmpeg-skill | MIT | 拼接和导出；若尚未克隆则先用本机 FFmpeg |
 | 思源黑体 Source Han Sans CN | https://github.com/adobe-fonts/source-han-sans | SIL Open Font License 1.1 | 自带中文字体 |
 

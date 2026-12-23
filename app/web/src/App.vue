@@ -2,7 +2,7 @@
   <div>
     <header class="page topbar">
       <div>
-        <strong>千幕</strong>
+        <strong class="brand">千幕</strong>
         <div class="muted">第一期竖切 · 本机运行</div>
       </div>
       <nav class="row">

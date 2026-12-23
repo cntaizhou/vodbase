@@ -84,7 +84,7 @@ def call_writer(kind: str, tier: str, stage: str, prompt: str, project_id: str) 
             if model["provider"] == "unicom":
                 fallback_note = "联通调用失败，改用后备模型"
             continue
-    raise RuntimeError("没有调通文本模型。" + "；".join(errors[:6]))
+    raise RuntimeError("没有调通文本模型。请检查密钥后重试。")
 
 
 def extract_json(text: str) -> dict[str, Any] | None:

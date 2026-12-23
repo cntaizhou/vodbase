@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Any
 
 from app.db import get_project, list_projects, now, save_project
+from app.errors import sanitize_visible, user_message
 from app.paths import OUTPUTS, PROJECTS
 from models.store import load_settings, pick_models
 from pipeline.assemble import burn_watermark, concat_clips
 from pipeline.dispatch import assign_route
-from pipeline.render import render_hyperframes_fallback, render_text_shot
+from pipeline.render import render_hyperframes_shot
 from writer.engine import call_writer
 
 LOCK = threading.Lock()
@@ -57,9 +58,35 @@ def _persist(row: dict[str, Any], payload: dict[str, Any], step: str, status: st
     return payload_row
 
 
+def _usable_name(name: str) -> bool:
+    text = (name or "").strip()
+    if not text:
+        return False
+    compact = text.replace(" ", "").replace(",", "").replace("，", "")
+    marks = sum(1 for ch in compact if ch in {"?", "？", "\ufffd"})
+    if marks and marks >= max(1, len(compact) // 2):
+        return False
+    return not set(text) <= {"?", "？", "\ufffd", " ", ",", "，"}
+
+
+def _name_from_payload(pid: str, payload: dict[str, Any], fallback: str = "") -> str:
+    idea = str(payload.get("idea") or payload.get("novel") or "").strip()
+    first = next((line.strip() for line in idea.splitlines() if line.strip()), "")
+    if _usable_name(first):
+        return first[:24]
+    if _usable_name(fallback):
+        return fallback.strip()
+    return f"作品-{pid}"
+
+
 def create_project(data: dict[str, Any]) -> dict[str, Any]:
     pid = uuid.uuid4().hex[:10]
-    name = data.get("name") or f"作品-{pid}"
+    payload_preview = {
+        "idea": data.get("idea") or "",
+        "novel": data.get("novel") or "",
+    }
+    raw_name = str(data.get("name") or "").strip()
+    name = raw_name if _usable_name(raw_name) else _name_from_payload(pid, payload_preview)
     payload = {
         "idea": data.get("idea") or "",
         "novel": data.get("novel") or "",
@@ -219,7 +246,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         payload["storyboard_model"] = {"provider": result["provider"], "model": result["model"], "tier": "成片档"}
     except Exception as exc:  # noqa: BLE001
         shots = _default_shots(payload, row["kind"])
-        payload["storyboard_model"] = {"fallback": "模型未写出可用分镜，已按确认稿拆出文字镜头", "reason": str(exc)[:200]}
+        payload["storyboard_model"] = {"fallback": "模型未写出可用分镜，已按确认稿拆出文字镜头", "reason": user_message(exc, "模型没有写出可用分镜")}
     normalized = []
     for index, shot in enumerate(shots, start=1):
         item = dict(shot) if isinstance(shot, dict) else {"visual": str(shot)}
@@ -246,7 +273,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     return _persist(row, payload, "preview", "待试看")
 
 
-def _render_one(pid: str, shot: dict[str, Any], preview: bool) -> dict[str, Any]:
+def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
     folder = _dir(pid)
     shot_id = str(shot.get("id") or "S00")
     shot_dir = folder / "shots" / shot_id
@@ -254,27 +281,16 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool) -> dict[str, Any]
     width, height, fps = (960, 540, 24) if preview else (1920, 1080, 30)
     output = shot_dir / ("preview.mp4" if preview else "final.mp4")
     title = str(shot.get("subtitle") or shot.get("visual") or shot_id)
-    subtitle = str(shot.get("dialogue") or "")
+    subtitle = str(shot.get("dialogue") or shot.get("visual") or "")
     seconds = float(shot.get("duration") or 2.4)
     route = shot.get("route")
     try:
-        if route == "Cinetic":
-            info = render_text_shot(output, title, subtitle, seconds, width, height, fps, preview)
-        elif route == "HyperFrames":
-            info = render_hyperframes_fallback(output, title, subtitle, seconds, width, height, fps)
-        else:
-            # 第一期竖切的可播放画面走 Cinetic；其他路线失败时用同一条可播放文字画面后备，不假装调用了生视频模型。
-            info = render_text_shot(output, title, subtitle, seconds, width, height, fps, preview)
-            info["note"] = f"原定路线 {route} 在第一期改用可播放文字画面，未调用未接通的生视频模型"
+        if route != "HyperFrames":
+            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线")
+        info = render_hyperframes_shot(output, title, subtitle, seconds, width, height, fps, preview, shot_index)
         return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
     except Exception as exc:  # noqa: BLE001
-        if route == "Cinetic":
-            try:
-                info = render_hyperframes_fallback(output, title, subtitle, seconds, width, height, fps)
-                return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info, "fallback": "Cinetic 失败，改用 HyperFrames"}
-            except Exception as fallback_exc:  # noqa: BLE001
-                return {"id": shot_id, "ok": False, "error": str(fallback_exc)}
-        return {"id": shot_id, "ok": False, "error": str(exc)}
+        return {"id": shot_id, "ok": False, "error": user_message(exc, "这个镜头没有做出画面")}
 
 
 def render_shots(pid: str, preview: bool) -> dict[str, Any]:
@@ -310,23 +326,31 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
                 _persist(current, stored, "preview" if preview else "generate", "正在做出试看" if preview else "正在正式生成")
 
     for shot in shots:
-        mark(shot["id"], status="排队", progress=5, route=shot.get("route"), reason=shot.get("route_reason"))
+        mark(shot["id"], status="排队", progress=5, route=shot.get("route"), reason=shot.get("route_reason"), error="")
 
     results = []
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         future_map = {}
-        for shot in shots:
-            mark(shot["id"], status="生成中", progress=20)
-            future_map[pool.submit(_render_one, pid, shot, preview)] = shot["id"]
-        done = 0
+        for index, shot in enumerate(shots):
+            mark(shot["id"], status="生成中", progress=20, error="")
+            future_map[pool.submit(_render_one, pid, shot, preview, index)] = shot["id"]
         for future in as_completed(future_map):
             shot_id = future_map[future]
             result = future.result()
-            done += 1
             if result.get("ok"):
-                mark(shot_id, status="完成", progress=100, file=result["file"], error="", fallback=result.get("fallback") or result.get("info", {}).get("note") or "")
+                info = result.get("info") or {}
+                mark(
+                    shot_id,
+                    status="完成",
+                    progress=100,
+                    file=result["file"],
+                    error="",
+                    route=info.get("route") or "HyperFrames",
+                    engine=info.get("engine") or "HyperFrames 命令行",
+                    fallback="",
+                )
             else:
-                mark(shot_id, status="失败", progress=100, error=result.get("error"))
+                mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
             results.append(result)
 
     clips = []
@@ -341,10 +365,10 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         assembled = folder / ("preview.mp4" if preview else "final.mp4")
         concat_clips(clips, assembled, fps=24 if preview else 30, width=960 if preview else 1920, height=540 if preview else 1080)
     except Exception as exc:  # noqa: BLE001
-        payload["last_error"] = str(exc)
+        payload["last_error"] = user_message(exc, "画面拼接没有完成")
         _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
         _persist(row, payload, "preview" if preview else "generate", "试看失败" if preview else "正式生成失败")
-        raise
+        raise RuntimeError(payload["last_error"]) from exc
     if preview:
         payload["preview_file"] = "preview.mp4"
         payload["preview_confirmed"] = False
@@ -370,7 +394,7 @@ def confirm_preview(pid: str) -> dict[str, Any]:
         "shot_count": len(payload.get("storyboard") or []),
         "model_shots": 0,
         "tier": "成片档",
-        "note": "确认预览后改用成片档。本条竖切画面走本机代码渲染，不调用视频模型。",
+        "note": "确认预览后改用成片档。本条竖切画面走 HyperFrames，不调用视频模型。",
     }
     return _persist(row, payload, "generate", "已确认预览")
 
@@ -420,6 +444,21 @@ def project_view(pid: str) -> dict[str, Any]:
     row = _payload(pid)
     folder = _dir(pid)
     data = dict(row)
+    payload = data.get("payload") or {}
+    if not _usable_name(str(data.get("name") or "")):
+        data["name"] = _name_from_payload(pid, payload, str(data.get("name") or ""))
+        row["name"] = data["name"]
+        save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
+    shots = payload.get("shots") or {}
+    for item in shots.values():
+        if not isinstance(item, dict):
+            continue
+        if item.get("status") == "完成":
+            item["error"] = ""
+        elif item.get("error"):
+            item["error"] = sanitize_visible(item.get("error"))
+    if payload.get("last_error"):
+        payload["last_error"] = sanitize_visible(payload.get("last_error"))
     stamp = str(row.get("updated_at") or "").replace(" ", "").replace(":", "")
     preview_ready = bool(row["payload"].get("preview_file")) and (folder / "preview.mp4").exists()
     film_ready = bool(row["payload"].get("film_file")) and (folder / "final.mp4").exists()
@@ -434,4 +473,26 @@ def project_view(pid: str) -> dict[str, Any]:
 
 
 def all_projects() -> list[dict[str, Any]]:
-    return list_projects()
+    rows = []
+    for item in list_projects():
+        row = get_project(item["id"])
+        if not row:
+            continue
+        name = str(row.get("name") or "")
+        if not _usable_name(name):
+            name = _name_from_payload(row["id"], row.get("payload") or {}, name)
+            row["name"] = name
+            save_project({**row, "payload": json.dumps(row["payload"], ensure_ascii=False)})
+        rows.append(
+            {
+                "id": row["id"],
+                "name": name,
+                "kind": row["kind"],
+                "subtype": row["subtype"],
+                "status": row["status"],
+                "step": row["step"],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            }
+        )
+    return rows

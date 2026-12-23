@@ -1,7 +1,29 @@
+@font-face {
+  font-family: "Source Han Sans CN";
+  src: url("/fonts/SourceHanSansCN-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Han Sans CN";
+  src: url("/fonts/SourceHanSansCN-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   color: #1b1f27;
   background: #f4f1ea;
   font-family: "Source Han Sans CN", "Microsoft YaHei", sans-serif;
+}
+.brand {
+  display: inline-block;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #1f4d3a;
+  line-height: 1.15;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
