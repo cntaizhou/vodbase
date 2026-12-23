@@ -154,12 +154,15 @@ def _copy_runtime(shot_dir: Path) -> None:
     shutil.copy2(bold_font_path(), shot_dir / "SourceHanSansCN-Bold.otf")
 
 
-def _place_still(shot_dir: Path, still_path: Path | None) -> str:
+def _place_still(shot_dir: Path, still_path: Path | None, width: int, height: int) -> str:
     if not still_path:
         return ""
     source = Path(still_path)
     if not source.exists() or source.stat().st_size < 1000:
         raise RuntimeError("这个镜头的出图文件不完整，没有做成画面")
+    from pipeline.picture import inspect_still_for_packaging
+
+    inspect_still_for_packaging(source, vertical=height > width)
     suffix = source.suffix.lower() if source.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
     name = f"still{suffix}"
     dest = shot_dir / name
@@ -181,7 +184,7 @@ def write_composition(
 ) -> Path:
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
-    still_name = _place_still(shot_dir, still_path)
+    still_name = _place_still(shot_dir, still_path, width, height)
     bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
     if still_name:
         ink = "#f7f3ea"
@@ -196,7 +199,7 @@ def write_composition(
     title_text, title_size = _layout_title(raw_title, width, height, caption_text) if raw_title else ("", 0)
     title_html = html.escape(title_text)
     sub_html = html.escape(caption_text)
-    duration = max(1.5, float(seconds))
+    duration = max(0.4, float(seconds))
     sub_size = _caption_size(caption_text, height)
     layout = shot_index % 4
     caption_block = f'<p id="sub">{sub_html}</p>' if caption_text else ""

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,14 @@ PREVIEW_CALL_ID = "doubao-seedream-5-0-flash-260915"
 FINAL_CALL_ID = "doubao-seedream-5-5-261028"
 QUOTE = re.compile(r"[“\"「『]([^”\"」』]+)[”\"」』]")
 TEXT_HINT = re.compile(r"(完整)?[“\"「『]?[^，。；]{1,12}[”\"」』]?(三|四|两|二)?字[^，。；]*")
+YUNET_MODEL = Path(__file__).resolve().parent / "assets" / "face_detection_yunet_2023mar.onnx"
+ORIENT_MODEL = Path(__file__).resolve().parent / "assets" / "image_orientation_small.onnx"
+STILL_ATTEMPTS = 3
+ORIENT_SIZE = 224
+ORIENT_LABELS = (0, 90, 180, 270)
+_DETECTOR = None
+_DETECTOR_SIZE: tuple[int, int] | None = None
+_ORIENT_NET = None
 
 
 def image_model(preview: bool) -> dict[str, Any]:
@@ -35,6 +44,16 @@ def image_model(preview: bool) -> dict[str, Any]:
 TYPE_WORDS = re.compile(r"(微短剧|宣传广告|剧情影像|短剧|电影|电视剧|广告|品牌名)")
 
 
+def is_vertical_aspect(aspect: str) -> bool:
+    return str(aspect or "").replace("：", ":") in {"9:16", "9/16"}
+
+
+def request_still_size(aspect: str, preview: bool) -> str:
+    if is_vertical_aspect(aspect):
+        return "800x1424" if preview else "1080x1920"
+    return "1424x800" if preview else "1920x1080"
+
+
 def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", aspect: str = "16:9") -> str:
     visual = str(shot.get("visual") or "")
     visual = QUOTE.sub("", visual)
@@ -48,7 +67,7 @@ def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", asp
     visual = re.sub(r"(角标|画面文字|行动号召|广告|品牌名|标题|字幕|文字|汉字|字母|数字|商标|可读|定格|片名|片头|片尾|海报)[^，。；]*", "", visual)
     visual = visual.replace("字", "")
     visual = re.sub(r"[，。；、\s]+", "，", visual).strip("，")
-    vertical = str(aspect).replace("：", ":") in {"9:16", "9/16"}
+    vertical = is_vertical_aspect(aspect)
     frame = "竖构图 9:16 电影静帧" if vertical else "横构图 16:9 电影静帧"
     if kind == "drama":
         scene = visual if len(visual) >= 4 else "室内窗边，人物侧影和安静的生活物件，低亮度"
@@ -66,6 +85,7 @@ def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", asp
             "包装、招牌、屏幕、纸面、墙面和衣物都保持空白，不要印字。"
             "信纸、信封、白纸和纸面必须是干净素面，没有笔迹、墨痕、横线、格子、模糊字迹、印章或任何书写痕迹。"
             "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标、印章、题字或字幕。"
+            "确认过的字只由后期叠上，不要画进照片。"
             "不要画作品类型词，不要画品牌名。对白不要做成正脸口型特写。"
         )
     scene = visual if len(visual) >= 4 else "湖面、茶汤和清亮日光，素面茶罐与茶杯"
@@ -116,20 +136,29 @@ def make_shot_still(
 ) -> dict[str, Any]:
     model = image_model(preview)
     tier = "试看档" if preview else "成片档"
-    vertical = str(aspect).replace("：", ":") in {"9:16", "9/16"}
-    if vertical:
-        size = "800x1424" if preview else "1080x1920"
-    else:
-        size = "1424x800" if preview else "1920x1080"
-    fallback_size = "1K" if preview else "2K"
+    vertical = is_vertical_aspect(aspect)
+    size = request_still_size(aspect, preview)
     prompt = still_prompt(shot, brand, kind=kind, aspect=aspect)
     extra = str(shot.get("still_prompt_extra") or "").strip()
     if extra:
         prompt = f"{prompt}{extra}"
     target = shot_dir / "still.png"
+    last_reason = ""
     try:
-        result = _generate_with_size(model, prompt, target, size, fallback_size)
-        still_path = _normalize_still(Path(result["path"]), target, vertical)
+        result: dict[str, Any] | None = None
+        still_path: Path | None = None
+        for _attempt in range(STILL_ATTEMPTS):
+            result = _generate_with_size(model, prompt, target, size)
+            try:
+                still_path = _normalize_still(Path(result["path"]), target, vertical)
+                inspect_still_for_packaging(still_path, vertical)
+                break
+            except RuntimeError as exc:
+                last_reason = str(exc)
+                still_path = None
+                continue
+        if still_path is None or result is None:
+            raise RuntimeError(last_reason or "出图没有做成，需要重出")
         result["path"] = str(still_path)
         log_usage(
             project_id=pid,
@@ -165,6 +194,39 @@ def make_shot_still(
         raise RuntimeError(message) from exc
 
 
+def inspect_still_for_packaging(path: Path, vertical: bool) -> None:
+    from PIL import Image
+
+    if not path.exists() or path.stat().st_size < 1000:
+        raise RuntimeError("出图文件不完整，没有进入包装")
+    with Image.open(path) as image:
+        width, height = image.size
+    if vertical and width >= height:
+        raise RuntimeError("出图是横画面，竖屏镜头没有进入包装，需要重出")
+    if (not vertical) and height >= width:
+        raise RuntimeError("出图是竖画面，横屏镜头没有进入包装，需要重出")
+    if still_is_sideways(path):
+        raise RuntimeError("画面没有正立，不能靠旋转横图凑成画幅，需要重出")
+
+
+def still_is_sideways(path: Path) -> bool:
+    image = _read_bgr(path)
+    angle, confidence = _predict_orientation(image)
+    if confidence >= 0.50:
+        return angle != 0
+    faces = _detect_faces(image)
+    if _sideways_faces(faces):
+        return True
+    if _trusted_upright_faces(faces):
+        return False
+    import cv2
+
+    rotated_faces = _detect_faces(cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)) + _detect_faces(
+        cv2.rotate(image, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    )
+    return bool(_trusted_upright_faces(rotated_faces) or _upright_after_turn(rotated_faces))
+
+
 def _normalize_still(source: Path, target: Path, vertical: bool) -> Path:
     from PIL import Image
 
@@ -172,10 +234,10 @@ def _normalize_still(source: Path, target: Path, vertical: bool) -> Path:
         raise RuntimeError("出图文件不完整，没有做成画面")
     with Image.open(source) as image:
         width, height = image.size
-        if vertical and width > height:
-            raise RuntimeError("出图是横画面，竖屏镜头没有做成")
-        if (not vertical) and height > width:
-            raise RuntimeError("出图是竖画面，横屏镜头没有做成")
+        if vertical and width >= height:
+            raise RuntimeError("出图是横画面，竖屏镜头没有做成，需要重出")
+        if (not vertical) and height >= width:
+            raise RuntimeError("出图是竖画面，横屏镜头没有做成，需要重出")
         converted = image.convert("RGB")
         converted.save(target, "PNG")
     if source.resolve() != target.resolve() and source.exists() and source.suffix.lower() != ".png":
@@ -183,12 +245,146 @@ def _normalize_still(source: Path, target: Path, vertical: bool) -> Path:
     return target
 
 
-def _generate_with_size(model: dict[str, Any], prompt: str, target: Path, size: str, fallback_size: str) -> dict[str, Any]:
+def _generate_with_size(model: dict[str, Any], prompt: str, target: Path, size: str) -> dict[str, Any]:
     last: Exception | None = None
-    for current in (size, fallback_size):
+    for _attempt in range(2):
         try:
-            return generate_image("volcengine", model, prompt, str(target), size=current, timeout=180)
+            return generate_image("volcengine", model, prompt, str(target), size=size, timeout=180)
         except ModelCallError as exc:
             last = exc
             continue
     raise last or ModelCallError("图片生成失败")
+
+
+def _read_bgr(path: Path):
+    try:
+        import cv2
+        import numpy as np
+    except ImportError as exc:
+        raise RuntimeError("正立检查还没有准备好，画面没有进入包装") from exc
+    data = np.fromfile(str(path), dtype=np.uint8)
+    image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if image is None:
+        raise RuntimeError("出图文件读不开，没有进入包装")
+    return image
+
+
+def _orientation_net():
+    global _ORIENT_NET
+    try:
+        import cv2
+    except ImportError as exc:
+        raise RuntimeError("正立检查还没有准备好，画面没有进入包装") from exc
+    if not ORIENT_MODEL.exists():
+        raise RuntimeError("正立检查模型不在，画面没有进入包装")
+    if _ORIENT_NET is None:
+        _ORIENT_NET = cv2.dnn.readNetFromONNX(str(ORIENT_MODEL))
+    return _ORIENT_NET
+
+
+def _predict_orientation(image) -> tuple[int, float]:
+    import cv2
+    import numpy as np
+
+    rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    height, width = rgb.shape[:2]
+    scale = ORIENT_SIZE / max(height, width)
+    new_h = max(1, int(round(height * scale)))
+    new_w = max(1, int(round(width * scale)))
+    resized = cv2.resize(rgb, (new_w, new_h), interpolation=cv2.INTER_CUBIC)
+    canvas = np.full((ORIENT_SIZE, ORIENT_SIZE, 3), 128, dtype=np.uint8)
+    top = (ORIENT_SIZE - new_h) // 2
+    left = (ORIENT_SIZE - new_w) // 2
+    canvas[top : top + new_h, left : left + new_w] = resized
+    blob = np.transpose(canvas.astype(np.float32) / 255.0, (2, 0, 1))[None, ...]
+    net = _orientation_net()
+    net.setInput(blob)
+    probs = np.asarray(net.forward(), dtype=np.float32).reshape(-1)
+    if probs.size < 4:
+        raise RuntimeError("正立检查没有给出结果，画面没有进入包装")
+    if float(probs.min()) < 0 or abs(float(probs.sum()) - 1.0) > 0.08:
+        shifted = np.exp(probs - float(probs.max()))
+        probs = shifted / float(shifted.sum())
+    index = int(np.argmax(probs))
+    return ORIENT_LABELS[index], float(probs[index])
+
+
+def _detector(width: int, height: int):
+    global _DETECTOR, _DETECTOR_SIZE
+    try:
+        import cv2
+    except ImportError as exc:
+        raise RuntimeError("正立检查还没有准备好，画面没有进入包装") from exc
+    if not YUNET_MODEL.exists():
+        raise RuntimeError("正立检查模型不在，画面没有进入包装")
+    if _DETECTOR is None:
+        _DETECTOR = cv2.FaceDetectorYN.create(str(YUNET_MODEL), "", (width, height), 0.55, 0.3, 5000)
+        _DETECTOR_SIZE = (width, height)
+    elif _DETECTOR_SIZE != (width, height):
+        _DETECTOR.setInputSize((width, height))
+        _DETECTOR_SIZE = (width, height)
+    return _DETECTOR
+
+
+def _detect_faces(image) -> list[dict[str, Any]]:
+    height, width = image.shape[:2]
+    detector = _detector(width, height)
+    _ok, faces = detector.detect(image)
+    if faces is None:
+        return []
+    found: list[dict[str, Any]] = []
+    for face in faces:
+        box_w = float(face[2])
+        box_h = float(face[3])
+        right_x, right_y = float(face[4]), float(face[5])
+        left_x, left_y = float(face[6]), float(face[7])
+        roll = math.degrees(math.atan2(left_y - right_y, left_x - right_x))
+        eye_dx = abs(left_x - right_x)
+        found.append(
+            {
+                "score": float(face[-1]),
+                "roll": roll,
+                "w": box_w,
+                "h": box_h,
+                "frontal": eye_dx >= 0.22 * max(box_w, 1.0),
+            }
+        )
+    return found
+
+
+def _trusted_upright_faces(faces: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    trusted: list[dict[str, Any]] = []
+    for face in faces:
+        if face["w"] < 36 and face["h"] < 36:
+            continue
+        if face["frontal"]:
+            if face["score"] >= 0.68 and abs(face["roll"]) <= 42:
+                trusted.append(face)
+            continue
+        if face["score"] >= 0.75 and abs(face["roll"]) <= 50:
+            trusted.append(face)
+    return trusted
+
+
+def _upright_after_turn(faces: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    for face in faces:
+        if face["score"] < 0.55:
+            continue
+        if abs(face["roll"]) > 42:
+            continue
+        if face["frontal"] or face["score"] >= 0.55:
+            found.append(face)
+    return found
+
+
+def _sideways_faces(faces: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    for face in faces:
+        if face["score"] < 0.60:
+            continue
+        if face["frontal"] and abs(face["roll"]) >= 55:
+            found.append(face)
+        elif face["w"] > face["h"] * 1.2 and face["score"] >= 0.70:
+            found.append(face)
+    return found

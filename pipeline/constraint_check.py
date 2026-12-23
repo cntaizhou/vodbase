@@ -1,0 +1,357 @@
+"""不覆盖已通过成片的约束检查。只读作品和成片，临时文件写到系统临时目录。"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+from app.paths import ROOT
+from pipeline.assemble import media_duration
+from pipeline.onscreen import parse_timed_beats
+from pipeline.picture import (
+    FINAL_CALL_ID,
+    FINAL_MODEL_ID,
+    PREVIEW_CALL_ID,
+    PREVIEW_MODEL_ID,
+    image_model,
+    inspect_still_for_packaging,
+    request_still_size,
+    still_prompt,
+)
+from pipeline.project import frame_size, lock_shot_durations
+from pipeline.voice import mix_voice_timeline
+
+PHASE2_ID = "3c7931aaeb"
+PHASE3_ID = "e8fe170095"
+PHASE2_HASH = "572A55C8913A69CCB3336448FC2A1688EFB65450569AD09F33907125972CCF4D"
+PHASE3_HASH = "2CCC3CA8DB2E10A1F18729D5D80880E908DF5634D2DA7186DD9480CCB8087549"
+PHASE3_BYTES = 24982325
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest().upper()
+
+
+def _film(pid: str) -> Path:
+    return ROOT / "outputs" / "local" / pid / "成片.mp4"
+
+
+def _project(pid: str) -> Path:
+    return ROOT / "projects" / "local" / pid
+
+
+def _ok(name: str, passed: bool, detail: str) -> dict[str, Any]:
+    return {"name": name, "ok": passed, "detail": detail}
+
+
+def _expect_reject(path: Path, vertical: bool) -> tuple[bool, str]:
+    try:
+        inspect_still_for_packaging(path, vertical)
+    except RuntimeError as exc:
+        return True, str(exc)
+    return False, "没有拦住，画面进入了包装"
+
+
+def _expect_pass(path: Path, vertical: bool) -> tuple[bool, str]:
+    try:
+        inspect_still_for_packaging(path, vertical)
+    except RuntimeError as exc:
+        return False, str(exc)
+    return True, "通过"
+
+
+def _tone(dest: Path, seconds: float) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=32000",
+            "-t",
+            f"{seconds:.3f}",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def _rms_after(path: Path, start: float, window: float = 0.35) -> float:
+    raw = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-ss",
+            f"{start:.3f}",
+            "-t",
+            f"{window:.3f}",
+            "-i",
+            str(path),
+            "-ac",
+            "1",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    if len(raw) < 4:
+        return 0.0
+    import array
+
+    samples = array.array("h")
+    samples.frombytes(raw[: len(raw) - (len(raw) % 2)])
+    if not samples:
+        return 0.0
+    acc = sum(int(value) * int(value) for value in samples)
+    return (acc / len(samples)) ** 0.5
+
+
+def run_check() -> dict[str, Any]:
+    results: list[dict[str, Any]] = []
+    film2 = _film(PHASE2_ID)
+    film3 = _film(PHASE3_ID)
+    before = {
+        "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
+        "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
+    }
+    results.append(
+        _ok(
+            "第二期成片哈希",
+            before["phase2"]["sha256"] == PHASE2_HASH,
+            before["phase2"]["sha256"],
+        )
+    )
+    results.append(
+        _ok(
+            "第三期成片哈希和字节",
+            before["phase3"]["sha256"] == PHASE3_HASH and before["phase3"]["bytes"] == PHASE3_BYTES,
+            f"{before['phase3']['bytes']} {before['phase3']['sha256']}",
+        )
+    )
+
+    results.append(_ok("竖屏预览尺寸", request_still_size("9:16", True) == "800x1424", request_still_size("9:16", True)))
+    results.append(_ok("竖屏正式尺寸", request_still_size("9:16", False) == "1080x1920", request_still_size("9:16", False)))
+    results.append(_ok("横屏预览尺寸", request_still_size("16:9", True) == "1424x800", request_still_size("16:9", True)))
+    results.append(_ok("横屏正式尺寸", request_still_size("16:9", False) == "1920x1080", request_still_size("16:9", False)))
+    results.append(_ok("竖屏成片画幅", frame_size({"aspect": "9:16"}, False)[:2] == (1080, 1920), str(frame_size({"aspect": "9:16"}, False))))
+    results.append(_ok("横屏成片画幅", frame_size({"aspect": "16:9"}, False)[:2] == (1920, 1080), str(frame_size({"aspect": "16:9"}, False))))
+
+    preview = image_model(True)
+    final = image_model(False)
+    results.append(
+        _ok(
+            "预览模型",
+            preview["id"] == PREVIEW_MODEL_ID and preview["call_id"] == PREVIEW_CALL_ID,
+            f"{preview['id']} {preview['call_id']}",
+        )
+    )
+    results.append(
+        _ok(
+            "正式模型",
+            final["id"] == FINAL_MODEL_ID and final["call_id"] == FINAL_CALL_ID,
+            f"{final['id']} {final['call_id']}",
+        )
+    )
+
+    drama_prompt = still_prompt({"visual": "特写信纸，信纸上写着明天别去车站"}, kind="drama", aspect="9:16")
+    promo_prompt = still_prompt({"visual": "茶汤和茶杯"}, kind="promo", aspect="16:9")
+    results.append(
+        _ok(
+            "竖屏剧情提示保持素面且不画字",
+            all(token in drama_prompt for token in ("竖构图", "正立", "素面", "不要画进照片", "禁止出现任何文字")),
+            "已检查提示词",
+        )
+    )
+    results.append(_ok("横屏提示仍要横构图", "横构图" in promo_prompt and "竖构图" not in promo_prompt, "已检查提示词"))
+
+    p3_shots = _project(PHASE3_ID) / "shots"
+    p2_shots = _project(PHASE2_ID) / "shots"
+    upright_ok = True
+    upright_detail = []
+    for shot_id in ("2", "4", "5", "7", "12", "18", "20", "23"):
+        passed, detail = _expect_pass(p3_shots / shot_id / "still.png", True)
+        upright_ok = upright_ok and passed
+        upright_detail.append(f"{shot_id}:{detail}")
+    results.append(_ok("第三期正立静帧可进入包装", upright_ok, "；".join(upright_detail)))
+
+    sideways_ok = True
+    sideways_detail = []
+    for shot_id in ("13", "16", "24"):
+        rejected, detail = _expect_reject(p3_shots / shot_id / "still.png", True)
+        sideways_ok = sideways_ok and rejected
+        sideways_detail.append(f"{shot_id}:{detail}")
+    results.append(_ok("第三期横躺静帧不得进入包装", sideways_ok, "；".join(sideways_detail)))
+
+    horizontal_ok = True
+    horizontal_detail = []
+    for shot_id in range(1, 8):
+        passed, detail = _expect_pass(p2_shots / str(shot_id) / "still.png", False)
+        horizontal_ok = horizontal_ok and passed
+        horizontal_detail.append(f"{shot_id}:{detail}")
+    results.append(_ok("第二期横屏静帧仍按横屏包装", horizontal_ok, "；".join(horizontal_detail)))
+
+    rejected, detail = _expect_reject(p2_shots / "1" / "still.png", True)
+    results.append(_ok("横图不得进入竖屏包装", rejected, detail))
+    rejected, detail = _expect_reject(p3_shots / "5" / "still.png", False)
+    results.append(_ok("竖图不得进入横屏包装", rejected, detail))
+
+    with tempfile.TemporaryDirectory(prefix="vodbase-constraint-") as raw_tmp:
+        tmp = Path(raw_tmp)
+        rotated_land = tmp / "p2-rot90.png"
+        Image.open(p2_shots / "1" / "still.png").rotate(90, expand=True).save(rotated_land)
+        rejected, detail = _expect_reject(rotated_land, True)
+        results.append(_ok("旋转横图凑成的竖屏文件不得进入包装", rejected, detail))
+
+        rotated_paper = tmp / "p3-paper-sideways.png"
+        Image.open(p3_shots / "4" / "still.png").rotate(90, expand=False).save(rotated_paper)
+        with Image.open(rotated_paper) as image:
+            paper_size = image.size
+        rejected, detail = _expect_reject(rotated_paper, True)
+        results.append(_ok("横躺纸面不得进入包装", rejected and paper_size[1] > paper_size[0], f"{paper_size} {detail}"))
+
+        script3 = (_project(PHASE3_ID) / "剧本.md").read_text(encoding="utf-8")
+        board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))
+        stretched = [dict(shot) for shot in board3]
+        stretched[13]["duration"] = 2.85
+        stretched[18]["duration"] = 4.13
+        locked3 = lock_shot_durations({"script": script3, "storyboard": stretched}, _project(PHASE3_ID))
+        total3 = round(sum(float(shot["duration"]) for shot in locked3), 3)
+        beats3 = parse_timed_beats(script3)
+        results.append(
+            _ok(
+                "第三期时长锁回确认稿",
+                len(beats3) == len(locked3) and total3 == 60.0 and float(locked3[13]["duration"]) == 2.0 and float(locked3[18]["duration"]) == 3.0,
+                f"合计 {total3} 秒，镜头14 {locked3[13]['duration']}，镜头19 {locked3[18]['duration']}",
+            )
+        )
+
+        script2 = (_project(PHASE2_ID) / "剧本.md").read_text(encoding="utf-8")
+        board2 = json.loads((_project(PHASE2_ID) / "分镜.json").read_text(encoding="utf-8"))
+        locked2 = lock_shot_durations({"script": script2, "storyboard": board2}, _project(PHASE2_ID))
+        total2 = round(sum(float(shot["duration"]) for shot in locked2), 3)
+        results.append(_ok("第二期时长跟分镜且保持横屏项目", total2 == 18.0, f"合计 {total2} 秒"))
+
+        voice_dir = tmp / "voice"
+        shots = [
+            {"id": "A", "duration": 2.0, "dialogue": "第一句"},
+            {"id": "B", "duration": 2.0, "dialogue": ""},
+            {"id": "C", "duration": 2.0, "dialogue": "第二句"},
+        ]
+        spoken = {
+            "A": voice_dir / "A.wav",
+            "C": voice_dir / "C.wav",
+        }
+        _tone(spoken["A"], 3.2)
+        _tone(spoken["C"], 1.0)
+        before_durations = [shot["duration"] for shot in shots]
+        mixed = mix_voice_timeline(shots, tmp / "spill", spoken)
+        after_durations = [shot["duration"] for shot in shots]
+        mix_seconds = media_duration(mixed)
+        spill_rms = _rms_after(mixed, 2.15)
+        results.append(
+            _ok(
+                "对白长于镜头时接到后面空白镜头且不拉长画面",
+                before_durations == after_durations and abs(mix_seconds - 6.0) < 0.05 and spill_rms > 200,
+                f"镜头 {after_durations}，旁白 {mix_seconds:.3f} 秒，2.15 秒后能量 {spill_rms:.1f}",
+            )
+        )
+
+        collide_shots = [
+            {"id": "A", "duration": 2.0, "dialogue": "第一句"},
+            {"id": "B", "duration": 2.0, "dialogue": "第二句"},
+        ]
+        collide_spoken = {"A": voice_dir / "collide-A.wav", "B": voice_dir / "collide-B.wav"}
+        _tone(collide_spoken["A"], 3.4)
+        _tone(collide_spoken["B"], 1.0)
+        collide_mix = mix_voice_timeline(collide_shots, tmp / "collide", collide_spoken)
+        fitted = tmp / "collide" / "配音" / "A-fit.wav"
+        fitted_seconds = media_duration(fitted) if fitted.exists() else media_duration(collide_spoken["A"])
+        collide_seconds = media_duration(collide_mix)
+        second_rms = _rms_after(collide_mix, 2.15)
+        first_tail = _rms_after(collide_mix, 1.70)
+        results.append(
+            _ok(
+                "会撞上下一句时加快语速且不截掉对白、不拉长全片",
+                abs(collide_seconds - 4.0) < 0.05 and fitted_seconds <= 2.05 and first_tail > 200 and second_rms > 200,
+                f"旁白 {collide_seconds:.3f} 秒，第一句处理后 {fitted_seconds:.3f} 秒，1.70 秒能量 {first_tail:.1f}，2.15 秒能量 {second_rms:.1f}",
+            )
+        )
+
+        end_shots = [
+            {"id": "A", "duration": 2.0, "dialogue": ""},
+            {"id": "B", "duration": 1.0, "dialogue": "结尾"},
+        ]
+        end_spoken = {"B": voice_dir / "end-B.wav"}
+        _tone(end_spoken["B"], 1.8)
+        end_mix = mix_voice_timeline(end_shots, tmp / "end", end_spoken)
+        end_seconds = media_duration(end_mix)
+        end_tail = _rms_after(end_mix, 2.70, 0.25)
+        results.append(
+            _ok(
+                "超出全片时加快语速且不把成片拉长",
+                abs(end_seconds - 3.0) < 0.05 and end_tail > 200 and end_shots[1]["duration"] == 1.0,
+                f"旁白 {end_seconds:.3f} 秒，2.70 秒能量 {end_tail:.1f}",
+            )
+        )
+
+        existing = _project(PHASE3_ID) / "配音" / "14.wav"
+        if existing.exists():
+            copied = tmp / "exist-14.wav"
+            shutil.copy2(existing, copied)
+            spoken_seconds = media_duration(copied)
+            live_shots = [dict(shot) for shot in locked3]
+            live_spoken = {"14": copied}
+            live_mix = mix_voice_timeline(live_shots, tmp / "live14", live_spoken)
+            live_seconds = media_duration(live_mix)
+            live_total = round(sum(float(shot["duration"]) for shot in live_shots), 3)
+            results.append(
+                _ok(
+                    "现有第三期对白接入确认稿时间轴",
+                    live_total == 60.0 and abs(live_seconds - 60.0) < 0.05 and live_shots[13]["duration"] == 2.0,
+                    f"原句 {spoken_seconds:.3f} 秒，镜头仍 {live_shots[13]['duration']} 秒，旁白 {live_seconds:.3f} 秒",
+                )
+            )
+
+    after = {
+        "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
+        "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
+    }
+    results.append(_ok("检查后第二期成片未被改写", after["phase2"] == before["phase2"], after["phase2"]["sha256"]))
+    results.append(_ok("检查后第三期成片未被改写", after["phase3"] == before["phase3"], f"{after['phase3']['bytes']} {after['phase3']['sha256']}"))
+    failed = [item for item in results if not item["ok"]]
+    return {
+        "ok": not failed,
+        "failed": failed,
+        "results": results,
+        "films": after,
+    }
+
+
+def main() -> None:
+    report = run_check()
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if not report["ok"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

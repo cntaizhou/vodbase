@@ -33,6 +33,7 @@ from pipeline.onscreen import (
     repair_script_titles,
     strip_type_badge_text,
 )
+from pipeline.picture import inspect_still_for_packaging
 from pipeline.picture import make_shot_still
 from pipeline.render import render_hyperframes_shot
 from pipeline.subtitles import build_timeline, cues_signature, save_proofread
@@ -328,9 +329,12 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         item["dialogue"] = "" if is_silent(dialogue) else dialogue
         normalized.append(item)
     assigned = [assign_route(shot, {"kind": row["kind"], "style": payload.get("style"), "idea": payload.get("idea")}) for shot in normalized]
-    payload["storyboard"] = _aligned_shots({**payload, "storyboard": assigned}, str(row.get("name") or ""), str(row.get("kind") or "promo"))
-    payload["shots"] = {s["id"]: {"status": "待生成", "progress": 0, "route": s["route"], "reason": s["route_reason"]} for s in payload["storyboard"]}
+    payload["storyboard"] = assigned
     folder = _dir(pid)
+    payload["storyboard"] = lock_shot_durations(payload, folder)
+    payload["storyboard"] = _aligned_shots(payload, str(row.get("name") or ""), str(row.get("kind") or "promo"))
+    payload["storyboard"] = lock_shot_durations(payload, folder)
+    payload["shots"] = {s["id"]: {"status": "待生成", "progress": 0, "route": s["route"], "reason": s["route_reason"]} for s in payload["storyboard"]}
     _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     md = ["# 分镜", ""]
     for shot in payload["storyboard"]:
@@ -407,6 +411,39 @@ def is_type_title(text: str) -> bool:
     return is_type_or_badge(text)
 
 
+def _durations_from_storyboard_md(path: Path) -> dict[str, float]:
+    if not path.exists():
+        return {}
+    found: dict[str, float] = {}
+    current = ""
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        headed = re.match(r"^##\s+(\d+)\s+·", line)
+        if headed:
+            current = headed.group(1)
+            continue
+        timed = re.search(r"时长：\s*(\d+(?:\.\d+)?)\s*秒", line)
+        if current and timed:
+            found[current] = float(timed.group(1))
+            current = ""
+    return found
+
+
+def lock_shot_durations(payload: dict[str, Any], folder: Path) -> list[dict[str, Any]]:
+    """成片时长跟确认稿和分镜。配音不能改镜头时长。"""
+    shots = [dict(shot) for shot in (payload.get("storyboard") or [])]
+    beats = parse_timed_beats(str(payload.get("script") or ""))
+    if shots and len(beats) == len(shots):
+        for shot, beat in zip(shots, beats):
+            shot["duration"] = round(float(beat["end"]) - float(beat["start"]), 3)
+        return shots
+    marked = _durations_from_storyboard_md(folder / "分镜.md")
+    if shots and marked and all(str(shot.get("id") or "") in marked for shot in shots):
+        for shot in shots:
+            shot["duration"] = float(marked[str(shot.get("id") or "")])
+    return shots
+
+
 def is_black_shot(shot: dict[str, Any], kind: str = "promo") -> bool:
     visual = str(shot.get("visual") or "")
     if visual.startswith("黑场"):
@@ -456,6 +493,7 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
                 aspect=str(payload.get("aspect") or "16:9"),
             )
             still_path = still["path"]
+            inspect_still_for_packaging(Path(still_path), vertical=height > width)
             still_model = still["model"]
             still_call = still["call_id"]
             still_name = str(Path(still["path"]).name)
@@ -495,7 +533,10 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         brand_from_payload(payload, str(row.get("name") or "")),
     )
     _write(folder / "剧本.md", payload["script"])
+    payload["storyboard"] = lock_shot_durations(payload, folder)
     shots = _aligned_shots(payload, str(row.get("name") or ""), str(row.get("kind") or "promo"))
+    payload["storyboard"] = shots
+    shots = lock_shot_durations(payload, folder)
     payload["storyboard"] = shots
     if not shots:
         raise RuntimeError("还没有分镜")
@@ -683,7 +724,8 @@ def formal_voice(pid: str) -> dict[str, Any]:
     if not payload.get("voice_locked"):
         raise RuntimeError("请先锁定音色，再开始正式配音")
     folder = _dir(pid)
-    shots = [dict(shot) for shot in (payload.get("storyboard") or [])]
+    shots = lock_shot_durations(payload, folder)
+    payload["storyboard"] = shots
     result = dub_shots(shots, folder)
     payload["storyboard"] = shots
     payload["voice_done"] = True
@@ -706,8 +748,10 @@ def make_subtitles(pid: str) -> dict[str, Any]:
     if not payload.get("voice_done"):
         raise RuntimeError("还没有正式配音，不能出字幕时间轴")
     folder = _dir(pid)
+    shots = lock_shot_durations(payload, folder)
+    payload["storyboard"] = shots
     audio = folder / "配音" / "旁白.wav"
-    timeline = build_timeline(folder, str(payload.get("script") or ""), payload.get("storyboard") or [], audio if audio.exists() else None)
+    timeline = build_timeline(folder, str(payload.get("script") or ""), shots, audio if audio.exists() else None)
     payload["subtitles_ready"] = True
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
@@ -752,7 +796,8 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     if not payload.get("voice_locked"):
         raise RuntimeError("请先锁定音色，再把字幕烧进画面")
     folder = _dir(pid)
-    shots = payload.get("storyboard") or []
+    shots = lock_shot_durations(payload, folder)
+    payload["storyboard"] = shots
     clips = []
     fitted_dir = folder / "剪辑"
     fitted_dir.mkdir(parents=True, exist_ok=True)
