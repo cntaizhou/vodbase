@@ -25,14 +25,14 @@ from pipeline.picture import (
     request_still_size,
     still_prompt,
 )
-from pipeline.project import frame_size, lock_shot_durations
+from pipeline.project import frame_size, is_black_shot, lock_shot_durations
 from pipeline.voice import mix_voice_timeline
 
 PHASE2_ID = "3c7931aaeb"
 PHASE3_ID = "e8fe170095"
 PHASE2_HASH = "572A55C8913A69CCB3336448FC2A1688EFB65450569AD09F33907125972CCF4D"
-PHASE3_HASH = "2CCC3CA8DB2E10A1F18729D5D80880E908DF5634D2DA7186DD9480CCB8087549"
-PHASE3_BYTES = 24982325
+PHASE3_HASH = "CA1F6831229AB83D78522467514CDB11E6A8FF8B0B35A02B4CBD3B883009AFA4"
+PHASE3_BYTES = 25321209
 
 
 def _sha256(path: Path) -> str:
@@ -185,21 +185,32 @@ def run_check() -> dict[str, Any]:
 
     p3_shots = _project(PHASE3_ID) / "shots"
     p2_shots = _project(PHASE2_ID) / "shots"
-    upright_ok = True
-    upright_detail = []
-    for shot_id in ("2", "4", "5", "7", "12", "18", "20", "23"):
-        passed, detail = _expect_pass(p3_shots / shot_id / "still.png", True)
-        upright_ok = upright_ok and passed
-        upright_detail.append(f"{shot_id}:{detail}")
-    results.append(_ok("第三期正立静帧可进入包装", upright_ok, "；".join(upright_detail)))
-
-    sideways_ok = True
-    sideways_detail = []
-    for shot_id in ("13", "16", "24"):
-        rejected, detail = _expect_reject(p3_shots / shot_id / "still.png", True)
-        sideways_ok = sideways_ok and rejected
-        sideways_detail.append(f"{shot_id}:{detail}")
-    results.append(_ok("第三期横躺静帧不得进入包装", sideways_ok, "；".join(sideways_detail)))
+    board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))
+    packaged_ok = True
+    packaged_detail = []
+    black_ok = True
+    black_detail = []
+    for shot in board3:
+        shot_id = str(shot["id"])
+        shot_dir = p3_shots / shot_id
+        html_text = (shot_dir / "index.html").read_text(encoding="utf-8") if (shot_dir / "index.html").exists() else ""
+        uses_still = "still.png" in html_text or "still.jpg" in html_text
+        if is_black_shot(shot, "drama"):
+            leftover = [name for name in ("still.png", "still.jpg") if (shot_dir / name).exists()]
+            passed = (not uses_still) and (shot_id != "24" or not leftover)
+            black_ok = black_ok and passed
+            black_detail.append(f"{shot_id}:{'未用静帧' if passed else '黑场仍挂着静帧'}")
+            continue
+        passed, detail = _expect_pass(shot_dir / "still.png", True)
+        packaged_ok = packaged_ok and passed and uses_still
+        packaged_detail.append(f"{shot_id}:{detail if uses_still else '包装没有用上静帧'}")
+        jpg = shot_dir / "still.jpg"
+        if jpg.exists():
+            jpg_passed, jpg_detail = _expect_pass(jpg, True)
+            packaged_ok = packaged_ok and jpg_passed
+            packaged_detail.append(f"{shot_id}.jpg:{jpg_detail}")
+    results.append(_ok("第三期包装静帧全部正立竖屏", packaged_ok, "；".join(packaged_detail)))
+    results.append(_ok("第三期黑场镜头不用静帧", black_ok, "；".join(black_detail)))
 
     horizontal_ok = True
     horizontal_detail = []
@@ -227,6 +238,11 @@ def run_check() -> dict[str, Any]:
             paper_size = image.size
         rejected, detail = _expect_reject(rotated_paper, True)
         results.append(_ok("横躺纸面不得进入包装", rejected and paper_size[1] > paper_size[0], f"{paper_size} {detail}"))
+
+        sideways_still = tmp / "p3-sideways-reject.png"
+        Image.open(p3_shots / "13" / "still.png").rotate(90, expand=False).save(sideways_still)
+        rejected, detail = _expect_reject(sideways_still, True)
+        results.append(_ok("第三期横躺静帧不得进入包装", rejected, detail))
 
         script3 = (_project(PHASE3_ID) / "剧本.md").read_text(encoding="utf-8")
         board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))

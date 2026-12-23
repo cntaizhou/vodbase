@@ -802,7 +802,22 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     fitted_dir = folder / "剪辑"
     fitted_dir.mkdir(parents=True, exist_ok=True)
     width, height, fps = frame_size(payload, False)
+    kind = str(row.get("kind") or "promo")
     for shot in shots:
+        shot_dir = folder / "shots" / str(shot["id"])
+        html_path = shot_dir / "index.html"
+        html_text = html_path.read_text(encoding="utf-8") if html_path.exists() else ""
+        uses_still = "still.png" in html_text or "still.jpg" in html_text
+        if is_black_shot(shot, kind):
+            if uses_still:
+                raise RuntimeError("黑场镜头不能使用静帧，没有进入成片")
+        else:
+            still = shot_dir / "still.png"
+            if not still.exists():
+                still = shot_dir / "still.jpg"
+            inspect_still_for_packaging(still, vertical=height > width)
+            if not uses_still:
+                raise RuntimeError("这一镜没有用上合格静帧，没有进入成片")
         item = (payload.get("shots") or {}).get(shot["id"]) or {}
         src = folder / str(item.get("file") or f"shots/{shot['id']}/final.mp4")
         dest = fitted_dir / f"{shot['id']}.mp4"
