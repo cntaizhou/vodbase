@@ -36,11 +36,34 @@ def bold_font_path() -> Path:
     return bold if bold.exists() else font_path()
 
 
-def _clip(text: str, limit: int) -> str:
-    value = " ".join((text or "").split())
-    if len(value) <= limit:
-        return value
-    return value[: limit - 1] + "…"
+def _plain_text(text: str) -> str:
+    return " ".join((text or "").split()).strip()
+
+
+def _title_size(title: str, width: int, height: int) -> int:
+    length = max(1, len(title))
+    size = int(height * 0.12)
+    usable = width * 0.78
+    floor = max(28, int(height * 0.048))
+    while size > floor:
+        per_line = max(4, int(usable / (size * 1.08)))
+        lines = (length + per_line - 1) // per_line
+        block = lines * size * 1.28
+        if lines <= 2 and block <= height * 0.28:
+            return size
+        if lines <= 3 and block <= height * 0.32:
+            return size
+        size -= 2
+    return floor
+
+
+def _caption_size(caption: str, height: int) -> int:
+    size = int(height * 0.042)
+    if len(caption) > 18:
+        size = int(height * 0.034)
+    if len(caption) > 28:
+        size = int(height * 0.03)
+    return max(18, size)
 
 
 def _copy_runtime(shot_dir: Path) -> None:
@@ -66,12 +89,16 @@ def write_composition(
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
     bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
-    title_html = html.escape(_clip(title, 16) or "千幕")
-    sub_html = html.escape(_clip(subtitle, 28))
+    title_text = _plain_text(title) or "千幕"
+    caption_text = _plain_text(subtitle)
+    title_html = html.escape(title_text)
+    sub_html = html.escape(caption_text)
     duration = max(1.5, float(seconds))
-    title_size = int(height * 0.12)
-    sub_size = int(height * 0.042)
+    title_size = _title_size(title_text, width, height)
+    sub_size = _caption_size(caption_text, height)
     layout = shot_index % 4
+    caption_block = f'<p id="sub">{sub_html}</p>' if caption_text else ""
+    copy_gap = max(28, int(height * 0.055))
     html_text = f"""<!doctype html>
 <html lang="zh-CN" style="overflow:hidden;margin:0">
 <head>
@@ -88,9 +115,10 @@ def write_composition(
     .orb {{ position: absolute; border-radius: 50%; background: {accent}; }}
     .orb.a {{ width: {int(height * 0.22)}px; height: {int(height * 0.22)}px; left: {int(width * 0.08)}px; top: {int(height * 0.12)}px; opacity: 0.28; }}
     .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.4; }}
-    .bar {{ position: absolute; left: {int(width * 0.1)}px; top: {int(height * 0.62)}px; height: {max(6, int(height * 0.012))}px; width: {int(width * 0.18)}px; background: {accent}; transform-origin: left center; }}
-    h1 {{ position: absolute; left: {int(width * 0.1)}px; top: {int(height * 0.34)}px; margin: 0; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; }}
-    p {{ position: absolute; left: {int(width * 0.1)}px; top: {int(height * 0.68)}px; margin: 0; font-size: {sub_size}px; color: {ink}; opacity: 0.9; }}
+    .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.24)}px; bottom: {int(height * 0.12)}px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: {copy_gap}px; }}
+    .bar {{ position: relative; height: {max(6, int(height * 0.012))}px; width: {int(width * 0.18)}px; background: {accent}; transform-origin: left center; flex-shrink: 0; }}
+    h1 {{ position: relative; margin: 0; padding-bottom: {max(8, int(height * 0.012))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: break-word; }}
+    p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.9; line-height: 1.45; overflow: visible; word-break: break-word; }}
     .tag {{ position: absolute; right: {int(width * 0.08)}px; top: {int(height * 0.1)}px; padding: 8px 16px; border: 2px solid {accent}; color: {accent}; font-size: {int(height * 0.028)}px; }}
   </style>
 </head>
@@ -102,23 +130,25 @@ def write_composition(
       <div class="orb a" id="orbA"></div>
       <div class="orb b" id="orbB"></div>
       <div class="tag" id="tag">画面包装</div>
-      <h1 id="title">{title_html}</h1>
-      <div class="bar" id="bar"></div>
-      <p id="sub">{sub_html}</p>
+      <div class="copy">
+        <h1 id="title">{title_html}</h1>
+        <div class="bar" id="bar"></div>
+        {caption_block}
+      </div>
     </div>
   </div>
   <script>
     window.__timelines = window.__timelines || {{}};
     var tl = gsap.timeline({{ paused: true }});
-    tl.from("#wash", {{ scale: 1.12, autoAlpha: 0.4, duration: 0.8, ease: "power2.out" }}, 0);
-    tl.from("#frame", {{ autoAlpha: 0, scale: 0.96, duration: 0.5, ease: "power2.out" }}, 0.05);
-    tl.from("#tag", {{ y: -24, autoAlpha: 0, duration: 0.45, ease: "power3.out" }}, 0.12);
-    tl.from("#title", {{ y: {40 + layout * 8}, x: {-20 + layout * 10}, autoAlpha: 0, duration: 0.7, ease: "power3.out" }}, 0.18);
+    tl.from("#wash", {{ scale: 1.12, autoAlpha: 0.55, duration: 0.8, ease: "power2.out" }}, 0);
+    tl.from("#frame", {{ scale: 0.98, duration: 0.28, ease: "power2.out" }}, 0);
+    tl.from("#tag", {{ y: -12, duration: 0.22, ease: "power3.out" }}, 0);
+    tl.from("#title", {{ y: {18 + layout * 4}, x: {-12 + layout * 6}, duration: 0.22, ease: "power3.out" }}, 0);
     tl.fromTo("#bar", {{ scaleX: 0.15 }}, {{ scaleX: 3.4, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0.2);
-    tl.from("#sub", {{ y: 28, autoAlpha: 0, duration: 0.55, ease: "power2.out" }}, 0.42);
+    {"tl.from('#sub', { y: 12, duration: 0.22, ease: 'power2.out' }, 0.08);" if caption_text else ""}
     tl.to("#orbA", {{ x: {int(width * 0.18)}, y: {int(height * 0.08)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
     tl.to("#orbB", {{ x: {-int(width * 0.16)}, y: {-int(height * 0.1)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
-    tl.to("#title", {{ y: -10, duration: Math.max(0.6, {duration:.2f} - 0.9), ease: "none" }}, 0.9);
+    tl.to("#title", {{ y: -6, duration: Math.max(0.6, {duration:.2f} - 0.7), ease: "none" }}, 0.5);
     window.__timelines["shot"] = tl;
   </script>
 </body>

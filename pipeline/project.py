@@ -14,6 +14,7 @@ from app.paths import OUTPUTS, PROJECTS
 from models.store import load_settings, pick_models
 from pipeline.assemble import burn_watermark, concat_clips
 from pipeline.dispatch import assign_route
+from pipeline.onscreen import align_shot_text, brand_from_payload
 from pipeline.render import render_hyperframes_shot
 from writer.engine import call_writer
 
@@ -215,7 +216,7 @@ def _default_shots(payload: dict[str, Any], kind: str) -> list[dict[str, Any]]:
                 "shot_type": "文字动效" if kind == "promo" else "剧情表演",
                 "camera": "缓推",
                 "transition": "硬切",
-                "dialogue": title,
+                "dialogue": "",
                 "subtitle": title,
                 "overlay": False,
             }
@@ -232,6 +233,9 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     prompt = (
         "根据已确认稿写出分镜 JSON 数组。每项包含 id, duration, visual, shot_type, camera, transition, dialogue, subtitle。"
         "shot_type 只能是：文字动效、产品展示、信息包装、片头片尾、风格化动画、剧情表演、空镜氛围、已有素材。"
+        "subtitle 只填确认稿里的画面文字原文，不要填写分镜说明、画面动效或制作说明。"
+        "dialogue 只填确认稿里的对白或旁白原文。确认稿写明无旁白或没有对白时，dialogue 必须是空字符串，不能用画面说明顶替。"
+        "visual 才写画面和动效说明。"
         "普通镜头尽量不超过 3 秒。宣传广告大约 6 到 8 个镜头。只输出 JSON。\n"
         f"确认稿：\n{payload['script']}"
     )
@@ -255,12 +259,12 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         item["visual"] = str(item.get("visual") or item.get("subtitle") or item["id"])
         normalized.append(item)
     assigned = [assign_route(shot, {"kind": row["kind"], "style": payload.get("style"), "idea": payload.get("idea")}) for shot in normalized]
-    payload["storyboard"] = assigned
-    payload["shots"] = {s["id"]: {"status": "待生成", "progress": 0, "route": s["route"], "reason": s["route_reason"]} for s in assigned}
+    payload["storyboard"] = _aligned_shots({**payload, "storyboard": assigned}, str(row.get("name") or ""))
+    payload["shots"] = {s["id"]: {"status": "待生成", "progress": 0, "route": s["route"], "reason": s["route_reason"]} for s in payload["storyboard"]}
     folder = _dir(pid)
-    _write(folder / "分镜.json", json.dumps(assigned, ensure_ascii=False, indent=2))
+    _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     md = ["# 分镜", ""]
-    for shot in assigned:
+    for shot in payload["storyboard"]:
         md.append(f"## {shot['id']} · {shot.get('visual','')}")
         md.append(f"- 时长：{shot.get('duration')} 秒")
         md.append(f"- 画面：{shot.get('visual')}")
@@ -273,6 +277,22 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     return _persist(row, payload, "preview", "待试看")
 
 
+def _aligned_shots(payload: dict[str, Any], name: str = "") -> list[dict[str, Any]]:
+    shots = [dict(shot) for shot in (payload.get("storyboard") or [])]
+    script = str(payload.get("script") or "")
+    brand = brand_from_payload(payload, name)
+    used: set[str] = set()
+    start = 0.0
+    aligned = []
+    for shot in shots:
+        title, caption = align_shot_text(shot, script, start, brand, used)
+        shot["screen_title"] = title
+        shot["screen_caption"] = caption
+        start += float(shot.get("duration") or 2.4)
+        aligned.append(shot)
+    return aligned
+
+
 def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
     folder = _dir(pid)
     shot_id = str(shot.get("id") or "S00")
@@ -280,8 +300,8 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     shot_dir.mkdir(parents=True, exist_ok=True)
     width, height, fps = (960, 540, 24) if preview else (1920, 1080, 30)
     output = shot_dir / ("preview.mp4" if preview else "final.mp4")
-    title = str(shot.get("subtitle") or shot.get("visual") or shot_id)
-    subtitle = str(shot.get("dialogue") or shot.get("visual") or "")
+    title = str(shot.get("screen_title") or shot.get("subtitle") or shot_id)
+    subtitle = str(shot.get("screen_caption") or "")
     seconds = float(shot.get("duration") or 2.4)
     route = shot.get("route")
     try:
@@ -300,7 +320,8 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         raise RuntimeError("剧本还没有确认，后面不能正式生成")
     if not preview and not payload.get("preview_confirmed"):
         raise RuntimeError("预览还没有确认，不能正式生成")
-    shots = payload.get("storyboard") or []
+    shots = _aligned_shots(payload, str(row.get("name") or ""))
+    payload["storyboard"] = shots
     if not shots:
         raise RuntimeError("还没有分镜")
     for shot in shots:
@@ -380,6 +401,7 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         payload["last_error"] = ""
         status, step = "待确认成片", "film"
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+    _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
     _write(folder / "剪辑单.md", "按分镜顺序拼接镜头。\n")
     return _persist(row, payload, step, status)
 
