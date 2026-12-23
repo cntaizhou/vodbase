@@ -40,18 +40,33 @@ def _plain_text(text: str) -> str:
     return " ".join((text or "").split()).strip()
 
 
-def _title_size(title: str, width: int, height: int) -> int:
-    length = max(1, len(title))
+def _wrap_title(title: str) -> str:
+    parts: list[str] = []
+    for line in (title or "").splitlines() or [title or "千幕"]:
+        text = line.strip()
+        if not text:
+            continue
+        if "，" in text and len(text) > 10:
+            left, right = text.split("，", 1)
+            parts.append(left + "，")
+            if right.strip():
+                parts.append(right.strip())
+        else:
+            parts.append(text)
+    return "\n".join(parts) or "千幕"
+
+
+def _title_size(title: str, width: int, height: int, caption: str = "") -> int:
+    lines = [part for part in (title or "").splitlines() if part.strip()] or [title or "千幕"]
     size = int(height * 0.12)
     usable = width * 0.78
-    floor = max(28, int(height * 0.048))
+    floor = max(28, int(height * 0.042))
+    budget = height * (0.46 if caption else 0.54)
     while size > floor:
-        per_line = max(4, int(usable / (size * 1.08)))
-        lines = (length + per_line - 1) // per_line
-        block = lines * size * 1.28
-        if lines <= 2 and block <= height * 0.28:
-            return size
-        if lines <= 3 and block <= height * 0.32:
+        per_line = max(4, int(usable / (size * 1.12)))
+        wrap_lines = sum(max(1, (len(part) + per_line - 1) // per_line) for part in lines)
+        block = wrap_lines * size * 1.34
+        if block <= budget:
             return size
         size -= 2
     return floor
@@ -89,12 +104,12 @@ def write_composition(
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
     bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
-    title_text = _plain_text(title) or "千幕"
+    title_text = _wrap_title("\n".join(part.strip() for part in (title or "").splitlines() if part.strip()) or "千幕")
     caption_text = _plain_text(subtitle)
     title_html = html.escape(title_text)
     sub_html = html.escape(caption_text)
     duration = max(1.5, float(seconds))
-    title_size = _title_size(title_text, width, height)
+    title_size = _title_size(title_text, width, height, caption_text)
     sub_size = _caption_size(caption_text, height)
     layout = shot_index % 4
     caption_block = f'<p id="sub">{sub_html}</p>' if caption_text else ""
@@ -115,9 +130,9 @@ def write_composition(
     .orb {{ position: absolute; border-radius: 50%; background: {accent}; }}
     .orb.a {{ width: {int(height * 0.22)}px; height: {int(height * 0.22)}px; left: {int(width * 0.08)}px; top: {int(height * 0.12)}px; opacity: 0.28; }}
     .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.4; }}
-    .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.24)}px; bottom: {int(height * 0.12)}px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: {copy_gap}px; }}
-    .bar {{ position: relative; height: {max(6, int(height * 0.012))}px; width: {int(width * 0.18)}px; background: {accent}; transform-origin: left center; flex-shrink: 0; }}
-    h1 {{ position: relative; margin: 0; padding-bottom: {max(8, int(height * 0.012))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: break-word; }}
+    .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.2)}px; bottom: {int(height * 0.1)}px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: {copy_gap}px; overflow: visible; }}
+    .bar {{ position: relative; height: {max(16, int(height * 0.028))}px; width: {int(width * 0.36)}px; background: {accent}; opacity: 1; transform-origin: left center; flex-shrink: 0; }}
+    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: normal; overflow-wrap: break-word; white-space: pre-line; }}
     p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.9; line-height: 1.45; overflow: visible; word-break: break-word; }}
     .tag {{ position: absolute; right: {int(width * 0.08)}px; top: {int(height * 0.1)}px; padding: 8px 16px; border: 2px solid {accent}; color: {accent}; font-size: {int(height * 0.028)}px; }}
   </style>
@@ -144,7 +159,7 @@ def write_composition(
     tl.from("#frame", {{ scale: 0.98, duration: 0.28, ease: "power2.out" }}, 0);
     tl.from("#tag", {{ y: -12, duration: 0.22, ease: "power3.out" }}, 0);
     tl.from("#title", {{ y: {18 + layout * 4}, x: {-12 + layout * 6}, duration: 0.22, ease: "power3.out" }}, 0);
-    tl.fromTo("#bar", {{ scaleX: 0.15 }}, {{ scaleX: 3.4, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0.2);
+    tl.fromTo("#bar", {{ scaleX: 1 }}, {{ scaleX: 1.8, duration: Math.max(0.8, {duration:.2f} * 0.45), ease: "power1.inOut" }}, 0);
     {"tl.from('#sub', { y: 12, duration: 0.22, ease: 'power2.out' }, 0.08);" if caption_text else ""}
     tl.to("#orbA", {{ x: {int(width * 0.18)}, y: {int(height * 0.08)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);
     tl.to("#orbB", {{ x: {-int(width * 0.16)}, y: {-int(height * 0.1)}, duration: {duration:.2f}, ease: "sine.inOut" }}, 0);

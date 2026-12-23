@@ -25,6 +25,11 @@ BEAT_HEAD = re.compile(
     r"镜头[一二三四五六七八九十\d]+[（(]?\s*(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*秒"
 )
 TIME_RANGE = re.compile(r"(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*秒")
+CLOCK_RANGE = re.compile(
+    r"(\d+):(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+):(\d+(?:\.\d+)?)"
+)
+DUR_TAIL = re.compile(r"[｜|]\s*(\d+(?:\.\d+)?)\s*秒")
+SCREEN_STOP = re.compile(r"^(画面|音效|旁白|对白|画外音|台词|解说|镜头)")
 SPOKEN_LABEL = re.compile(r"^(旁白|对白|画外音|台词|解说)\s*[：:]")
 SCREEN_LABEL = re.compile(r"^(画面文字|主文字|主标|副标|字幕|行动号召)\s*[：:]")
 
@@ -67,17 +72,110 @@ def looks_like_notes(text: str, visual: str = "") -> bool:
     return False
 
 
-def _split_screens(cell: str) -> list[str]:
-    quoted = [_plain(item) for item in QUOTE.findall(cell or "") if _plain(item)]
+def split_screen_phrases(cell: str) -> list[str]:
+    text = SCREEN_LABEL.sub("", _clean(cell or "")).strip(" ：:")
+    quoted = [_clean(item).strip("“”\"「」『』") for item in QUOTE.findall(text) if _clean(item)]
     if quoted:
         return quoted
-    parts = re.split(r"[；;、,/｜|]", cell or "")
+    parts = re.split(r"[；;、/／｜|]", text)
+    if len(parts) == 1:
+        spaced = [item for item in re.split(r"\s+", text) if item]
+        if len(spaced) >= 2 and all(len(_plain(item)) == 1 for item in spaced):
+            parts = spaced
     found = []
     for part in parts:
-        item = _plain(part)
+        item = _clean(part).strip("“”\"「」『』")
         if item and item not in {"画面文字", "主文字"} and not looks_like_notes(item):
             found.append(item)
     return found
+
+
+def _split_screens(cell: str) -> list[str]:
+    return split_screen_phrases(cell)
+
+
+def _clock_seconds(minute: str, second: str) -> float:
+    return int(minute) * 60 + float(second)
+
+
+def _beat_span(head: str, block: str, cursor: float) -> tuple[float, float]:
+    clock = CLOCK_RANGE.search(head) or CLOCK_RANGE.search(block)
+    ranged = BEAT_HEAD.search(head) or TIME_RANGE.search(head) or TIME_RANGE.search(block)
+    duration = 0.0
+    dur_match = re.search(r"时长\s*[：:]\s*(\d+(?:\.\d+)?)\s*秒", block) or DUR_TAIL.search(head)
+    if dur_match:
+        duration = float(dur_match.group(1))
+    if clock:
+        start = _clock_seconds(clock.group(1), clock.group(2))
+        end = _clock_seconds(clock.group(3), clock.group(4))
+        return start, end
+    if ranged:
+        return float(ranged.group(1)), float(ranged.group(2))
+    start = cursor
+    end = cursor + (duration or 3.0)
+    return start, end
+
+
+def known_phrases(*texts: str, brand: str = "") -> list[str]:
+    found: list[str] = []
+    for text in texts:
+        for match in QUOTE.finditer(text or ""):
+            item = _clean(match.group(1)).strip("“”\"「」『』")
+            if item and item not in found and not looks_like_notes(item):
+                found.append(item)
+        for beat in parse_script_beats(text or ""):
+            for item in beat.get("screens") or []:
+                if item and item not in found:
+                    found.append(item)
+    if brand and brand not in found:
+        found.append(brand)
+    if brand.endswith("茶") and len(brand) >= 3:
+        stem = brand[:-1]
+        if stem not in found:
+            found.append(stem)
+    return found
+
+
+def join_split_word(parts: list[str], known: list[str], brand: str = "") -> str:
+    cleaned = [_plain(item) for item in parts if _plain(item)]
+    if len(cleaned) < 2 or any(len(item) != 1 for item in cleaned):
+        return ""
+    joined = "".join(cleaned)
+    pool = list(known)
+    if brand:
+        pool.append(brand)
+        if brand.endswith("茶") and len(brand) >= 3:
+            pool.append(brand[:-1])
+    if joined in pool or joined == brand or (brand and brand.startswith(joined) and len(joined) >= 2):
+        return joined
+    if any(item == joined or item.startswith(joined) for item in pool if item):
+        return joined
+    return ""
+
+
+def restore_phrase(text: str, corpus: str, brand: str = "") -> str:
+    value = _clean(text).strip("“”\"「」『』")
+    if not value:
+        return ""
+    core = value.rstrip("。．.！!？?")
+    punct = value[len(core) :]
+    if brand.endswith("茶") and core.endswith("一杯清"):
+        return core + "茶" + (punct or "。")
+    return value
+
+
+def display_title(raw: str, corpus: str, brand: str = "") -> str:
+    phrases = split_screen_phrases(raw)
+    if not phrases and _clean(raw) and not looks_like_notes(raw):
+        phrases = [_clean(raw).strip("“”\"「」")]
+    if not phrases:
+        return ""
+    known = known_phrases(corpus, brand=brand)
+    joined = join_split_word(phrases, known, brand)
+    if joined:
+        return restore_phrase(joined, corpus, brand)
+    restored = [restore_phrase(item, corpus, brand) for item in phrases]
+    return "\n".join(item for item in restored if item)
 
 
 def parse_table_beats(script: str) -> list[dict[str, Any]]:
@@ -118,6 +216,7 @@ def parse_table_beats(script: str) -> list[dict[str, Any]]:
                 "start": start,
                 "end": end,
                 "screens": _split_screens(screen_cell),
+                "screen_raw": screen_cell,
                 "spoken": spoken,
             }
         )
@@ -140,35 +239,47 @@ def parse_script_beats(script: str) -> list[dict[str, Any]]:
         end_at = heads[index + 1].start() if index + 1 < len(heads) else len(text)
         block = text[start_at:end_at]
         head = match.group(0)
-        ranged = BEAT_HEAD.search(head) or TIME_RANGE.search(head)
-        duration = 0.0
-        dur_match = re.search(r"时长\s*[：:]\s*(\d+(?:\.\d+)?)\s*秒", block)
-        if dur_match:
-            duration = float(dur_match.group(1))
-        if ranged:
-            start = float(ranged.group(1))
-            end = float(ranged.group(2))
-        else:
-            start = cursor
-            end = cursor + (duration or 3.0)
-        if duration <= 0:
-            duration = max(0.5, end - start)
+        start, end = _beat_span(head, block, cursor)
+        duration = max(0.5, end - start)
         screens: list[str] = []
         spoken = ""
+        screen_raw = ""
+        collecting = False
+        raw_parts: list[str] = []
         for raw in block.splitlines():
             line = re.sub(r"^[#*\-\s]+", "", raw).strip()
             if not line:
                 continue
-            if SCREEN_LABEL.match(line) or "画面文字" in line[:8]:
-                screens.extend(_split_screens(line))
+            if SCREEN_LABEL.match(line) or line.startswith("画面文字"):
+                collecting = True
+                body = SCREEN_LABEL.sub("", line).strip(" ：:")
+                while body.startswith("画面文字"):
+                    body = SCREEN_LABEL.sub("", body).strip(" ：:")
+                    if body.startswith("画面文字"):
+                        body = body[4:].strip(" ：:")
+                if body and body not in {"画面文字"}:
+                    raw_parts.append(body)
+                    screens.extend(_split_screens(body))
+                continue
+            if collecting:
+                if SPOKEN_LABEL.match(line) or SCREEN_STOP.match(line):
+                    collecting = False
+                elif not looks_like_notes(line) and len(_plain(line)) <= 24:
+                    raw_parts.append(line)
+                    screens.extend(_split_screens(line) or [_clean(line)])
+                    continue
+                else:
+                    collecting = False
             if SPOKEN_LABEL.match(line):
                 spoken = SPOKEN_LABEL.sub("", line).strip()
+        screen_raw = "／".join(raw_parts)
         spoken = "" if is_silent(spoken) else _clean(spoken)
         beats.append(
             {
                 "start": start,
                 "end": end,
                 "screens": [item for item in screens if item],
+                "screen_raw": screen_raw,
                 "spoken": spoken,
             }
         )
@@ -222,12 +333,57 @@ def _title_from_screens(screens: list[str], subtitle: str) -> str:
     return ""
 
 
+def repair_script_titles(script: str, plan: str = "", idea: str = "", brand: str = "") -> str:
+    corpus = "\n".join(part for part in (script, plan, idea, brand) if part)
+    lines = []
+    header: list[str] = []
+    collecting = False
+    for raw in (script or "").splitlines():
+        line = raw
+        stripped = raw.strip()
+        plain = re.sub(r"^[#*\-\s]+", "", stripped)
+        if stripped.startswith("|"):
+            collecting = False
+            cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+            labels = "".join(cells)
+            if not header and ("旁白" in labels or "对白" in labels) and ("画面" in labels or "字幕" in labels):
+                header = cells
+            elif header and not all(re.fullmatch(r":?-{3,}:?", cell or "") for cell in cells):
+                mapping = {header[i]: i for i in range(len(header))}
+                key = "画面文字" if "画面文字" in mapping else ("字幕" if "字幕" in mapping else "")
+                if key:
+                    index = mapping[key]
+                    if index < len(cells):
+                        cells[index] = display_title(cells[index], corpus, brand).replace("\n", "／")
+                        line = "| " + " | ".join(cells) + " |"
+        elif SCREEN_LABEL.match(plain) or plain.startswith("画面文字"):
+            collecting = True
+            body = SCREEN_LABEL.sub("", plain).strip(" ：:")
+            while body.startswith("画面文字"):
+                body = body[4:].strip(" ：:")
+            repaired = display_title(body, corpus, brand).replace("\n", "／") if body else ""
+            line = f"画面文字：{repaired}" if repaired else "画面文字："
+        elif collecting:
+            if SPOKEN_LABEL.match(plain) or SCREEN_STOP.match(plain) or plain.startswith("镜头"):
+                collecting = False
+            elif plain and not looks_like_notes(plain) and len(_plain(plain)) <= 24:
+                line = display_title(plain, corpus, brand).replace("\n", "／") or plain
+            else:
+                collecting = False
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def align_shot_text(
     shot: dict[str, Any],
     script: str,
     start: float,
     brand: str,
     used_spoken: set[str],
+    plan: str = "",
+    idea: str = "",
+    beat_index: int = 0,
+    beat_count: int = 1,
 ) -> tuple[str, str]:
     beats = parse_script_beats(script)
     screens = screen_catalog(script)
@@ -237,16 +393,21 @@ def align_shot_text(
     visual = str(shot.get("visual") or "")
     subtitle = str(shot.get("subtitle") or "")
     dialogue = str(shot.get("dialogue") or "")
+    corpus = "\n".join(part for part in (script, plan, idea, brand) if part)
 
-    title = ""
-    if subtitle and not looks_like_notes(subtitle, visual):
-        title = _clean(subtitle).strip("“”\"「」")
-    elif beat:
-        title = _title_from_screens(beat.get("screens") or [], subtitle)
+    source = ""
+    if beat:
+        source = str(beat.get("screen_raw") or "／".join(beat.get("screens") or []))
+    if not source and subtitle and not looks_like_notes(subtitle, visual):
+        source = subtitle
+    title = display_title(source, corpus, brand)
+    phrases = [item for item in title.split("\n") if item]
+    if len(phrases) > 1 and beat_count > 1:
+        title = phrases[min(beat_index, len(phrases) - 1)]
     if not title and screens:
         for item in screens:
             if item in subtitle or item in visual:
-                title = item
+                title = restore_phrase(item, corpus, brand)
                 break
     if not title:
         title = _plain(brand) or "千幕"

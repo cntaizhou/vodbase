@@ -14,7 +14,7 @@ from app.paths import OUTPUTS, PROJECTS
 from models.store import load_settings, pick_models
 from pipeline.assemble import burn_watermark, concat_clips
 from pipeline.dispatch import assign_route
-from pipeline.onscreen import align_shot_text, brand_from_payload
+from pipeline.onscreen import align_shot_text, beat_at, brand_from_payload, parse_script_beats, repair_script_titles
 from pipeline.render import render_hyperframes_shot
 from writer.engine import call_writer
 
@@ -143,9 +143,15 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         f"根据下面策划写出确认用{'广告脚本' if kind=='promo' else '第1集剧本'}。先按方法审查并改写一轮，只交一份稿。\n"
         f"策划：\n{payload['plan']}\n输入：{source}\n"
         "宣传广告脚本按镜头写出画面文字、旁白和时长。必须出现的文字要原样保留。"
+        "画面文字必须写完整词句，不要用分号把一个词拆开，不要漏字。例如要写湖畔，不要写成湖；畔；要写一杯清茶，不要写成一杯清。"
     )
     script = call_writer(kind, "成片档", "确认稿", script_prompt, pid)
-    payload["script"] = script["text"]
+    payload["script"] = repair_script_titles(
+        script["text"],
+        payload.get("plan") or "",
+        payload.get("idea") or "",
+        brand_from_payload(payload, str(row.get("name") or "")),
+    )
     payload["script_model"] = {"provider": script["provider"], "model": script["model"], "tier": script["tier"], "fallback_note": script.get("fallback_note")}
     payload["script_confirmed"] = False
     payload["preview_confirmed"] = False
@@ -159,11 +165,16 @@ def save_script(pid: str, text: str) -> dict[str, Any]:
     payload = row["payload"]
     if payload.get("script"):
         _save_version(pid, "剧本", payload["script"])
-    payload["script"] = text
+    payload["script"] = repair_script_titles(
+        text,
+        payload.get("plan") or "",
+        payload.get("idea") or "",
+        brand_from_payload(payload, str(row.get("name") or "")),
+    )
     payload["script_confirmed"] = False
     payload["preview_confirmed"] = False
     payload["film_confirmed"] = False
-    _write(_dir(pid) / "剧本.md", text)
+    _write(_dir(pid) / "剧本.md", payload["script"])
     return _persist(row, payload, "script", "待确认剧本")
 
 
@@ -188,6 +199,12 @@ def confirm_script(pid: str) -> dict[str, Any]:
     payload = row["payload"]
     if not (payload.get("script") or "").strip():
         raise RuntimeError("还没有可确认的稿")
+    payload["script"] = repair_script_titles(
+        payload["script"],
+        payload.get("plan") or "",
+        payload.get("idea") or "",
+        brand_from_payload(payload, str(row.get("name") or "")),
+    )
     payload["script_confirmed"] = True
     _write(_dir(pid) / "剧本.md", payload["script"])
     return _persist(row, payload, "storyboard", "已确认剧本")
@@ -233,7 +250,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     prompt = (
         "根据已确认稿写出分镜 JSON 数组。每项包含 id, duration, visual, shot_type, camera, transition, dialogue, subtitle。"
         "shot_type 只能是：文字动效、产品展示、信息包装、片头片尾、风格化动画、剧情表演、空镜氛围、已有素材。"
-        "subtitle 只填确认稿里的画面文字原文，不要填写分镜说明、画面动效或制作说明。"
+        "subtitle 只填确认稿里的画面文字原文，一条完整词句，不要用分号拼接，不要漏字，不要填写分镜说明、画面动效或制作说明。"
         "dialogue 只填确认稿里的对白或旁白原文。确认稿写明无旁白或没有对白时，dialogue 必须是空字符串，不能用画面说明顶替。"
         "visual 才写画面和动效说明。"
         "普通镜头尽量不超过 3 秒。宣传广告大约 6 到 8 个镜头。只输出 JSON。\n"
@@ -280,15 +297,40 @@ def build_storyboard(pid: str) -> dict[str, Any]:
 def _aligned_shots(payload: dict[str, Any], name: str = "") -> list[dict[str, Any]]:
     shots = [dict(shot) for shot in (payload.get("storyboard") or [])]
     script = str(payload.get("script") or "")
+    plan = str(payload.get("plan") or "")
+    idea = str(payload.get("idea") or "")
     brand = brand_from_payload(payload, name)
     used: set[str] = set()
+    starts: list[float] = []
     start = 0.0
-    aligned = []
     for shot in shots:
-        title, caption = align_shot_text(shot, script, start, brand, used)
+        starts.append(start)
+        start += float(shot.get("duration") or 2.4)
+    beats = parse_script_beats(script)
+    beat_groups: dict[int, list[int]] = {}
+    for index, shot in enumerate(shots):
+        duration = float(shot.get("duration") or 2.4)
+        beat = beat_at(beats, starts[index] + duration / 2.0)
+        key = id(beat) if beat else -1
+        beat_groups.setdefault(key, []).append(index)
+    aligned = []
+    for index, shot in enumerate(shots):
+        duration = float(shot.get("duration") or 2.4)
+        beat = beat_at(beats, starts[index] + duration / 2.0)
+        group = beat_groups.get(id(beat) if beat else -1) or [index]
+        title, caption = align_shot_text(
+            shot,
+            script,
+            starts[index],
+            brand,
+            used,
+            plan=plan,
+            idea=idea,
+            beat_index=group.index(index),
+            beat_count=len(group),
+        )
         shot["screen_title"] = title
         shot["screen_caption"] = caption
-        start += float(shot.get("duration") or 2.4)
         aligned.append(shot)
     return aligned
 
