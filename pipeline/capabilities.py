@@ -168,6 +168,36 @@ def builtin_items() -> list[dict[str, Any]]:
             "changes_route": False,
         },
         {
+            "id": "director-presets",
+            "name": "导演预设",
+            "kind": "功能",
+            "can": "按索引查找导演风格、布光、机位和美学配方，选定后写入全片风格锁定",
+            "fit": "建项目或写视觉设定时。也可以不选，不选时按作品类型取基线",
+            "limits": "先读索引，只在用户点名或按类型推荐时再读单张卡片。提示词只写看得见的结果。确认点不能跳过",
+            "depends": "presets/index.json",
+            "input": "作品类型，或用户点名的风格",
+            "output": "视觉设定里的全片风格锁定",
+            "fallback": "没有点名时用作品类型基线",
+            "doc": "presets/index.json",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
+            "id": "anti-crash",
+            "name": "防翻车纪律",
+            "kind": "功能",
+            "can": "把资产描述词、母板、正向提示词和校对返工规则接到定妆、首帧和看图校对",
+            "fit": "视觉设定、定妆、首帧和看图校对返工",
+            "limits": "同一镜头最多自动修正和复核 2 轮。不新增确认点",
+            "depends": "presets/rules/anti-crash.md",
+            "input": "分镜、视觉设定和校对问题",
+            "output": "改写后的提示词和校对记录",
+            "fallback": "校对没有完成时留下中文说明",
+            "doc": "presets/rules/anti-crash.md",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
             "id": "style-templates",
             "name": "风格模板库",
             "kind": "功能",
@@ -210,6 +240,14 @@ def _fingerprint() -> str:
     if index.exists():
         stat = index.stat()
         parts.append(f"{index}:{stat.st_mtime_ns}:{stat.st_size}")
+    preset_index = ROOT / "presets" / "index.json"
+    if preset_index.exists():
+        stat = preset_index.stat()
+        parts.append(f"{preset_index}:{stat.st_mtime_ns}:{stat.st_size}")
+    rules = ROOT / "presets" / "rules" / "anti-crash.md"
+    if rules.exists():
+        stat = rules.stat()
+        parts.append(f"{rules}:{stat.st_mtime_ns}:{stat.st_size}")
     return "|".join(parts)
 
 

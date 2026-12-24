@@ -1,0 +1,107 @@
+{
+  "promo": {
+    "kind": "promo",
+    "nameZh": "宣传广告基线",
+    "director": "restrain-frame",
+    "light": "three-point",
+    "aesthetic": "product-clean",
+    "camera": {
+      "body": "locked-large",
+      "lens": "clean-sharp",
+      "distance": "medium-close",
+      "depth": "melt-bg",
+      "motion": "dolly-in"
+    },
+    "visible": "产品或主体清楚，台面干净，光把卖点一次说清。横构图为主。"
+  },
+  "drama": {
+    "kind": "drama",
+    "nameZh": "微短剧基线",
+    "director": "quiet-observe",
+    "light": "window-side",
+    "aesthetic": "plain-life",
+    "camera": {
+      "body": "small-handheld",
+      "lens": "portrait-soft",
+      "distance": "medium-close",
+      "depth": "melt-bg",
+      "motion": "locked"
+    },
+    "visible": "竖构图，人物关系先看清，环境服务剧情，光来自现场。"
+  },
+  "graphic": {
+    "kind": "graphic",
+    "nameZh": "平面作品基线",
+    "director": "pastel-center",
+    "light": "high-key",
+    "aesthetic": "plain-life",
+    "camera": {
+      "body": "locked-large",
+      "lens": "clean-sharp",
+      "distance": "medium",
+      "depth": "deep-all",
+      "motion": "locked"
+    },
+    "visible": "主体物件居中可认，纸面素净，构图按作品画幅。"
+  },
+  "social": {
+    "kind": "social",
+    "nameZh": "社媒视频基线",
+    "director": "neon-linger",
+    "light": "social-front",
+    "aesthetic": "social-close",
+    "camera": {
+      "body": "phone-vertical",
+      "lens": "portrait-soft",
+      "distance": "close",
+      "depth": "melt-bg",
+      "motion": "locked"
+    },
+    "visible": "竖屏，人物近，环境少，光一次交代完。画面正立。"
+  },
+  "anime": {
+    "kind": "anime",
+    "nameZh": "动画动漫基线",
+    "director": "sky-handmade",
+    "light": "overcast",
+    "aesthetic": "plain-life",
+    "camera": {
+      "body": "locked-large",
+      "lens": "clean-sharp",
+      "distance": "full",
+      "depth": "both-clear",
+      "motion": "track"
+    },
+    "visible": "形状清楚，动作可读，颜色成套。"
+  },
+  "three": {
+    "kind": "three",
+    "nameZh": "立体内容基线",
+    "director": "clear-scale",
+    "light": "three-point",
+    "aesthetic": "product-clean",
+    "camera": {
+      "body": "locked-large",
+      "lens": "clean-sharp",
+      "distance": "full",
+      "depth": "both-clear",
+      "motion": "orbit"
+    },
+    "visible": "体积和转折面清楚，背景干净。"
+  },
+  "audio": {
+    "kind": "audio",
+    "nameZh": "声音与译制基线",
+    "director": "family-interior",
+    "light": "lamp-warm",
+    "aesthetic": "plain-life",
+    "camera": {
+      "body": "locked-large",
+      "lens": "doc-clear",
+      "distance": "medium",
+      "depth": "both-clear",
+      "motion": "locked"
+    },
+    "visible": "画面服务声音，不抢旁白。"
+  }
+}

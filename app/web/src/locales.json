@@ -1,7 +1,7 @@
 {
   "zh-CN": {
     "brand": "千幕",
-    "phase": "社媒视频与风格模板库 · 本机运行",
+    "phase": "AI 导演预设与防翻车纪律 · 本机运行",
     "nav.workbench": "工作台",
     "nav.templates": "风格模板库",
     "nav.models": "模型管理",
@@ -43,6 +43,14 @@
     "create.aspect": "画幅",
     "create.fromTemplate": "从模板开始",
     "create.keepSingle": "明确要求保留一镜到底",
+    "create.director": "风格预设（可选）",
+    "create.directorNone": "不选，按作品类型基线",
+    "create.directorHint": "可以不选。选定后全片同一维度不变。多选时一位为主，只借另一位的一两个维度。",
+    "create.borrow": "借用另一风格（可选）",
+    "create.borrowDim": "借用的维度",
+    "create.light": "布光（可选）",
+    "create.aesthetic": "美学配方（可选）",
+    "create.baseline": "按作品类型基线",
     "create.submit": "写出策划和稿",
     "create.submitting": "正在写出策划和稿",
     "create.fail": "创建失败",
@@ -137,11 +145,15 @@
     "project.saveTemplate": "另存为我的模板",
     "project.applyTemplate": "套用风格模板",
     "project.restoreShot": "找回上一版画面",
-    "project.templateId": "模板编号"
+    "project.templateId": "模板编号",
+    "project.styleLock": "全片风格锁定",
+    "project.styleEmpty": "还没有写入风格锁定。不选时按作品类型取基线。",
+    "project.saveStyle": "写入视觉设定",
+    "project.styleFrozen": "分镜已经写出，全片风格维度已冻结。"
   },
   "en": {
     "brand": "Qianmu",
-    "phase": "Social media video and style templates · Local",
+    "phase": "AI director presets and anti-crash rules · Local",
     "nav.workbench": "Workbench",
     "nav.templates": "Style templates",
     "nav.models": "Models",
@@ -183,6 +195,14 @@
     "create.aspect": "Aspect ratio",
     "create.fromTemplate": "Start from a template",
     "create.keepSingle": "Keep a single continuous take",
+    "create.director": "Style preset (optional)",
+    "create.directorNone": "Skip and use the work-type baseline",
+    "create.directorHint": "You can skip this. After a choice, the same dimensions stay frozen for the whole film. If you pick two styles, one is primary and the other only lends one or two dimensions.",
+    "create.borrow": "Borrow another style (optional)",
+    "create.borrowDim": "Borrowed dimension",
+    "create.light": "Lighting (optional)",
+    "create.aesthetic": "Aesthetic recipe (optional)",
+    "create.baseline": "Use the work-type baseline",
     "create.submit": "Write plan and draft",
     "create.submitting": "Writing plan and draft",
     "create.fail": "Could not create the work",
@@ -277,6 +297,10 @@
     "project.saveTemplate": "Save as my template",
     "project.applyTemplate": "Apply style template",
     "project.restoreShot": "Restore previous visual",
-    "project.templateId": "Template id"
+    "project.templateId": "Template id",
+    "project.styleLock": "Full-film style lock",
+    "project.styleEmpty": "No style lock yet. If you skip the choice, the work-type baseline is used.",
+    "project.saveStyle": "Write into visual notes",
+    "project.styleFrozen": "The storyboard is written. Full-film style dimensions are frozen."
   }
 }

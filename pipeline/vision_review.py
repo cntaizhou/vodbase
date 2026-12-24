@@ -34,6 +34,13 @@ def _folder(pid: str) -> Path:
     return PROJECTS / "local" / pid
 
 
+def _visual_bible_text(pid: str) -> str:
+    path = _folder(pid) / "视觉设定.md"
+    if path.exists():
+        return path.read_text(encoding="utf-8")
+    return ""
+
+
 def _shot_dir(pid: str, shot_id: str) -> Path:
     path = _folder(pid) / "shots" / shot_id
     path.mkdir(parents=True, exist_ok=True)
@@ -556,7 +563,7 @@ def review_shot(
         f"分镜画面：{shot.get('visual') or ''}\n"
         f"分镜对白或旁白：{shot.get('dialogue') or shot.get('subtitle') or ''}\n"
         f"确认稿：{(payload.get('script') or '')[:1200]}\n"
-        f"视觉设定：{(payload.get('visual_bible') or payload.get('plan') or '')[:500]}\n"
+        f"视觉设定：{(payload.get('visual_bible') or _visual_bible_text(pid) or payload.get('plan') or '')[:500]}\n"
         "这张图是未包装静帧。要同时对照确认稿和分镜判断画面内容："
         "确认稿写了必须出现的物件，即使分镜漏写，画面里没有也要记下来。"
         "人物和物体位置大小构图、是否和角色设定一致、场景时间和动作是否符合剧本、"
@@ -697,6 +704,10 @@ def review_shot(
             elif fix == "overlay":
                 rerender(pid, shot, preview)
             else:
+                from pipeline.anti_crash import rewrite_shot_from_issues
+
+                shot = rewrite_shot_from_issues(shot, issues, payload)
+                shot["review_issues"] = issues
                 remake(pid, shot, preview)
             fixes_done += 1
         except Exception as exc:  # noqa: BLE001

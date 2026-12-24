@@ -26,6 +26,32 @@
       <select v-model="aspect">
         <option v-for="item in aspectOptions" :key="item" :value="item">{{ item }}</option>
       </select>
+      <label>{{ t("create.director") }}</label>
+      <select v-model="directorPreset">
+        <option value="">{{ t("create.directorNone") }}</option>
+        <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
+      <p class="muted">{{ t("create.directorHint") }}</p>
+      <label>{{ t("create.borrow") }}</label>
+      <select v-model="directorBorrow">
+        <option value="">{{ t("create.directorNone") }}</option>
+        <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
+      <label>{{ t("create.borrowDim") }}</label>
+      <select v-model="borrowDim">
+        <option value="">{{ t("create.directorNone") }}</option>
+        <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
+      </select>
+      <label>{{ t("create.light") }}</label>
+      <select v-model="lightPreset">
+        <option value="">{{ t("create.baseline") }}</option>
+        <option v-for="item in lights" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
+      <label>{{ t("create.aesthetic") }}</label>
+      <select v-model="aestheticPreset">
+        <option value="">{{ t("create.baseline") }}</option>
+        <option v-for="item in aesthetics" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
       <label v-if="typeId === 'social'" class="row">
         <input v-model="keepSingle" type="checkbox" />
         {{ t("create.keepSingle") }}
@@ -60,6 +86,15 @@ const novel = ref("");
 const duration = ref("");
 const aspect = ref("16:9");
 const keepSingle = ref(false);
+const directorPreset = ref("");
+const directorBorrow = ref("");
+const borrowDim = ref("");
+const lightPreset = ref("");
+const aestheticPreset = ref("");
+const directors = ref<{ id: string; nameZh: string }[]>([]);
+const lights = ref<{ id: string; nameZh: string }[]>([]);
+const aesthetics = ref<{ id: string; nameZh: string }[]>([]);
+const dims = ref<string[]>([]);
 const error = ref("");
 const busy = ref(false);
 
@@ -87,6 +122,16 @@ onMounted(async () => {
     ? "微短剧"
     : current.value?.children[0] || "";
   aspect.value = defaultAspect(typeId.value);
+  const presets = await api<{
+    directors: { id: string; nameZh: string }[];
+    lights: { id: string; nameZh: string }[];
+    aesthetics: { id: string; nameZh: string }[];
+    dims: string[];
+  }>("/api/presets");
+  directors.value = presets.directors || [];
+  lights.value = presets.lights || [];
+  aesthetics.value = presets.aesthetics || [];
+  dims.value = presets.dims || [];
 });
 
 async function submit() {
@@ -105,6 +150,11 @@ async function submit() {
         aspect: aspect.value,
         style: typeId.value === "drama" ? "写实剧情" : typeId.value === "graphic" ? "平面构图" : typeId.value === "social" ? "社交短片" : "商业文字动效",
         keep_single_take: keepSingle.value,
+        director_preset: directorPreset.value,
+        director_borrow: directorBorrow.value,
+        director_borrow_dims: borrowDim.value ? [borrowDim.value] : [],
+        light_preset: lightPreset.value,
+        aesthetic_preset: aestheticPreset.value,
       }),
     });
     await api(`/api/projects/${created.id}/write`, { method: "POST" });
