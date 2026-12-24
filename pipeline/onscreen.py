@@ -33,6 +33,8 @@ TYPE_OR_BADGE = {
     "电影",
     "电视剧",
     "宣传片",
+    "社媒视频",
+    "社交短片",
 }
 QUOTE = re.compile(r"[“\"「『]([^”\"」』]+)[”\"」』]")
 BEAT_HEAD = re.compile(

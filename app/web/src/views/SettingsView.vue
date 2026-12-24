@@ -1,7 +1,12 @@
 <template>
   <main class="page">
     <section class="card">
-      <h1>设置</h1>
+      <h1>{{ t("settings.title") }}</h1>
+      <label>{{ t("settings.language") }}</label>
+      <select v-model="language">
+        <option value="zh-CN">{{ t("lang.zh") }}</option>
+        <option value="en">{{ t("lang.en") }}</option>
+      </select>
       <label>样片水印文字</label>
       <input v-model="watermark" placeholder="例如：样片 请勿外传" />
       <label style="margin-top: 12px">项目费用上限（元，可不填）</label>
@@ -49,7 +54,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { api } from "../api/client";
+import { setLanguage, t } from "../i18n";
 
+const language = ref("zh-CN");
 const watermark = ref("");
 const costLimit = ref("");
 const message = ref("");
@@ -62,6 +69,7 @@ const diskSuggest = ref("");
 const cleanupMessage = ref("");
 
 type SettingsData = {
+  language?: string;
   watermark_text?: string;
   cost_limit?: number | null;
   agent_key?: { account?: string; key_masked?: string };
@@ -70,6 +78,8 @@ type SettingsData = {
 
 async function loadSettings() {
   const data = await api<SettingsData>("/api/settings");
+  language.value = data.language === "en" || data.language === "en-US" ? "en" : "zh-CN";
+  setLanguage(language.value);
   watermark.value = data.watermark_text || "";
   costLimit.value = data.cost_limit == null ? "" : String(data.cost_limit);
   agentAccount.value = data.agent_key?.account || "local";
@@ -98,10 +108,12 @@ async function save() {
   await api("/api/settings", {
     method: "POST",
     body: JSON.stringify({
+      language: language.value,
       watermark_text: watermark.value,
       cost_limit: limit === "" ? null : Number(limit),
     }),
   });
+  setLanguage(language.value);
   message.value = "已保存。导出样片时会使用这个水印。费用上限按当前账号生效。";
 }
 

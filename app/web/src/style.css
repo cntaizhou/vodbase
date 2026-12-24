@@ -55,6 +55,9 @@ input, textarea, select {
 }
 .grid { display: grid; gap: 12px; }
 .grid.six { grid-template-columns: repeat(3, 1fr); }
+.filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.text-card { text-align: left; min-height: 120px; }
+.text-card img { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
 .muted { color: #667066; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .banner {
@@ -77,4 +80,5 @@ th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; vertical
 label { display: block; margin: 10px 0 6px; }
 @media (max-width: 800px) {
   .grid.six { grid-template-columns: 1fr; }
+  .filters { grid-template-columns: 1fr; }
 }

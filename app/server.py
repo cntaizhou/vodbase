@@ -47,6 +47,8 @@ class ProjectIn(BaseModel):
     duration: int | None = None
     style: str = ""
     aspect: str = "16:9"
+    keep_single_take: bool = False
+    style_template_id: str = ""
 
 
 class TextIn(BaseModel):
@@ -126,6 +128,44 @@ class HabitIn(BaseModel):
     note: str = ""
 
 
+class TemplateApplyIn(BaseModel):
+    template_id: str = ""
+    kind: str = ""
+    subtype: str = ""
+    name: str = ""
+    aspect: str = ""
+    duration: int | None = None
+    language: str = "zh"
+    keep_single_take: bool = False
+    keep_template_ratio: bool = False
+    write: bool = True
+
+
+class TemplateShotIn(BaseModel):
+    template_id: str = ""
+    shot_id: str = ""
+    language: str = "zh"
+
+
+class TemplateSaveIn(BaseModel):
+    template_id: str = ""
+    project_id: str = ""
+    titleZh: str = ""
+    titleEn: str = ""
+    promptZh: str = ""
+    promptEn: str = ""
+    kind: str = "video"
+    ratio: str = "9:16"
+    category: list[str] = []
+    tagsZh: list[str] = []
+    tagsEn: list[str] = []
+
+
+class CoverGenIn(BaseModel):
+    confirm: bool = False
+    limit: int = 0
+
+
 @app.on_event("startup")
 def startup() -> None:
     ensure_tool_path()
@@ -140,7 +180,7 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "指挥接口"}
+    return {"ok": "千幕", "phase": "社媒视频"}
 
 
 @app.get("/api/env")
@@ -158,6 +198,24 @@ def types() -> dict[str, Any]:
             {"id": "graphic", "name": "平面作品", "children": ["海报", "连环画"], "phase1": True},
             {"id": "three", "name": "立体内容", "children": ["3D 角色", "场景", "产品展示"], "phase1": False},
             {"id": "audio", "name": "声音与译制", "children": ["配音", "字幕", "多语言"], "phase1": False},
+            {
+                "id": "social",
+                "name": "社媒视频",
+                "children": [
+                    "时尚特写",
+                    "自拍Vlog",
+                    "POV 互动",
+                    "怀旧复古",
+                    "转场变装",
+                    "剧情短片",
+                    "舞蹈动作",
+                    "纪实风光",
+                    "古风美学",
+                    "其他精选",
+                    "自定义",
+                ],
+                "phase1": True,
+            },
         ]
     }
 
@@ -480,6 +538,137 @@ def remove_habit(habit_id: int) -> dict[str, Any]:
 @app.get("/api/capabilities")
 def capabilities() -> dict[str, Any]:
     return scan_capabilities()
+
+
+@app.get("/api/templates")
+def templates(
+    category: str = "",
+    topic: str = "",
+    kind: str = "",
+    ratio: str = "",
+    tag: str = "",
+    q: str = "",
+    page: int = 1,
+    page_size: int = 12,
+) -> dict[str, Any]:
+    from pipeline.style_templates import list_templates
+
+    try:
+        return list_templates(
+            category=category,
+            topic=topic,
+            kind=kind,
+            ratio=ratio,
+            tag=tag,
+            q=q,
+            page=page,
+            page_size=page_size,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "模板库没有打开。")) from exc
+
+
+@app.get("/api/templates/covers/estimate")
+def template_cover_estimate() -> dict[str, Any]:
+    from pipeline.style_templates import cover_estimate, is_admin
+
+    if not is_admin():
+        raise HTTPException(403, "只有管理员可以生成预览封面")
+    return cover_estimate()
+
+
+@app.post("/api/templates/covers/generate")
+def template_cover_generate(body: CoverGenIn) -> dict[str, Any]:
+    from pipeline.style_templates import generate_covers
+
+    try:
+        return generate_covers(body.confirm, body.limit)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "封面没有生成。")) from exc
+
+
+@app.get("/api/templates/{template_id}")
+def template_detail(template_id: str) -> dict[str, Any]:
+    from pipeline.style_templates import get_template
+
+    try:
+        return get_template(template_id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(404, user_message(exc, "找不到这条模板")) from exc
+
+
+@app.post("/api/templates/apply")
+def template_apply(body: TemplateApplyIn) -> dict[str, Any]:
+    from pipeline.style_templates import apply_to_new_project
+
+    try:
+        created = apply_to_new_project(
+            body.template_id,
+            {
+                "kind": body.kind,
+                "subtype": body.subtype,
+                "name": body.name,
+                "aspect": body.aspect,
+                "duration": body.duration,
+                "language": body.language,
+                "keep_single_take": body.keep_single_take,
+                "keep_template_ratio": body.keep_template_ratio,
+            },
+        )
+        if body.write:
+            return _run(proj.write_plan_and_script, created["id"])
+        return proj.project_view(created["id"])
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "模板没有套用成功。")) from exc
+
+
+@app.post("/api/projects/{pid}/apply-template")
+def template_apply_shot(pid: str, body: TemplateShotIn) -> dict[str, Any]:
+    from pipeline.style_templates import apply_to_shot
+
+    try:
+        return apply_to_shot(pid, body.shot_id, body.template_id, body.language)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "这一镜没有套用模板。")) from exc
+
+
+@app.post("/api/projects/{pid}/restore-shot")
+def template_restore_shot(pid: str, body: TemplateShotIn) -> dict[str, Any]:
+    from pipeline.style_templates import restore_shot_visual
+
+    try:
+        return restore_shot_visual(pid, body.shot_id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "上一版没有找回。")) from exc
+
+
+@app.post("/api/templates/save")
+def template_save(body: TemplateSaveIn) -> dict[str, Any]:
+    from pipeline.style_templates import save_custom, save_from_builtin, save_from_project
+
+    try:
+        if body.project_id:
+            return save_from_project(body.project_id, body.titleZh)
+        if body.template_id:
+            edits = {
+                key: value
+                for key, value in {
+                    "titleZh": body.titleZh,
+                    "titleEn": body.titleEn,
+                    "promptZh": body.promptZh,
+                    "promptEn": body.promptEn,
+                    "kind": body.kind,
+                    "ratio": body.ratio,
+                    "category": body.category,
+                    "tagsZh": body.tagsZh,
+                    "tagsEn": body.tagsEn,
+                }.items()
+                if value
+            }
+            return save_from_builtin(body.template_id, edits)
+        return save_custom(body.model_dump())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "模板没有保存。")) from exc
 
 
 @app.post("/api/projects/{pid}/import-media")

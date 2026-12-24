@@ -60,10 +60,16 @@ JOBS: dict[str, dict[str, Any]] = {}
 
 def frame_size(payload: dict[str, Any], preview: bool) -> tuple[int, int, int]:
     aspect = str(payload.get("aspect") or "16:9").replace("：", ":")
-    vertical = aspect in {"9:16", "9/16"}
-    if preview:
-        return (540, 960, 24) if vertical else (960, 540, 24)
-    return (1080, 1920, 30) if vertical else (1920, 1080, 30)
+    table = {
+        "9:16": ((540, 960, 24), (1080, 1920, 30)),
+        "9/16": ((540, 960, 24), (1080, 1920, 30)),
+        "3:4": ((540, 720, 24), (1080, 1440, 30)),
+        "1:1": ((720, 720, 24), (1080, 1080, 30)),
+        "4:3": ((960, 720, 24), (1440, 1080, 30)),
+        "16:9": ((960, 540, 24), (1920, 1080, 30)),
+    }
+    preview_size, final_size = table.get(aspect, table["16:9"])
+    return preview_size if preview else final_size
 
 
 def project_account(pid: str) -> str:
@@ -135,9 +141,35 @@ def _name_from_payload(pid: str, payload: dict[str, Any], fallback: str = "") ->
 
 
 def _writer_kind(kind: str) -> str:
-    if kind in {"promo", "drama", "graphic"}:
+    if kind in {"promo", "drama", "graphic", "social"}:
         return kind
     return "drama"
+
+
+def _default_duration(kind: str) -> int:
+    if kind == "graphic":
+        return 8
+    if kind == "promo":
+        return 18
+    if kind == "social":
+        return 15
+    return 60
+
+
+def _default_style(kind: str) -> str:
+    if kind == "drama":
+        return "写实剧情"
+    if kind == "graphic":
+        return "平面构图"
+    if kind == "social":
+        return "社交短片"
+    return "商业文字动效"
+
+
+def _default_aspect(kind: str) -> str:
+    if kind in {"drama", "social"}:
+        return "9:16"
+    return "16:9"
 
 
 def create_project(data: dict[str, Any]) -> dict[str, Any]:
@@ -151,10 +183,14 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
     payload = {
         "idea": data.get("idea") or "",
         "novel": data.get("novel") or "",
-        "duration": data.get("duration") or (8 if data.get("kind") == "graphic" else 18 if data.get("kind") == "promo" else 60),
-        "style": data.get("style")
-        or ("写实剧情" if data.get("kind") == "drama" else "平面构图" if data.get("kind") == "graphic" else "商业文字动效"),
-        "aspect": data.get("aspect") or ("9:16" if data.get("kind") == "drama" else "16:9"),
+        "duration": data.get("duration") or _default_duration(str(data.get("kind") or "promo")),
+        "style": data.get("style") or _default_style(str(data.get("kind") or "promo")),
+        "aspect": data.get("aspect") or _default_aspect(str(data.get("kind") or "promo")),
+        "style_template_id": data.get("style_template_id") or "",
+        "style_prompt": data.get("style_prompt") or "",
+        "style_single_take": bool(data.get("style_single_take")),
+        "keep_single_take": bool(data.get("keep_single_take")),
+        "duration_hint": data.get("duration_hint"),
         "script_confirmed": False,
         "preview_confirmed": False,
         "film_confirmed": False,
@@ -202,11 +238,20 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     source = payload.get("idea") or payload.get("novel") or ""
     if not source.strip():
         raise RuntimeError("请先填写想法或导入小说")
-    kind_name = {"promo": "宣传广告", "drama": "微短剧一集", "graphic": "海报或连环画"}.get(kind, "作品")
+    kind_name = {"promo": "宣传广告", "drama": "微短剧一集", "graphic": "海报或连环画", "social": "社媒视频"}.get(kind, "作品")
     if kind == "promo":
         plan_need = "宣传广告必须包含卖点、受众、时长、必须出现的文字、创意概念、时长分配（开头吸引、展示卖点、结尾行动号召）、必须出现和禁止出现的表述。"
     elif kind == "graphic":
         plan_need = "这是海报或连环画，不要写成宣传广告或微短剧。必须写清画幅、画面主体、构图、必须出现的物件，以及纸面是否保持素面。试看画面不超过 1280x720。"
+    elif kind == "social":
+        plan_need = (
+            "这是社媒视频，面向社交平台的短时长片子，不要写成微短剧一集或宣传广告。"
+            "必须写清画幅、风格、时长，以及开头如何抓住观看。"
+            "模板里的秒数和一镜到底只作风格参考。普通镜头尽量不超过 3 秒。"
+            "只有用户明确要求保留一镜到底时，才按长镜头标明并写明连续时长。"
+        )
+        if payload.get("style_prompt"):
+            plan_need += "下面这段是风格参考，不要照抄里面的秒数去改分镜规则。"
     else:
         plan_need = "微短剧必须包含分集大纲、开头钩子和结尾悬念。"
     plan_prompt = (
@@ -243,6 +288,21 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
             "不要把品牌名、作品类型词（如微短剧、短剧、广告）写进画面文字，也不要让画面出现可读文字。\n"
             "对白和旁白写完整中文句，不要漏字。"
+        )
+    if kind == "social":
+        script_prompt = (
+            "根据下面策划写出确认用社媒视频稿。先按方法审查并改写一轮，只交一份稿。\n"
+            f"策划：\n{payload['plan']}\n输入：{source}\n"
+            f"目标时长约 {payload['duration']} 秒。画幅：{payload.get('aspect') or '9:16'}。\n"
+            "按镜头写出画面、人物动作、旁白或对白、时长。开头要能抓住观看。\n"
+            "普通镜头尽量不超过 3 秒。模板写的一镜到底只作风格参考，不要按模板秒数写成一个长镜头。\n"
+            + (
+                "用户明确要求保留一镜到底。请按长镜头标明，并写明连续时长。\n"
+                if payload.get("keep_single_take")
+                else "用户没有要求保留一镜到底，不要标成长镜头。\n"
+            )
+            + "画面描述只写看得见的场景、人物和动作。不要把作品类型词写进画面文字，也不要让画面出现可读文字。\n"
+            "画面内文字只写在后期叠字说明里。对白和旁白写完整中文句，不要漏字。"
         )
     script = call_writer(kind, "成片档", "确认稿", script_prompt, pid)
     payload["script"] = repair_script_titles(
@@ -402,8 +462,14 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         "subtitle 只填确认稿里的画面文字原文，一条完整词句，不要用分号拼接，不要漏字，不要填写分镜说明、画面动效或制作说明。"
         "dialogue 只填确认稿里的对白或旁白原文。确认稿写明无旁白或没有对白时，dialogue 必须是空字符串，不能用画面说明顶替。"
         "visual 才写画面和动效说明。"
-        "普通镜头尽量不超过 3 秒。宣传广告大约 6 到 8 个镜头。微短剧一集大约 23 到 30 个镜头。"
-        "海报通常 1 到 2 个画面，连环画按分格写。分镜要茶杯时，visual 必须写出茶杯，不能改成圆环。"
+        "普通镜头尽量不超过 3 秒。宣传广告大约 6 到 8 个镜头。微短剧一集大约 23 到 30 个镜头。社媒视频按时长拆镜，普通镜头仍尽量不超过 3 秒。"
+        "模板里的秒数和一镜到底只作风格参考，不要按模板写成超时的单镜。"
+        + (
+            "用户明确要求保留一镜到底，可以把对应镜头标成长镜头并写明连续时长。"
+            if payload.get("keep_single_take")
+            else "用户没有要求保留一镜到底，不要标成长镜头。"
+        )
+        + "海报通常 1 到 2 个画面，连环画按分格写。分镜要茶杯时，visual 必须写出茶杯，不能改成圆环。"
         "分镜不能丢掉确认稿里已经写明的内容。确认稿写了左格或右格的必须出现物件时，对应分镜画面必须保留这些物件。"
         "两格连环画如果一镜画出整页，左右两格的物件都要写进这一镜，不能只写其中一格。"
         "确认稿要求画面不要出字时，不要补标题，也不要写「千幕」。"
@@ -453,6 +519,10 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         visual = "角色与场景按确认稿锁定。宣传广告以品牌文字和产品卖点为主画面。出图不画品牌字，品牌名由后期叠字呈现。"
     elif row["kind"] == "graphic":
         visual = "角色与场景按确认稿锁定。海报和连环画按确认稿画出主体物件，纸面保持素面。"
+    elif row["kind"] == "social":
+        visual = "角色与场景按确认稿锁定。社媒视频按作品画幅构图。竖屏保持竖构图、正立。画面不出现作品类型词。画面内文字由后期叠上。"
+        if payload.get("style_prompt"):
+            visual += "\n风格参考已写入作品，只作画面风格，不改分镜时长规则。"
     else:
         visual = "角色与场景按确认稿锁定。画面不出现品牌字和作品类型词。"
     character = payload.get("character") or {}
@@ -761,7 +831,12 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
                 aspect=str(payload.get("aspect") or "16:9"),
             )
             still_path = still["path"]
-            inspect_still_for_packaging(Path(still_path), vertical=height > width, preview=preview)
+            inspect_still_for_packaging(
+                Path(still_path),
+                vertical=height > width,
+                preview=preview,
+                square=height == width,
+            )
             still_model = still["model"]
             still_call = still["call_id"]
             still_name = str(Path(still["path"]).name)
@@ -1212,7 +1287,7 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
             still = shot_dir / "still.png"
             if not still.exists():
                 still = shot_dir / "still.jpg"
-            inspect_still_for_packaging(still, vertical=height > width)
+            inspect_still_for_packaging(still, vertical=height > width, square=height == width)
             if not uses_still:
                 raise RuntimeError("这一镜没有用上合格静帧，没有进入成片")
         item = (payload.get("shots") or {}).get(shot["id"]) or {}
@@ -1453,7 +1528,7 @@ def recut_after_review(pid: str) -> dict[str, Any]:
             still = shot_dir / "still.png"
             if not still.exists():
                 still = shot_dir / "still.jpg"
-            inspect_still_for_packaging(still, vertical=height > width)
+            inspect_still_for_packaging(still, vertical=height > width, square=height == width)
         item = (payload.get("shots") or {}).get(shot["id"]) or {}
         src = folder / str(item.get("file") or f"shots/{shot['id']}/final.mp4")
         dest = fitted_dir / f"{shot['id']}.mp4"
@@ -1764,3 +1839,19 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+def replace_storyboard(pid: str, shots: list[dict[str, Any]]) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    payload["storyboard"] = shots
+    folder = _dir(pid)
+    _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
+    md = ["# 分镜", ""]
+    for shot in shots:
+        md.append(f"## {shot.get('id')} · {shot.get('visual', '')}")
+        md.append(f"- 时长：{shot.get('duration')} 秒")
+        md.append(f"- 画面：{shot.get('visual')}")
+        md.append("")
+    _write(folder / "分镜.md", "\n".join(md))
+    return _persist(row, payload, row.get("step") or "preview", row.get("status") or "待试看")

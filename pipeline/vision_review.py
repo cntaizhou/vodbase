@@ -19,7 +19,7 @@ from writer.engine import extract_json
 MAX_ROUNDS = 2
 BLOCKED_VISION = {"deepseek-v4-pro"}
 NO_VISION_NOTE = "没有做画面内容校对。当前没有能看图的模型。"
-VISION_KINDS = {"promo", "drama", "graphic"}
+VISION_KINDS = {"promo", "drama", "graphic", "social"}
 
 
 def vision_applies(kind: str) -> bool:

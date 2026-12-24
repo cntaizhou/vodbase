@@ -5,12 +5,14 @@ import ProjectView from "./views/ProjectView.vue";
 import ModelsView from "./views/ModelsView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import CutView from "./views/CutView.vue";
+import TemplatesView from "./views/TemplatesView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", component: Workbench },
     { path: "/create", component: CreateView },
+    { path: "/templates", component: TemplatesView },
     { path: "/project/:id", component: ProjectView },
     { path: "/models", component: ModelsView },
     { path: "/settings", component: SettingsView },

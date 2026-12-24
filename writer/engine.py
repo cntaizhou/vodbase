@@ -36,6 +36,15 @@ def method_text(kind: str) -> str:
             "确认稿按画面写出看得见的内容。不要把作品类型词写进画面。纸面要求素面时不要安排字迹。\n"
             + structure
         )
+    if kind == "social":
+        return (
+            "社媒视频走短时长社交短片。策划要写清画幅、风格、时长和开头如何抓住观看。"
+            "不要写成微短剧一集或宣传广告。普通镜头尽量不超过 3 秒。"
+            "模板秒数和一镜到底只作风格参考。画面内文字由后期叠上。\n"
+            + dialogue
+            + "\n"
+            + structure
+        )
     return drama + "\n" + write + "\n" + dialogue
 
 

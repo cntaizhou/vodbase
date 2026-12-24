@@ -67,7 +67,7 @@ def builtin_items() -> list[dict[str, Any]]:
             "name": "编剧",
             "kind": "功能",
             "can": "根据想法或小说写出策划和剧本",
-            "fit": "宣传广告、微短剧、海报和连环画",
+            "fit": "宣传广告、微短剧、海报、连环画和社媒视频",
             "limits": "确认剧本前不能往后正式生成",
             "depends": "文本推理模型",
             "input": "想法或小说",
@@ -168,11 +168,26 @@ def builtin_items() -> list[dict[str, Any]]:
             "changes_route": False,
         },
         {
+            "id": "style-templates",
+            "name": "风格模板库",
+            "kind": "功能",
+            "can": "按分类、主题、类型、画幅和标签筛选风格提示词模板，查看、复制，并套用到新作品或某个镜头",
+            "fit": "社媒视频，以及其他分类需要风格参考时",
+            "limits": "先查索引，只读取命中的少数几条全文。套用仍由用户决定。确认点不能跳过。图片模板不当成视频成片",
+            "depends": "templates/style/index.json",
+            "input": "主题、画幅、标签或关键词",
+            "output": "模板标题、理由和提示词摘要",
+            "fallback": "索引没有对上时说明没有找到，并请用户换个说法",
+            "doc": "templates/style/index.json",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
             "id": "hyperframes",
             "name": "画面包装",
             "kind": "开源项目",
             "can": "把静帧和确认过的字包装成镜头",
-            "fit": "当前宣传广告和微短剧画面",
+            "fit": "当前宣传广告、微短剧和社媒视频画面",
             "limits": "确认过的字只由后期叠上",
             "depends": "HyperFrames 命令行",
             "input": "静帧和分镜文字",
@@ -191,6 +206,10 @@ def _fingerprint() -> str:
         for path in sorted(SKILLS.rglob("SKILL.md")):
             stat = path.stat()
             parts.append(f"{path}:{stat.st_mtime_ns}:{stat.st_size}")
+    index = ROOT / "templates" / "style" / "index.json"
+    if index.exists():
+        stat = index.stat()
+        parts.append(f"{index}:{stat.st_mtime_ns}:{stat.st_size}")
     return "|".join(parts)
 
 

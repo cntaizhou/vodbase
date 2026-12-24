@@ -80,6 +80,13 @@ def init_db() -> None:
             updated_at TEXT NOT NULL,
             UNIQUE(account, pattern)
         );
+        CREATE TABLE IF NOT EXISTS style_templates (
+            id TEXT PRIMARY KEY,
+            account TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS vision_reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             project_id TEXT NOT NULL,

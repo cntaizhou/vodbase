@@ -37,6 +37,7 @@
 
     <section class="card">
       <h2>确认剧本</h2>
+      <button class="secondary" @click="saveAsTemplate" :disabled="busy">{{ t("project.saveTemplate") }}</button>
       <p v-if="!payload.script_confirmed && payload.script" class="muted">{{ scriptConfirmHint }}</p>
       <textarea v-model="script" rows="14" @input="dirty = true"></textarea>
       <p v-if="payload.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ payload.spoken_seconds }} 秒。目标时长 {{ payload.duration }} 秒。系统不编造语速。</p>
@@ -86,6 +87,14 @@
           <strong>{{ shot.id }}</strong> · {{ shot.visual }}
           <div class="muted">{{ shot.duration }} 秒 · {{ shotStatus(shot.id) }}</div>
           <div class="muted" v-if="shot.route">路线：{{ shot.route }}</div>
+          <div v-if="!payload.preview_confirmed" style="margin-top: 8px">
+            <label>{{ t("project.templateId") }}</label>
+            <input v-model="shotTemplate[shot.id]" />
+            <div class="row" style="margin-top: 8px">
+              <button class="secondary" @click="applyShotTemplate(shot.id)" :disabled="busy || !shotTemplate[shot.id]">{{ t("project.applyTemplate") }}</button>
+              <button class="secondary" @click="restoreShot(shot.id)" :disabled="busy">{{ t("project.restoreShot") }}</button>
+            </div>
+          </div>
           <div v-if="payload.preview_confirmed" style="margin-top: 8px">
             <label>这一镜要改的画面</label>
             <input v-model="redrawText[shot.id]" placeholder="只写这一镜要改的地方" />
@@ -217,6 +226,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api/client";
 import AgentChat from "../components/AgentChat.vue";
+import { t } from "../i18n";
 
 type Project = {
   id: string;
@@ -247,6 +257,7 @@ const clientText = ref("");
 const coverTime = ref(0);
 const coverTitle = ref("");
 const redrawText = reactive<Record<string, string>>({});
+const shotTemplate = reactive<Record<string, string>>({});
 const filmPlayer = ref<HTMLVideoElement | null>(null);
 let timer: number | undefined;
 
@@ -433,6 +444,18 @@ const recordClientNote = () =>
 const redrawShot = (shotId: string) =>
   run(`/api/projects/${route.params.id}/redraw`, { shot_id: shotId, text: redrawText[shotId] || "" }).then(() => {
     redrawText[shotId] = "";
+  });
+const applyShotTemplate = (shotId: string) =>
+  run(`/api/projects/${route.params.id}/apply-template`, { shot_id: shotId, template_id: shotTemplate[shotId] || "" });
+const restoreShot = (shotId: string) => run(`/api/projects/${route.params.id}/restore-shot`, { shot_id: shotId });
+const saveAsTemplate = () =>
+  api("/api/templates/save", {
+    method: "POST",
+    body: JSON.stringify({ project_id: String(route.params.id) }),
+  }).then(() => {
+    error.value = "";
+  }).catch((err) => {
+    error.value = err instanceof Error ? err.message : "模板没有保存";
   });
 const pickCover = () => run(`/api/projects/${route.params.id}/cover`, { time: coverTime.value, title: coverTitle.value });
 const exportDeliver = (body: { master?: boolean; stems?: boolean; captions?: boolean; cover?: boolean }) =>

@@ -268,7 +268,7 @@ def _sample_look(path: Path) -> dict[str, Any]:
 def _look_prompt(payload: dict[str, Any], kind: str, aspect: str) -> str:
     text = str(payload.get("script") or payload.get("idea") or "一位年轻人")
     brief = " ".join(text.split())[:180]
-    vertical = str(aspect).replace("：", ":") in {"9:16", "9/16"}
+    vertical = str(aspect).replace("：", ":") in {"9:16", "9/16", "3:4"}
     frame = "竖构图 9:16" if vertical else "横构图 16:9"
     upright = "相机竖直，画面正立，人物头部朝画面上方，身体竖直站立。" if vertical else "画面正立，人物竖直站立。"
     style = "写实剧情定妆" if kind == "drama" else "角色定妆"
@@ -285,9 +285,9 @@ def _look_prompt(payload: dict[str, Any], kind: str, aspect: str) -> str:
 def _generate_look(pid: str, payload: dict[str, Any], kind: str, dest: Path) -> dict[str, Any]:
     dest.parent.mkdir(parents=True, exist_ok=True)
     model = image_model(True)
-    aspect = str(payload.get("aspect") or ("9:16" if kind == "drama" else "16:9"))
+    aspect = str(payload.get("aspect") or ("9:16" if kind in {"drama", "social"} else "16:9"))
     # 接口要求画面面积至少 921600。竖屏用 720x1280，横屏用 1280x720，都属于 720p。
-    size = "720x1280" if str(aspect).replace("：", ":") in {"9:16", "9/16"} else "1280x720"
+    size = "720x1280" if str(aspect).replace("：", ":") in {"9:16", "9/16", "3:4"} else "1280x720"
     prompt = _look_prompt(payload, kind, aspect)
     from models.client import generate_image
 
