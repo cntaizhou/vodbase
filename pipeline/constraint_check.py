@@ -748,6 +748,23 @@ def run_check() -> dict[str, Any]:
             "；".join(str(item.get("detail") or "") for item in e929_local) or "没有纸面痕迹",
         )
     )
+    poster_still = _project("71d992070b") / "shots" / "1" / "still.png"
+    poster_local = _local_issues(
+        poster_still,
+        {"visual": "横版海报，浅色纸面，中间一只深色茶杯。纸面素净。"},
+        False,
+        False,
+        {"script": (_project("71d992070b") / "剧本.md").read_text(encoding="utf-8")},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "干净浅色海报纸面不能写成纸面有痕迹",
+            poster_still.exists()
+            and not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in poster_local),
+            "；".join(str(item.get("detail") or "") for item in poster_local) or "没有纸面痕迹",
+        )
+    )
     from pipeline.project import keep_confirmed_script
 
     dropped = keep_confirmed_script(

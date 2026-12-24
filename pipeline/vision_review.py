@@ -226,7 +226,9 @@ def _paper_trace_report(path: Path, graphic: bool = False) -> dict[str, Any]:
         blur = cv2.GaussianBlur(roi_gray.astype(np.float32), (0, 0), 12)
         median = float(np.median(roi_gray[roi_mask]))
         flat = roi_gray.astype(np.float32) / (blur + 1) * median
-        dark = (flat < median - 7) & roi_mask
+        # 平面纸面颗粒只比纸底暗几个灰度。浅米白干净纸面不能按宣传照纸面那样把这些颗粒当成字迹。
+        dark_gap = 11 if graphic else 7
+        dark = (flat < median - dark_gap) & roi_mask
         if graphic:
             roi_sat = sat[y : y + box_h, x : x + box_w]
             roi_val = value[y : y + box_h, x : x + box_w]
@@ -237,11 +239,12 @@ def _paper_trace_report(path: Path, graphic: bool = False) -> dict[str, Any]:
         stroke_n, _, stroke_stats, _ = cv2.connectedComponentsWithStats(stroke_map, 8)
         stroke = 0
         comps = 0
+        min_stroke = 16 if graphic else 5
         for stroke_i in range(1, stroke_n):
             stroke_area = int(stroke_stats[stroke_i, cv2.CC_STAT_AREA])
             stroke_w = int(stroke_stats[stroke_i, cv2.CC_STAT_WIDTH])
             stroke_h = int(stroke_stats[stroke_i, cv2.CC_STAT_HEIGHT])
-            if stroke_area < 5 or stroke_area > min(700, area * 0.03):
+            if stroke_area < min_stroke or stroke_area > min(700, area * 0.03):
                 continue
             if stroke_w > box_w * 0.5 or stroke_h > box_h * 0.5:
                 continue
