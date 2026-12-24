@@ -184,6 +184,7 @@ def generate_image(
     output: str,
     size: str = "1920x1080",
     timeout: float = 120,
+    image_path: str | None = None,
 ) -> dict[str, Any]:
     if provider != "volcengine":
         raise ModelCallError("图片只走火山 Seedream，没有调用其他服务商")
@@ -197,7 +198,7 @@ def generate_image(
     started = time.time()
     for key in keys:
         try:
-            path = _image_once(call_id, key, prompt, output, size, timeout)
+            path = _image_once(call_id, key, prompt, output, size, timeout, image_path=image_path)
             return {
                 "ok": True,
                 "provider": provider,
@@ -222,7 +223,15 @@ def _safe_image_error(text: str) -> str:
     return value[:240]
 
 
-def _image_once(call_id: str, key: str, prompt: str, output: str, size: str, timeout: float) -> str:
+def _image_once(
+    call_id: str,
+    key: str,
+    prompt: str,
+    output: str,
+    size: str,
+    timeout: float,
+    image_path: str | None = None,
+) -> str:
     base = provider_base("volcengine").rstrip("/")
     url = base + "/images/generations"
     payload = {
@@ -232,6 +241,9 @@ def _image_once(call_id: str, key: str, prompt: str, output: str, size: str, tim
         "response_format": "url",
         "watermark": False,
     }
+    if image_path:
+        raw = Path(image_path).read_bytes()
+        payload["image"] = "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
     with httpx.Client(timeout=timeout) as client:
         res = client.post(url, headers=_headers("volcengine", key), json=payload)
         if res.status_code >= 400:

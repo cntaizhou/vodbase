@@ -100,7 +100,7 @@ def save_voice(wav: Path, prompt_text: str, name: str = "默认音色") -> None:
 
 def _api_alive() -> bool:
     try:
-        response = httpx.get(f"http://{API_HOST}:{API_PORT}/docs", timeout=2.0)
+        response = httpx.get(f"http://{API_HOST}:{API_PORT}/docs", timeout=2.0, trust_env=False)
         return response.status_code < 500
     except Exception:
         return False
@@ -149,7 +149,7 @@ def synthesize(text: str, dest: Path) -> dict[str, Any]:
         "media_type": "wav",
         "streaming_mode": False,
     }
-    response = httpx.post(f"http://{API_HOST}:{API_PORT}/tts", json=body, timeout=180.0)
+    response = httpx.post(f"http://{API_HOST}:{API_PORT}/tts", json=body, timeout=180.0, trust_env=False)
     if response.status_code != 200 or not response.content or response.headers.get("content-type", "").startswith("application/json"):
         detail = ""
         try:

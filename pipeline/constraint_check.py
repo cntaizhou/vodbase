@@ -25,7 +25,13 @@ from pipeline.picture import (
     request_still_size,
     still_prompt,
 )
-from pipeline.project import frame_size, is_black_shot, lock_shot_durations
+from pipeline.project import (
+    apply_pending_review_notes,
+    frame_size,
+    is_black_shot,
+    lock_shot_durations,
+    write_review_notes_file,
+)
 from pipeline.voice import mix_voice_timeline
 
 PHASE2_ID = "3c7931aaeb"
@@ -33,6 +39,9 @@ PHASE3_ID = "e8fe170095"
 PHASE2_HASH = "572A55C8913A69CCB3336448FC2A1688EFB65450569AD09F33907125972CCF4D"
 PHASE3_HASH = "CA1F6831229AB83D78522467514CDB11E6A8FF8B0B35A02B4CBD3B883009AFA4"
 PHASE3_BYTES = 25321209
+PHASE4_ID = "8c8537e52c"
+PHASE4_HASH = "D2B5C9829C599AE8329ED37EB56FB5574732A10DD5458556B723F7908B4F7337"
+PHASE4_BYTES = 4736245
 
 
 def _sha256(path: Path) -> str:
@@ -129,9 +138,11 @@ def run_check() -> dict[str, Any]:
     results: list[dict[str, Any]] = []
     film2 = _film(PHASE2_ID)
     film3 = _film(PHASE3_ID)
+    film4 = _project(PHASE4_ID) / "final.mp4"
     before = {
         "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
         "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
+        "phase4": {"bytes": film4.stat().st_size, "sha256": _sha256(film4)} if film4.exists() else {},
     }
     results.append(
         _ok(
@@ -265,6 +276,61 @@ def run_check() -> dict[str, Any]:
         locked2 = lock_shot_durations({"script": script2, "storyboard": board2}, _project(PHASE2_ID))
         total2 = round(sum(float(shot["duration"]) for shot in locked2), 3)
         results.append(_ok("第二期时长跟分镜且保持横屏项目", total2 == 18.0, f"合计 {total2} 秒"))
+        beats2 = parse_timed_beats(script2)
+        durations2 = [round(float(beat["end"]) - float(beat["start"]), 3) for beat in beats2]
+        results.append(
+            _ok(
+                "第二期确认稿镜头块能读出各镜时长",
+                durations2 == [4.0, 9.0, 5.0],
+                f"读出 {durations2}",
+            )
+        )
+
+        script4_path = _project(PHASE4_ID) / "剧本.md"
+        board4_path = _project(PHASE4_ID) / "分镜.json"
+        if script4_path.exists() and board4_path.exists():
+            script4 = script4_path.read_text(encoding="utf-8")
+            beats4 = parse_timed_beats(script4)
+            durations4 = [round(float(beat["end"]) - float(beat["start"]), 3) for beat in beats4]
+            board4 = json.loads(board4_path.read_text(encoding="utf-8"))
+            stretched4 = [dict(shot) for shot in board4]
+            for shot in stretched4:
+                shot["duration"] = 9.0
+            locked4 = lock_shot_durations({"script": script4, "storyboard": stretched4}, _project(PHASE4_ID))
+            locked_durs = [round(float(shot["duration"]), 3) for shot in locked4]
+            results.append(
+                _ok(
+                    "确认稿镜头块能读出各镜时长且锁回确认稿",
+                    durations4 == [4.0, 4.0, 4.0] and locked_durs == [4.0, 4.0, 4.0],
+                    f"读出 {durations4}，锁回 {locked_durs}",
+                )
+            )
+        else:
+            results.append(_ok("确认稿镜头块能读出各镜时长且锁回确认稿", False, "没有第四期试跑确认稿"))
+
+        notes_dir = tmp / "review-notes"
+        notes_dir.mkdir()
+        pending_notes = [
+            {
+                "time": 6.0,
+                "text": "这一镜茶汤再亮一点，其他镜头先不动",
+                "shot_id": "2",
+                "applied": False,
+            }
+        ]
+        write_review_notes_file(notes_dir, pending_notes)
+        apply_pending_review_notes(pending_notes)
+        write_review_notes_file(notes_dir, pending_notes)
+        saved_notes = json.loads((notes_dir / "审阅意见.json").read_text(encoding="utf-8"))
+        results.append(
+            _ok(
+                "审阅意见处理后写回已处理标记",
+                bool(saved_notes)
+                and saved_notes[0].get("applied") is True
+                and saved_notes[0].get("shot_id") == "2",
+                json.dumps(saved_notes, ensure_ascii=False),
+            )
+        )
 
         voice_dir = tmp / "voice"
         shots = [
@@ -350,9 +416,25 @@ def run_check() -> dict[str, Any]:
     after = {
         "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
         "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
+        "phase4": {"bytes": film4.stat().st_size, "sha256": _sha256(film4)} if film4.exists() else {},
     }
     results.append(_ok("检查后第二期成片未被改写", after["phase2"] == before["phase2"], after["phase2"]["sha256"]))
     results.append(_ok("检查后第三期成片未被改写", after["phase3"] == before["phase3"], f"{after['phase3']['bytes']} {after['phase3']['sha256']}"))
+    if before.get("phase4"):
+        results.append(
+            _ok(
+                "第四期试跑成片哈希和字节",
+                before["phase4"]["sha256"] == PHASE4_HASH and before["phase4"]["bytes"] == PHASE4_BYTES,
+                f"{before['phase4']['bytes']} {before['phase4']['sha256']}",
+            )
+        )
+        results.append(
+            _ok(
+                "检查后第四期试跑成片未被改写",
+                after["phase4"] == before["phase4"],
+                f"{after['phase4']['bytes']} {after['phase4']['sha256']}",
+            )
+        )
     failed = [item for item in results if not item["ok"]]
     return {
         "ok": not failed,

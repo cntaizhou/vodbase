@@ -4,6 +4,7 @@ import CreateView from "./views/CreateView.vue";
 import ProjectView from "./views/ProjectView.vue";
 import ModelsView from "./views/ModelsView.vue";
 import SettingsView from "./views/SettingsView.vue";
+import CutView from "./views/CutView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -13,5 +14,6 @@ export const router = createRouter({
     { path: "/project/:id", component: ProjectView },
     { path: "/models", component: ModelsView },
     { path: "/settings", component: SettingsView },
+    { path: "/cut", component: CutView },
   ],
 });

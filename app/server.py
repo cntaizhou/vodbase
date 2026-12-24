@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -72,6 +72,28 @@ class ProofreadIn(BaseModel):
     confirmed: bool = False
 
 
+class NoteIn(BaseModel):
+    text: str = ""
+    time: float = 0
+
+
+class RedrawIn(BaseModel):
+    shot_id: str
+    text: str = ""
+
+
+class CoverIn(BaseModel):
+    time: float = 0
+    title: str = ""
+
+
+class DeliverIn(BaseModel):
+    master: bool = False
+    stems: bool = False
+    captions: bool = False
+    cover: bool = False
+
+
 @app.on_event("startup")
 def startup() -> None:
     ensure_tool_path()
@@ -84,7 +106,7 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "第三期"}
+    return {"ok": "千幕", "phase": "第四期"}
 
 
 @app.get("/api/env")
@@ -246,6 +268,56 @@ def confirm_film(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/export")
 def export(pid: str, body: ExportIn) -> dict[str, Any]:
     return _run(proj.export_film, pid, body.sample, body.watermark_text)
+
+
+@app.post("/api/projects/{pid}/review-note")
+def review_note(pid: str, body: NoteIn) -> dict[str, Any]:
+    return _run(proj.add_review_note, pid, body.time, body.text)
+
+
+@app.post("/api/projects/{pid}/client-note")
+def client_note(pid: str, body: NoteIn) -> dict[str, Any]:
+    return _run(proj.record_client_note, pid, body.text)
+
+
+@app.post("/api/projects/{pid}/remake-notes")
+def remake_notes(pid: str) -> dict[str, Any]:
+    return _run(proj.remake_noted_shots, pid)
+
+
+@app.post("/api/projects/{pid}/redraw")
+def redraw(pid: str, body: RedrawIn) -> dict[str, Any]:
+    return _run(proj.redraw_shot, pid, body.shot_id, body.text)
+
+
+@app.post("/api/projects/{pid}/recut")
+def recut(pid: str) -> dict[str, Any]:
+    return _run(proj.recut_after_review, pid)
+
+
+@app.post("/api/projects/{pid}/cover")
+def cover(pid: str, body: CoverIn) -> dict[str, Any]:
+    return _run(proj.pick_cover, pid, body.time, body.title)
+
+
+@app.post("/api/projects/{pid}/deliver")
+def deliver(pid: str, body: DeliverIn) -> dict[str, Any]:
+    return _run(proj.export_deliverables, pid, body.master, body.stems, body.captions, body.cover)
+
+
+@app.post("/api/projects/{pid}/import-media")
+async def import_media(pid: str, file: UploadFile = File(...)) -> dict[str, Any]:
+    from app.paths import RUNTIME
+
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    suffix = Path(file.filename or "素材.mp4").suffix or ".mp4"
+    dest = RUNTIME / f"import-{pid}{suffix}"
+    dest.write_bytes(await file.read())
+    try:
+        proj.import_existing_media(pid, dest)
+        return proj.project_view(pid)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "素材没有导入成功。")) from exc
 
 
 @app.get("/fonts/{name}")

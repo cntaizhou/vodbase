@@ -251,9 +251,37 @@ def parse_table_beats(script: str) -> list[dict[str, Any]]:
 VO_LINE = re.compile(r"^\[(?:VO|画外音|旁白|对白)\]\s*(?:[^：:]{0,16}[：:])?\s*(.+)$", re.I)
 SCREEN_TAG = re.compile(r"^\[画面文字\]\s*(?:[^：:]{0,16}[：:])?\s*(.+)$")
 TIMED_LINE = re.compile(r"^[（(]\s*(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*s?\s*[）)]\s*(.*)$")
+SHOT_BLOCK_HEAD = re.compile(r"^【\s*镜头\s*[一二三四五六七八九十\d]+\s*】\s*$")
+SHOT_DURATION_LINE = re.compile(
+    r"^时长\s*[：:]\s*(\d+(?:\.\d+)?)\s*[—\-–~至到]\s*(\d+(?:\.\d+)?)\s*秒?\s*$"
+)
+VISUAL_LABEL = re.compile(r"^画面\s*[：:]\s*(.+)$")
 
 
-def parse_timed_beats(script: str) -> list[dict[str, Any]]:
+def _empty_timed_beat(start: float | None = None, end: float | None = None, visual: str = "") -> dict[str, Any]:
+    return {
+        "start": start,
+        "end": end,
+        "screens": [],
+        "screen_raw": "",
+        "spoken": "",
+        "visual": visual,
+    }
+
+
+def _finish_timed_beats(beats: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    finished: list[dict[str, Any]] = []
+    for beat in beats:
+        if beat.get("start") is None or beat.get("end") is None:
+            continue
+        if float(beat["end"]) > float(beat["start"]):
+            beat["start"] = float(beat["start"])
+            beat["end"] = float(beat["end"])
+            finished.append(beat)
+    return finished
+
+
+def _parse_parenthetical_timed_beats(script: str) -> list[dict[str, Any]]:
     beats: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     for raw in (script or "").splitlines():
@@ -265,14 +293,7 @@ def parse_timed_beats(script: str) -> list[dict[str, Any]]:
             if current:
                 beats.append(current)
             visual = _clean(timed.group(3))
-            current = {
-                "start": float(timed.group(1)),
-                "end": float(timed.group(2)),
-                "screens": [],
-                "screen_raw": "",
-                "spoken": "",
-                "visual": visual,
-            }
+            current = _empty_timed_beat(float(timed.group(1)), float(timed.group(2)), visual)
             continue
         if current is None:
             continue
@@ -289,7 +310,66 @@ def parse_timed_beats(script: str) -> list[dict[str, Any]]:
                 current["screen_raw"] = "／".join(current["screens"])
     if current:
         beats.append(current)
-    return [beat for beat in beats if float(beat["end"]) > float(beat["start"])]
+    return _finish_timed_beats(beats)
+
+
+def _parse_shot_block_timed_beats(script: str) -> list[dict[str, Any]]:
+    """确认稿里【镜头1】下一行写时长：0—4秒。"""
+    beats: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for raw in (script or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if SHOT_BLOCK_HEAD.match(line):
+            if current:
+                beats.append(current)
+            current = _empty_timed_beat()
+            continue
+        if current is None:
+            continue
+        duration = SHOT_DURATION_LINE.match(line)
+        if duration:
+            current["start"] = float(duration.group(1))
+            current["end"] = float(duration.group(2))
+            continue
+        visual = VISUAL_LABEL.match(line)
+        if visual:
+            current["visual"] = _clean(visual.group(1))
+            continue
+        if SCREEN_LABEL.match(line) or line.startswith("画面文字"):
+            body = SCREEN_LABEL.sub("", line).strip(" ：:")
+            while body.startswith("画面文字"):
+                body = SCREEN_LABEL.sub("", body).strip(" ：:")
+            if body and not is_type_or_badge(body):
+                current["screens"].extend(_split_screens(body) or [body])
+                current["screen_raw"] = "／".join(current["screens"])
+            continue
+        if SPOKEN_LABEL.match(line):
+            spoken = SPOKEN_LABEL.sub("", line).strip()
+            current["spoken"] = "" if is_silent(spoken) else _clean(spoken)
+            continue
+        vo = VO_LINE.match(line)
+        if vo:
+            spoken = _clean(vo.group(1))
+            current["spoken"] = "" if is_silent(spoken) else spoken
+            continue
+        screen = SCREEN_TAG.match(line)
+        if screen:
+            body = _clean(screen.group(1))
+            if body and not is_type_or_badge(body):
+                current["screens"].append(body)
+                current["screen_raw"] = "／".join(current["screens"])
+    if current:
+        beats.append(current)
+    return _finish_timed_beats(beats)
+
+
+def parse_timed_beats(script: str) -> list[dict[str, Any]]:
+    beats = _parse_parenthetical_timed_beats(script)
+    if beats:
+        return beats
+    return _parse_shot_block_timed_beats(script)
 
 
 def parse_script_beats(script: str) -> list[dict[str, Any]]:

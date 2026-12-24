@@ -22,6 +22,18 @@ from pipeline.assemble import (
     normalize_loudness,
     probe_media,
 )
+from pipeline.delivery import (
+    content_risks,
+    copy_export,
+    extract_frame,
+    fit_existing_clip,
+    media_seconds,
+    overlay_cover_text,
+    safe_note,
+    shot_at_time,
+    spoken_text,
+    write_json,
+)
 from pipeline.dispatch import assign_route
 from pipeline.onscreen import (
     align_shot_text,
@@ -37,7 +49,7 @@ from pipeline.picture import inspect_still_for_packaging
 from pipeline.picture import make_shot_still
 from pipeline.render import render_hyperframes_shot
 from pipeline.subtitles import build_timeline, cues_signature, save_proofread
-from pipeline.voice import dub_shots, find_voice, gpt_ready, preview_line
+from pipeline.voice import dub_shots, find_voice, gpt_ready, preview_line, synthesize
 from writer.engine import call_writer
 
 LOCK = threading.Lock()
@@ -140,6 +152,11 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
         "subtitles_ready": False,
         "subtitles_burned": False,
         "proofread_done": False,
+        "review_notes": [],
+        "client_notes": [],
+        "risk_notes": [],
+        "needs_recut": False,
+        "needs_reproofread": False,
     }
     row = {
         "id": pid,
@@ -204,6 +221,7 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     payload["script_confirmed"] = False
     payload["preview_confirmed"] = False
     payload["film_confirmed"] = False
+    payload["risk_notes"] = content_risks(payload["script"])
     _write(_dir(pid) / "剧本.md", payload["script"])
     return _persist(row, payload, "script", "待确认剧本")
 
@@ -222,8 +240,13 @@ def save_script(pid: str, text: str) -> dict[str, Any]:
     payload["script_confirmed"] = False
     payload["preview_confirmed"] = False
     payload["film_confirmed"] = False
+    payload["film_file"] = ""
+    payload["preview_file"] = ""
+    payload["needs_recut"] = False
+    payload["needs_reproofread"] = False
+    payload["risk_notes"] = content_risks(payload["script"])
     _write(_dir(pid) / "剧本.md", payload["script"])
-    return _persist(row, payload, "script", "待确认剧本")
+    return _persist(row, payload, "script", "待重新确认剧本")
 
 
 def revert_script(pid: str) -> dict[str, Any]:
@@ -238,8 +261,13 @@ def revert_script(pid: str) -> dict[str, Any]:
     payload["script_confirmed"] = False
     payload["preview_confirmed"] = False
     payload["film_confirmed"] = False
+    payload["film_file"] = ""
+    payload["preview_file"] = ""
+    payload["needs_recut"] = False
+    payload["needs_reproofread"] = False
+    payload["risk_notes"] = content_risks(payload["script"])
     _write(_dir(pid) / "剧本.md", payload["script"])
-    return _persist(row, payload, "script", "待确认剧本")
+    return _persist(row, payload, "script", "待重新确认剧本")
 
 
 def confirm_script(pid: str) -> dict[str, Any]:
@@ -253,8 +281,31 @@ def confirm_script(pid: str) -> dict[str, Any]:
         payload.get("idea") or "",
         brand_from_payload(payload, str(row.get("name") or "")),
     )
+    folder = _dir(pid)
+    spoken = spoken_text(payload["script"])
+    target = float(payload.get("duration") or 0)
+    measured = 0.0
+    if spoken:
+        status = gpt_ready()
+        if not status.get("ready"):
+            raise RuntimeError("还不能按真实配音对照目标时长。请先准备本机配音，再确认剧本。系统不编造语速。")
+        probe = folder / "配音" / "时长对照.wav"
+        info = synthesize(spoken, probe)
+        measured = float(info.get("seconds") or media_seconds(probe) or 0)
+        payload["spoken_seconds"] = round(measured, 3)
+        payload["spoken_probe"] = "配音/时长对照.wav"
+        if target and measured > target + 0.15:
+            payload["script_confirmed"] = False
+            message = (
+                f"旁白和口播按真实配音是 {measured:.2f} 秒，超过目标时长 {target:.0f} 秒。"
+                "请先改短确认稿，再确认。系统没有改语速。"
+            )
+            payload["last_error"] = message
+            _persist(row, payload, "script", "旁白超出目标时长")
+            raise RuntimeError(message)
+    payload["risk_notes"] = content_risks(payload["script"])
     payload["script_confirmed"] = True
-    _write(_dir(pid) / "剧本.md", payload["script"])
+    _write(folder / "剧本.md", payload["script"])
     return _persist(row, payload, "storyboard", "已确认剧本")
 
 
@@ -322,7 +373,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     for index, shot in enumerate(shots, start=1):
         item = dict(shot) if isinstance(shot, dict) else {"visual": str(shot)}
         item["id"] = str(item.get("id") or f"S{index:02d}")
-        item["duration"] = float(item.get("duration") or 2.4)
+        item["duration"] = _as_seconds(item.get("duration"), 2.4)
         item["visual"] = strip_type_badge_text(str(item.get("visual") or item.get("subtitle") or item["id"]))
         item["subtitle"] = strip_type_badge_text(str(item.get("subtitle") or ""))
         dialogue = str(item.get("dialogue") or "").strip()
@@ -427,6 +478,32 @@ def _durations_from_storyboard_md(path: Path) -> dict[str, float]:
             found[current] = float(timed.group(1))
             current = ""
     return found
+
+
+def _as_seconds(value: Any, fallback: float = 2.4) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value or "").strip()
+    nums = re.findall(r"\d+(?:\.\d+)?", text)
+    if len(nums) >= 2:
+        start = float(nums[0])
+        end = float(nums[1])
+        if end > start:
+            return round(end - start, 3)
+    if nums:
+        return float(nums[0])
+    return fallback
+
+
+def write_review_notes_file(folder: Path, notes: list[dict[str, Any]]) -> None:
+    _write(folder / "审阅意见.json", json.dumps(list(notes), ensure_ascii=False, indent=2))
+
+
+def apply_pending_review_notes(notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    pending = [item for item in notes if item.get("shot_id") and not item.get("applied")]
+    for item in pending:
+        item["applied"] = True
+    return pending
 
 
 def lock_shot_durations(payload: dict[str, Any], folder: Path) -> list[dict[str, Any]]:
@@ -772,6 +849,8 @@ def update_proofread(pid: str, cues: list[dict[str, Any]], confirmed: bool = Fal
     timeline = save_proofread(folder, cues, confirmed)
     payload["subtitles"] = timeline
     payload["proofread_done"] = confirmed
+    if confirmed:
+        payload["needs_reproofread"] = False
     payload["subtitles_burned"] = False if confirmed else payload.get("subtitles_burned")
     if confirmed:
         payload["film_file"] = ""
@@ -844,6 +923,9 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     payload["film_file"] = "final.mp4"
     payload["film_confirmed"] = False
     payload["subtitles_burned"] = True
+    payload["needs_recut"] = False
+    payload["needs_reproofread"] = False
+    payload["risk_notes"] = content_risks(str(payload.get("script") or ""), extra=_film_visible_text(payload))
     payload["edit_engine"] = edit_engine()
     payload["film_probe"] = probe_media(final)
     payload["last_error"] = ""
@@ -869,8 +951,309 @@ def confirm_film(pid: str) -> dict[str, Any]:
         raise RuntimeError("请先锁定音色，再确认成片")
     if not payload.get("voice_done") or not payload.get("subtitles_burned") or not payload.get("proofread_done"):
         raise RuntimeError("成片还没有完成配音、字幕校对和烧录，不能确认")
+    if payload.get("needs_recut") or payload.get("needs_reproofread"):
+        raise RuntimeError("审阅后重做了镜头，还要重新粗剪并再校对字幕，现在不能确认成片")
+    payload["risk_notes"] = content_risks(str(payload.get("script") or ""), extra=_film_visible_text(payload))
     payload["film_confirmed"] = True
     return _persist(row, payload, "export", "已确认成片")
+
+
+def _film_visible_text(payload: dict[str, Any]) -> str:
+    parts = [str(payload.get("script") or "")]
+    for cue in (payload.get("subtitles") or {}).get("cues") or []:
+        parts.append(str(cue.get("text") or ""))
+    for shot in payload.get("storyboard") or []:
+        parts.append(str(shot.get("screen_title") or ""))
+        parts.append(str(shot.get("screen_caption") or ""))
+    return "\n".join(parts)
+
+
+def add_review_note(pid: str, seconds: float, text: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("film_file"):
+        raise RuntimeError("还没有成片，不能按时间码写修改意见")
+    note = safe_note(text)
+    if not note:
+        raise RuntimeError("请写下要改的地方")
+    shots = payload.get("storyboard") or []
+    shot = shot_at_time(shots, seconds)
+    item = {
+        "time": round(float(seconds), 3),
+        "text": note,
+        "shot_id": str((shot or {}).get("id") or ""),
+        "applied": False,
+    }
+    notes = list(payload.get("review_notes") or [])
+    notes.append(item)
+    payload["review_notes"] = notes
+    payload["film_confirmed"] = False
+    write_review_notes_file(_dir(pid), notes)
+    return _persist(row, payload, "film", "已记下修改意见")
+
+
+def record_client_note(pid: str, text: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    note = safe_note(text)
+    if not note:
+        raise RuntimeError("请先写下客户意见")
+    notes = list(payload.get("client_notes") or [])
+    notes.append({"text": note, "applied": False})
+    payload["client_notes"] = notes
+    _write(_dir(pid) / "客户意见.json", json.dumps(notes, ensure_ascii=False, indent=2))
+    return _persist(row, payload, row.get("step") or "film", "已录回客户意见，还没有自动改稿")
+
+
+def remake_noted_shots(pid: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("script_confirmed") or not payload.get("preview_confirmed"):
+        raise RuntimeError("剧本或预览还没有重新确认，不能按意见重做")
+    notes = list(payload.get("review_notes") or [])
+    pending = [item for item in notes if item.get("shot_id") and not item.get("applied")]
+    shot_ids = [str(item.get("shot_id") or "") for item in pending]
+    if not shot_ids:
+        raise RuntimeError("还没有指出要重做的镜头")
+    shots = {str(shot.get("id")): shot for shot in (payload.get("storyboard") or [])}
+    order = [str(shot.get("id") or "") for shot in (payload.get("storyboard") or [])]
+    for shot_id in dict.fromkeys(shot_ids):
+        shot = shots.get(shot_id)
+        if not shot:
+            continue
+        shot_index = order.index(shot_id) if shot_id in order else 0
+        result = _render_one(pid, shot, False, shot_index)
+        payload.setdefault("shots", {})
+        if result.get("ok"):
+            info = result.get("info") or {}
+            payload["shots"][shot_id] = {
+                "status": "完成",
+                "progress": 100,
+                "file": result["file"],
+                "error": "",
+                "route": info.get("route") or "HyperFrames",
+                "engine": info.get("engine") or "HyperFrames 命令行",
+                "image_model": info.get("image_model") or "",
+                "image_call_id": info.get("image_call_id") or "",
+            }
+        else:
+            payload["shots"][shot_id] = {
+                "status": "失败",
+                "progress": 100,
+                "error": sanitize_visible(result.get("error")) or "这个镜头没有重做完成",
+            }
+            _persist(row, payload, "film", "镜头重做失败")
+            raise RuntimeError(payload["shots"][shot_id]["error"])
+    apply_pending_review_notes(notes)
+    payload["review_notes"] = notes
+    write_review_notes_file(_dir(pid), notes)
+    payload["needs_recut"] = True
+    payload["needs_reproofread"] = True
+    payload["film_confirmed"] = False
+    payload["film_file"] = ""
+    payload["subtitles_burned"] = False
+    payload["proofread_done"] = False
+    return _persist(row, payload, "film", "已重做指出的镜头，还要重新粗剪和校对")
+
+
+def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("preview_confirmed"):
+        raise RuntimeError("预览还没有确认，不能局部改图")
+    note = safe_note(instruction)
+    if not note:
+        raise RuntimeError("请写下这一镜要改的画面")
+    shot = next((item for item in (payload.get("storyboard") or []) if str(item.get("id")) == str(shot_id)), None)
+    if not shot:
+        raise RuntimeError("找不到这个镜头")
+    folder = _dir(pid)
+    shot_dir = folder / "shots" / str(shot_id)
+    current = shot_dir / "still.png"
+    if current.exists():
+        backup = shot_dir / "still-上一版.png"
+        backup.write_bytes(current.read_bytes())
+        shot["still_reference"] = str(backup)
+    shot["still_prompt_extra"] = (
+        f"按下面要求局部修改画面：{note}。没有点名的构图、人物和物件保持原样。"
+        "画面保持正立。信纸、信封和白纸保持干净素面。"
+        "禁止出现任何文字、汉字、字母、数字、商标、logo、水印或字幕。"
+    )
+    payload["storyboard"] = [
+        shot if str(item.get("id")) == str(shot_id) else item for item in (payload.get("storyboard") or [])
+    ]
+    order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+    shot_index = order.index(str(shot_id)) if str(shot_id) in order else 0
+    result = _render_one(pid, shot, False, shot_index)
+    if not result.get("ok"):
+        raise RuntimeError(sanitize_visible(result.get("error")) or "这一镜没有改图完成")
+    info = result.get("info") or {}
+    payload.setdefault("shots", {})[str(shot_id)] = {
+        "status": "完成",
+        "progress": 100,
+        "file": result["file"],
+        "error": "",
+        "route": info.get("route") or "HyperFrames",
+        "engine": info.get("engine") or "HyperFrames 命令行",
+        "image_model": info.get("image_model") or "",
+        "image_call_id": info.get("image_call_id") or "",
+    }
+    payload["needs_recut"] = True
+    payload["needs_reproofread"] = True
+    payload["film_confirmed"] = False
+    payload["film_file"] = ""
+    payload["subtitles_burned"] = False
+    payload["proofread_done"] = False
+    _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
+    return _persist(row, payload, "film", "已局部改图，还要重新粗剪和校对")
+
+
+def recut_after_review(pid: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("needs_recut"):
+        raise RuntimeError("现在没有需要重剪的镜头")
+    folder = _dir(pid)
+    shots = lock_shot_durations(payload, folder)
+    payload["storyboard"] = shots
+    clips = []
+    fitted_dir = folder / "剪辑"
+    fitted_dir.mkdir(parents=True, exist_ok=True)
+    width, height, fps = frame_size(payload, False)
+    kind = str(row.get("kind") or "promo")
+    for shot in shots:
+        shot_dir = folder / "shots" / str(shot["id"])
+        html_path = shot_dir / "index.html"
+        html_text = html_path.read_text(encoding="utf-8") if html_path.exists() else ""
+        uses_still = "still.png" in html_text or "still.jpg" in html_text
+        if is_black_shot(shot, kind):
+            if uses_still:
+                raise RuntimeError("黑场镜头不能使用静帧，没有进入成片")
+        else:
+            still = shot_dir / "still.png"
+            if not still.exists():
+                still = shot_dir / "still.jpg"
+            inspect_still_for_packaging(still, vertical=height > width)
+        item = (payload.get("shots") or {}).get(shot["id"]) or {}
+        src = folder / str(item.get("file") or f"shots/{shot['id']}/final.mp4")
+        dest = fitted_dir / f"{shot['id']}.mp4"
+        if src.exists():
+            fit_clip_duration(src, dest, float(shot.get("duration") or 2.4), fps=fps)
+            clips.append(dest)
+    if not clips:
+        raise RuntimeError("没有做出可播放画面")
+    picture = folder / "画面.mp4"
+    concat_clips(clips, picture, fps=fps, width=width, height=height)
+    payload["picture_file"] = "画面.mp4"
+    payload["needs_recut"] = False
+    payload["film_file"] = ""
+    payload["film_confirmed"] = False
+    if payload.get("voice_done") and (folder / "配音" / "旁白.wav").exists():
+        payload["subtitles_ready"] = False
+        payload["proofread_done"] = False
+        payload["subtitles_burned"] = False
+        payload["needs_reproofread"] = True
+        _persist(row, payload, "generate", "已重新粗剪，还要重做字幕时间轴")
+        return make_subtitles(pid)
+    return _persist(row, payload, "film", "已重新粗剪")
+
+
+def pick_cover(pid: str, seconds: float, title: str = "") -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    src = _dir(pid) / (payload.get("film_file") or "final.mp4")
+    if not src.exists():
+        raise RuntimeError("还没有成片，不能选定封面")
+    folder = _dir(pid)
+    frame = folder / "成片" / "封面底图.png"
+    extract_frame(src, frame, seconds)
+    text = (title or "").strip() or str(payload.get("cover_title") or "")
+    if not text:
+        screens = []
+        for shot in payload.get("storyboard") or []:
+            item = str(shot.get("screen_title") or "").strip()
+            if item:
+                screens.append(item)
+        text = screens[0] if screens else str(row.get("name") or "")
+    cover = folder / "成片" / "封面.png"
+    overlay_cover_text(frame, cover, text)
+    payload["cover_time"] = round(float(seconds), 3)
+    payload["cover_title"] = text
+    payload["cover_file"] = "成片/封面.png"
+    return _persist(row, payload, row.get("step") or "export", "已选定封面")
+
+
+def export_deliverables(pid: str, master: bool, stems: bool, captions: bool, cover: bool) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("film_confirmed"):
+        raise RuntimeError("成片还没有确认，不能导出")
+    folder = _dir(pid)
+    out_dir = OUTPUTS / "local" / pid
+    out_dir.mkdir(parents=True, exist_ok=True)
+    exported: dict[str, str] = dict(payload.get("deliverables") or {})
+    if master:
+        src = folder / "画面配音.mp4"
+        if not src.exists():
+            src = folder / (payload.get("film_file") or "final.mp4")
+        if not src.exists():
+            raise RuntimeError("还没有无字幕母带")
+        exported["master"] = copy_export(src, out_dir / "无字幕母带.mp4")
+    if stems:
+        voice = folder / "配音" / "旁白.wav"
+        picture = folder / "画面.mp4"
+        if not picture.exists():
+            picture = folder / (payload.get("film_file") or "final.mp4")
+        if voice.exists():
+            exported["voice_stem"] = copy_export(voice, out_dir / "分轨-旁白.wav")
+        if picture.exists():
+            exported["picture_stem"] = copy_export(picture, out_dir / "分轨-画面.mp4")
+        if not voice.exists() and not picture.exists():
+            raise RuntimeError("还没有可导出的分轨")
+    if captions:
+        srt = folder / "字幕" / "中文.srt"
+        if not srt.exists():
+            raise RuntimeError("还没有单独字幕")
+        exported["captions"] = copy_export(srt, out_dir / "中文.srt")
+    if cover:
+        cover_path = folder / "成片" / "封面.png"
+        if not cover_path.exists():
+            raise RuntimeError("还没有选定封面")
+        exported["cover"] = copy_export(cover_path, out_dir / "封面.png")
+    payload["deliverables"] = exported
+    write_json(folder / "成片" / "交付.json", exported)
+    return _persist(row, payload, "export", "已导出交付文件")
+
+
+def import_existing_media(pid: str, source: Path) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not source.exists() or source.stat().st_size < 1000:
+        raise RuntimeError("没有收到可剪辑的视频")
+    folder = _dir(pid)
+    raw = folder / "素材" / source.name
+    raw.parent.mkdir(parents=True, exist_ok=True)
+    raw.write_bytes(source.read_bytes())
+    width, height, fps = frame_size(payload, False)
+    dest = folder / "final.mp4"
+    fit_existing_clip(raw, dest, width, height, fps)
+    picture = folder / "画面.mp4"
+    picture.write_bytes(dest.read_bytes())
+    master = folder / "画面配音.mp4"
+    master.write_bytes(dest.read_bytes())
+    payload["existing_media"] = str(raw.relative_to(folder)).replace("\\", "/")
+    payload["film_file"] = "final.mp4"
+    payload["picture_file"] = "画面.mp4"
+    payload["script_confirmed"] = True
+    payload["preview_confirmed"] = True
+    payload["voice_locked"] = True
+    payload["voice_done"] = True
+    payload["subtitles_ready"] = True
+    payload["proofread_done"] = True
+    payload["subtitles_burned"] = True
+    payload["film_confirmed"] = False
+    payload["risk_notes"] = content_risks(str(payload.get("script") or payload.get("idea") or ""))
+    return _persist(row, payload, "film", "已导入素材，请看成片并确认")
 
 
 def export_film(pid: str, sample: bool, watermark_text: str | None) -> dict[str, Any]:
@@ -940,6 +1323,12 @@ def project_view(pid: str) -> dict[str, Any]:
         "voice_preview": f"/media/projects/local/{pid}/配音/试听.wav?t={stamp}" if listen_ready else "",
         "voice": f"/media/projects/local/{pid}/配音/旁白.wav?t={stamp}" if voice_ready else "",
         "subtitle": f"/media/projects/local/{pid}/字幕/中文.srt?t={stamp}" if srt_ready else "",
+        "cover": f"/media/projects/local/{pid}/成片/封面.png?t={stamp}" if (folder / "成片" / "封面.png").exists() else "",
+        "master": f"/media/{(payload.get('deliverables') or {}).get('master')}?t={stamp}" if (payload.get("deliverables") or {}).get("master") else "",
+        "voice_stem": f"/media/{(payload.get('deliverables') or {}).get('voice_stem')}?t={stamp}" if (payload.get("deliverables") or {}).get("voice_stem") else "",
+        "picture_stem": f"/media/{(payload.get('deliverables') or {}).get('picture_stem')}?t={stamp}" if (payload.get("deliverables") or {}).get("picture_stem") else "",
+        "captions": f"/media/{(payload.get('deliverables') or {}).get('captions')}?t={stamp}" if (payload.get("deliverables") or {}).get("captions") else "",
+        "cover_export": f"/media/{(payload.get('deliverables') or {}).get('cover')}?t={stamp}" if (payload.get("deliverables") or {}).get("cover") else "",
     }
     data["voice_status"] = gpt_ready()
     data["job"] = JOBS.get(pid) or {"shots": row["payload"].get("shots") or {}}

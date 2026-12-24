@@ -3,12 +3,18 @@
     <section class="card">
       <div class="banner">{{ envText }}</div>
       <h1>开始创作</h1>
-      <p class="muted">先选作品类型。这一期可进入宣传广告和微短剧。正式配音前先试听并锁定音色，字幕校对确认后才烧进画面。</p>
+      <p class="muted">先选作品类型。这一期可进入宣传广告和微短剧。回改已确认剧本后要重新确认。看成片时可以按时间码写修改意见。</p>
       <div class="grid six">
         <button v-for="item in types" :key="item.id" class="card" @click="go(item)">
           {{ item.name }}
           <div class="muted">{{ item.children.join("、") }}</div>
         </button>
+      </div>
+      <div class="row" style="margin-top: 14px">
+        <button class="secondary" @click="goKind('promo')">编剧</button>
+        <button class="secondary" @click="goKind('promo')">宣传广告</button>
+        <button class="secondary" @click="router.push('/cut')">剪辑已有素材</button>
+        <button class="secondary" disabled>多语言版本（后面再做）</button>
       </div>
     </section>
     <section class="card">
@@ -40,6 +46,10 @@ const envText = ref("正在检查环境…");
 
 function go(item: TypeItem) {
   router.push({ path: "/create", query: { kind: item.id } });
+}
+
+function goKind(kind: string) {
+  router.push({ path: "/create", query: { kind } });
 }
 
 onMounted(async () => {
