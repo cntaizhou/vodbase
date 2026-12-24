@@ -37,6 +37,7 @@ def skill_docs() -> dict[str, str]:
         SKILL_3D / "references" / "tools.md",
         SKILL_3D / "references" / "modeling.md",
         SKILL_3D / "references" / "hair.md",
+        SKILL_3D / "references" / "garments.md",
         SKILL_RIG / "SKILL.md",
         SKILL_RIG / "references" / "rig-skinning.md",
         SKILL_RIG / "references" / "corrective-deformation.md",
@@ -112,10 +113,12 @@ def _read_skills() -> list[str]:
         SKILL_3D / "references" / "tools.md",
         SKILL_3D / "references" / "modeling.md",
         SKILL_3D / "references" / "hair.md",
+        SKILL_3D / "references" / "garments.md",
         SKILL_RIG / "SKILL.md",
         SKILL_RIG / "references" / "rig-skinning.md",
         SKILL_RIG / "references" / "corrective-deformation.md",
         SKILL_RIG / "references" / "qa-animation.md",
+        SKILL_RIG / "references" / "qa-rig-skinning.md",
     ):
         if not path.is_file():
             raise RuntimeError(f"还没有找到技能说明 {path.name}")
@@ -257,44 +260,6 @@ def _sample_look(path: Path) -> dict[str, Any]:
     return look
 
 
-def _write_projection(src: Path, dest: Path, look: dict[str, Any]) -> Path:
-    image = Image.open(src).convert("RGB")
-    width, height = image.size
-    pixels = image.load()
-    fill = {
-        "hair": tuple(int(v * 255) for v in look.get("hair") or (0.1, 0.08, 0.07)),
-        "skin": tuple(int(v * 255) for v in look.get("skin") or (0.82, 0.64, 0.52)),
-        "cloth": tuple(int(v * 255) for v in look.get("cloth") or (0.2, 0.24, 0.34)),
-        "pants": tuple(int(v * 255) for v in look.get("pants") or (0.12, 0.12, 0.13)),
-        "shoe": tuple(int(v * 255) for v in look.get("shoe") or (0.1, 0.1, 0.1)),
-    }
-    box = look.get("person_box") or [0.28, 0.04, 0.72, 0.96]
-    x0, y0, x1, y1 = int(box[0] * width), int(box[1] * height), int(box[2] * width), int(box[3] * height)
-    ph = max(1, y1 - y0)
-    out = image.copy()
-    dest_px = out.load()
-    for y in range(height):
-        bg = _row_background(pixels, width, y)
-        rel = (y - y0) / ph
-        if rel < 0.18:
-            band = fill["hair"]
-        elif rel < 0.28:
-            band = fill["skin"]
-        elif rel < 0.55:
-            band = fill["cloth"]
-        elif rel < 0.92:
-            band = fill["pants"]
-        else:
-            band = fill["shoe"]
-        for x in range(width):
-            inside = x0 <= x <= x1 and y0 <= y <= y1
-            if (not inside) or _is_background(pixels[x, y], bg):
-                dest_px[x, y] = band
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    out.save(dest, "PNG")
-    return dest
-
-
 def _look_prompt(payload: dict[str, Any], kind: str, aspect: str) -> str:
     text = str(payload.get("script") or payload.get("idea") or "一位年轻人")
     brief = " ".join(text.split())[:180]
@@ -416,15 +381,25 @@ def _run_rig_check(blend: Path, out_dir: Path) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     for script, extra in (
         (check, ["list"]),
-        (scan, ["scan", "--shots", "4", "--out", str(out_dir / "scan")]),
+        (check, ["angles", "--action", "动画检查", "--bone-a", "大腿L", "--bone-b", "小腿L", "--min-deg", "70"]),
+        (check, ["angles", "--action", "动画检查", "--bone-a", "上臂L", "--bone-b", "前臂L", "--min-deg", "40"]),
+        (scan, ["scan", "--action", "动画检查", "--frames", "1,12,24", "--shots", "2", "--res", "240", "--out", str(out_dir / "scan")]),
     ):
         if not script.is_file():
             notes.append(f"缺少 {script.name}")
             continue
         cmd = [str(exe), "-b", str(blend), "--python", str(script), "--", *extra]
-        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
-        notes.append(f"{script.name} 退出码 {proc.returncode}")
-    return {"ok": True, "note": "；".join(notes)}
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        notes.append(f"{script.name} {' '.join(extra[:2])} 退出码 {proc.returncode}")
+    return {
+        "ok": True,
+        "note": "；".join(notes),
+        "steps": [
+            "character-rig-craft/bl_check.py list",
+            "character-rig-craft/bl_check.py angles 膝、肘",
+            "character-rig-craft/bl_scan.py scan 动画检查第 1、12、24 帧",
+        ],
+    }
 
 
 def _fallback(info: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -480,7 +455,6 @@ def prepare_characters(pid: str, payload: dict[str, Any], kind: str, look_path: 
 
     try:
         look_info = _sample_look(look_file)
-        look_info["projection"] = str(_write_projection(look_file, char_dir / "定妆投影.png", look_info))
         cfg_path = char_dir / "建模参数.json"
         blend_path = char_dir / "角色.blend"
         cfg = {
@@ -510,7 +484,11 @@ def prepare_characters(pid: str, payload: dict[str, Any], kind: str, look_path: 
                 "head_front": renders[0],
                 "renders": renders,
                 "blender": str(blender),
-                "build": {"bones": built.get("bones"), "meshes": built.get("meshes")},
+                "build": {
+                    "bones": built.get("bones"),
+                    "meshes": built.get("meshes"),
+                    "skill_steps": built.get("skill_steps") or [],
+                },
                 "ready_for_shots": False,
                 "fallback_note": "",
             }
@@ -534,8 +512,6 @@ def confirm_head(pid: str, payload: dict[str, Any]) -> dict[str, Any]:
     char_dir = folder / "角色"
     look_file = folder / str(info.get("look_file") or "角色/定妆.png")
     look_info = info.get("look_info") or _sample_look(look_file)
-    if not look_info.get("projection") or not Path(str(look_info.get("projection"))).is_file():
-        look_info["projection"] = str(_write_projection(look_file, char_dir / "定妆投影.png", look_info))
     cfg_path = char_dir / "建模参数.json"
     blend_path = char_dir / "角色.blend"
     cfg = {
@@ -565,7 +541,12 @@ def confirm_head(pid: str, payload: dict[str, Any]) -> dict[str, Any]:
                 "body_front": "角色/全身-正面.png",
                 "renders": renders,
                 "rig_check": rig,
-                "build": {"bones": built.get("bones"), "meshes": built.get("meshes"), "actions": built.get("actions")},
+                "build": {
+                    "bones": built.get("bones"),
+                    "meshes": built.get("meshes"),
+                    "actions": built.get("actions"),
+                    "skill_steps": built.get("skill_steps") or [],
+                },
             }
         )
         payload["character"] = info
