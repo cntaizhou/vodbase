@@ -191,6 +191,12 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
         "style_single_take": bool(data.get("style_single_take")),
         "keep_single_take": bool(data.get("keep_single_take")),
         "duration_hint": data.get("duration_hint"),
+        "kind": data.get("kind") or "promo",
+        "director_preset": data.get("director_preset") or "",
+        "director_borrow": data.get("director_borrow") or "",
+        "director_borrow_dims": data.get("director_borrow_dims") or [],
+        "light_preset": data.get("light_preset") or "",
+        "aesthetic_preset": data.get("aesthetic_preset") or "",
         "script_confirmed": False,
         "preview_confirmed": False,
         "film_confirmed": False,
@@ -228,6 +234,14 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
     save_project(row)
     folder = _dir(pid)
     _write(folder / "输入.md", payload["idea"] or payload["novel"])
+    from pipeline.director_presets import apply_lock_to_payload, find_named_card, write_visual_bible
+
+    named = find_named_card(str(payload.get("idea") or ""))
+    if named and named.get("mechanism") and not payload.get("director_preset"):
+        payload["director_preset"] = named.get("id")
+    apply_lock_to_payload(payload, str(row.get("kind") or "promo"), payload)
+    write_visual_bible(folder, payload, str(row.get("kind") or "promo"))
+    save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
     return get_project(pid)  # type: ignore[return-value]
 
 
@@ -259,6 +273,11 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         f"目标时长约 {payload['duration']} 秒。风格：{payload['style']}。\n"
         f"请写出中文策划。{plan_need}"
     )
+    from pipeline.director_presets import lock_visible_text
+
+    visible = lock_visible_text(payload.get("director_lock"))
+    if visible:
+        plan_prompt += f"\n全片风格只写看得见的结果：{visible}。不要写器材型号、焦段数字和光圈值。"
     plan = call_writer(kind, "试看档", "策划草稿", plan_prompt, pid)
     payload["plan"] = plan["text"]
     payload["plan_model"] = {"provider": plan["provider"], "model": plan["model"], "tier": plan["tier"], "fallback_note": plan.get("fallback_note")}
@@ -476,6 +495,13 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         "微短剧对白默认写成画外音。画面描述不要写品牌字，也不要写作品类型词。只输出 JSON。\n"
         f"确认稿：\n{payload['script']}"
     )
+    from pipeline.anti_crash import storyboard_rules_text
+    from pipeline.director_presets import lock_visible_text
+
+    prompt += storyboard_rules_text()
+    visible = lock_visible_text(payload.get("director_lock"))
+    if visible:
+        prompt += f"全片风格锁定，看得见的结果：{visible}。"
     try:
         result = call_writer(kind, "成片档", "正式分镜", prompt, pid)
         parsed = None
@@ -493,7 +519,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         item = dict(shot) if isinstance(shot, dict) else {"visual": str(shot)}
         item["id"] = str(item.get("id") or f"S{index:02d}")
         item["duration"] = _as_seconds(item.get("duration"), 2.4)
-        item["visual"] = strip_type_badge_text(str(item.get("visual") or item.get("subtitle") or item["id"]))
+        item["visual"] = strip_type_badge_text(str(item.get("visual") or item.get("subtitle") or item["id"])).replace("同上", "")
         item["subtitle"] = strip_type_badge_text(str(item.get("subtitle") or ""))
         dialogue = str(item.get("dialogue") or "").strip()
         item["dialogue"] = "" if is_silent(dialogue) else dialogue
@@ -506,6 +532,14 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     payload["storyboard"] = _aligned_shots(payload, str(row.get("name") or ""), str(row.get("kind") or "promo"))
     payload["storyboard"] = lock_shot_durations(payload, folder)
     payload["shots"] = {s["id"]: {"status": "待生成", "progress": 0, "route": s["route"], "reason": s["route_reason"]} for s in payload["storyboard"]}
+    from pipeline.anti_crash import complete_shot_visual, lock_assets
+    from pipeline.director_presets import apply_lock_to_payload, write_visual_bible
+
+    lock_assets(payload)
+    apply_lock_to_payload(payload, str(row.get("kind") or "promo"), payload)
+    payload["storyboard"] = [
+        {**shot, "visual": complete_shot_visual(shot, payload)} for shot in (payload.get("storyboard") or [])
+    ]
     _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     md = ["# 分镜", ""]
     for shot in payload["storyboard"]:
@@ -515,24 +549,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         md.append(f"- 路线：已由系统指定")
         md.append("")
     _write(folder / "分镜.md", "\n".join(md))
-    if row["kind"] == "promo":
-        visual = "角色与场景按确认稿锁定。宣传广告以品牌文字和产品卖点为主画面。出图不画品牌字，品牌名由后期叠字呈现。"
-    elif row["kind"] == "graphic":
-        visual = "角色与场景按确认稿锁定。海报和连环画按确认稿画出主体物件，纸面保持素面。"
-    elif row["kind"] == "social":
-        visual = "角色与场景按确认稿锁定。社媒视频按作品画幅构图。竖屏保持竖构图、正立。画面不出现作品类型词。画面内文字由后期叠上。"
-        if payload.get("style_prompt"):
-            visual += "\n风格参考已写入作品，只作画面风格，不改分镜时长规则。"
-    else:
-        visual = "角色与场景按确认稿锁定。画面不出现品牌字和作品类型词。"
-    character = payload.get("character") or {}
-    if character.get("look_file"):
-        visual += f"\n角色定妆：{character.get('look_file')}。连戏锁：{character.get('look_note') or payload.get('continuity_lock') or '按定妆图锁定'}。"
-        if character.get("mode") == "3d":
-            visual += "后续镜头参考三维多角度渲染图。"
-        elif character.get("fallback_note"):
-            visual += character.get("fallback_note")
-    _write(folder / "视觉设定.md", visual)
+    write_visual_bible(folder, payload, str(row.get("kind") or "promo"))
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
     return _persist(row, payload, "preview", "待试看")
 
@@ -821,6 +838,17 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
             if reference and not shot.get("still_reference"):
                 shot = dict(shot)
                 shot["still_reference"] = reference
+            from pipeline.anti_crash import still_discipline_extra
+
+            shot = dict(shot)
+            extra = still_discipline_extra(
+                shot,
+                payload,
+                kind=kind,
+                aspect=str(payload.get("aspect") or "16:9"),
+            )
+            previous_extra = str(shot.get("still_prompt_extra") or "").strip()
+            shot["still_prompt_extra"] = (previous_extra + " " + extra).strip()
             still = make_shot_still(
                 pid,
                 shot,
@@ -1059,10 +1087,18 @@ def _apply_vision_review(pid: str, payload: dict[str, Any], preview: bool, row: 
     width, height, _fps = frame_size(payload, preview)
 
     def remake(project_id: str, shot: dict[str, Any], is_preview: bool) -> None:
-        order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+        from pipeline.anti_crash import rewrite_shot_from_issues
+
         shot_id = str(shot.get("id") or "")
+        issues = list(shot.get("review_issues") or [])
+        rewritten = rewrite_shot_from_issues(shot, issues, payload)
+        shot.update(rewritten)
+        payload["storyboard"] = [
+            rewritten if str(item.get("id") or "") == shot_id else item for item in (payload.get("storyboard") or [])
+        ]
+        order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
         index = order.index(shot_id) if shot_id in order else 0
-        result = _render_one(project_id, shot, is_preview, index)
+        result = _render_one(project_id, rewritten, is_preview, index)
         if not result.get("ok"):
             raise RuntimeError(result.get("error") or "这个镜头没有重做完成")
 
@@ -1102,6 +1138,7 @@ def _apply_vision_review(pid: str, payload: dict[str, Any], preview: bool, row: 
     payload["vision_status"] = "待确认预览" if preview else "待试听配音"
     if note:
         payload["vision_status"] = (("待确认预览。") if preview else "待试听配音。") + note
+    _write(_dir(pid) / "分镜.json", json.dumps(payload.get("storyboard") or [], ensure_ascii=False, indent=2))
     return {
         "vision_review": summary,
         "vision_note": note,
@@ -1839,6 +1876,24 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+def set_director_lock(pid: str, data: dict[str, Any]) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if payload.get("storyboard"):
+        raise RuntimeError("分镜已经写出，全片风格已经冻结，不能再改维度。")
+    for key in ("director_preset", "director_borrow", "light_preset", "aesthetic_preset"):
+        if key in data:
+            payload[key] = data.get(key) or ""
+    if "director_borrow_dims" in data:
+        payload["director_borrow_dims"] = data.get("director_borrow_dims") or []
+    payload.pop("director_lock", None)
+    from pipeline.director_presets import apply_lock_to_payload, write_visual_bible
+
+    apply_lock_to_payload(payload, str(row.get("kind") or "promo"), payload)
+    write_visual_bible(_dir(pid), payload, str(row.get("kind") or "promo"))
+    return _persist(row, payload, row.get("step") or "script", row.get("status") or "待确认剧本")
 
 
 def replace_storyboard(pid: str, shots: list[dict[str, Any]]) -> dict[str, Any]:

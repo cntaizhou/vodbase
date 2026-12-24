@@ -1,0 +1,308 @@
+{
+  "body": [
+    {
+      "id": "phone-vertical",
+      "nameZh": "竖握近拍",
+      "nameEn": "Vertical close hold",
+      "visible": "画面像近距离竖着拿稳来拍，人物靠近镜头"
+    },
+    {
+      "id": "small-handheld",
+      "nameZh": "轻便手持",
+      "nameEn": "Light handheld",
+      "visible": "画面有轻微呼吸感，但不乱晃"
+    },
+    {
+      "id": "shoulder",
+      "nameZh": "肩上稳定",
+      "nameEn": "Shoulder stable",
+      "visible": "机位在肩高，跟随时保持稳定"
+    },
+    {
+      "id": "locked-large",
+      "nameZh": "静置大画幅感",
+      "nameEn": "Locked large format feel",
+      "visible": "画面稳、细节多、空间被认真端住"
+    },
+    {
+      "id": "high-watch",
+      "nameZh": "高位俯看",
+      "nameEn": "High watch",
+      "visible": "从高处往下看清位置关系"
+    },
+    {
+      "id": "aerial",
+      "nameZh": "高空俯瞰",
+      "nameEn": "Aerial overlook",
+      "visible": "从空中看清地面布局和走向"
+    }
+  ],
+  "lens": [
+    {
+      "id": "clean-sharp",
+      "nameZh": "干净锐利",
+      "nameEn": "Clean sharp",
+      "visible": "边缘清楚，细节利落"
+    },
+    {
+      "id": "slight-soft",
+      "nameZh": "轻微柔焦",
+      "nameEn": "Slight soft",
+      "visible": "高光微微晕开，皮肤仍能认清"
+    },
+    {
+      "id": "vintage-swirl",
+      "nameZh": "旧镜旋焦",
+      "nameEn": "Vintage swirl",
+      "visible": "背景有轻微旋转虚化，中心仍清楚"
+    },
+    {
+      "id": "wide-stretch",
+      "nameZh": "宽阔拉伸",
+      "nameEn": "Wide stretch",
+      "visible": "横向空间被拉开展示，边缘略夸张"
+    },
+    {
+      "id": "pinhole",
+      "nameZh": "小孔成像感",
+      "nameEn": "Pinhole feel",
+      "visible": "画面四周略暗，中心朴素清楚"
+    },
+    {
+      "id": "fisheye",
+      "nameZh": "夸张球面",
+      "nameEn": "Fisheye",
+      "visible": "空间被球面拉开，只用于明确需要夸张时"
+    },
+    {
+      "id": "macro-near",
+      "nameZh": "贴身近看",
+      "nameEn": "Macro near",
+      "visible": "物件纹理被放到眼前，背景迅速化开"
+    },
+    {
+      "id": "portrait-soft",
+      "nameZh": "人像柔和",
+      "nameEn": "Portrait soft",
+      "visible": "人脸清楚，背景柔和分开"
+    },
+    {
+      "id": "doc-clear",
+      "nameZh": "纪实清楚",
+      "nameEn": "Doc clear",
+      "visible": "现场清楚，不额外美化"
+    },
+    {
+      "id": "dream-flare",
+      "nameZh": "梦幻光晕",
+      "nameEn": "Dream flare",
+      "visible": "强光处有柔和光晕，主体仍可认"
+    },
+    {
+      "id": "hard-contrast",
+      "nameZh": "硬朗高对比",
+      "nameEn": "Hard contrast",
+      "visible": "明暗对比强，轮廓硬"
+    }
+  ],
+  "distance": [
+    {
+      "id": "extreme-close",
+      "nameZh": "极近特写",
+      "nameEn": "Extreme close",
+      "visible": "只看见眼睛、手或物件局部"
+    },
+    {
+      "id": "close",
+      "nameZh": "近景",
+      "nameEn": "Close",
+      "visible": "看见脸和肩，背景很少"
+    },
+    {
+      "id": "medium-close",
+      "nameZh": "中近景",
+      "nameEn": "Medium close",
+      "visible": "看见上半身和手的动作"
+    },
+    {
+      "id": "medium",
+      "nameZh": "中景",
+      "nameEn": "Medium",
+      "visible": "看见大半个人和身边物件"
+    },
+    {
+      "id": "full",
+      "nameZh": "全景",
+      "nameEn": "Full",
+      "visible": "整个人和所在角落一起看见"
+    },
+    {
+      "id": "wide",
+      "nameZh": "远景",
+      "nameEn": "Wide",
+      "visible": "人在环境里变小，空间先被看见"
+    }
+  ],
+  "depth": [
+    {
+      "id": "melt-bg",
+      "nameZh": "背景化开",
+      "nameEn": "Melted background",
+      "visible": "主体清楚，背景化成柔和色块"
+    },
+    {
+      "id": "both-clear",
+      "nameZh": "前后都可认",
+      "nameEn": "Both readable",
+      "visible": "主体和近处背景都能认出形状"
+    },
+    {
+      "id": "deep-all",
+      "nameZh": "前后都清楚",
+      "nameEn": "Deep all clear",
+      "visible": "从近到远几乎都清楚"
+    }
+  ],
+  "motion": [
+    {
+      "id": "locked",
+      "nameZh": "固定机位",
+      "nameEn": "Locked-off",
+      "visible": "固定机位，画面稳",
+      "term": "固定机位"
+    },
+    {
+      "id": "dolly-in",
+      "nameZh": "推镜头",
+      "nameEn": "Dolly in",
+      "visible": "相机整体向主体靠近",
+      "term": "推镜头 Dolly in"
+    },
+    {
+      "id": "dolly-out",
+      "nameZh": "拉镜头",
+      "nameEn": "Dolly out",
+      "visible": "相机整体离开主体，空间展开",
+      "term": "拉镜头 Dolly out"
+    },
+    {
+      "id": "zoom-in",
+      "nameZh": "变焦推近",
+      "nameEn": "Zoom in",
+      "visible": "相机不动，画面慢慢放大",
+      "term": "变焦推近 Zoom in"
+    },
+    {
+      "id": "pan",
+      "nameZh": "水平摇镜头",
+      "nameEn": "Pan",
+      "visible": "机位固定，向左或右转动",
+      "term": "水平摇镜头 Pan"
+    },
+    {
+      "id": "tilt",
+      "nameZh": "垂直摇镜头",
+      "nameEn": "Tilt",
+      "visible": "机位固定，向上或下转动",
+      "term": "垂直摇镜头 Tilt"
+    },
+    {
+      "id": "track",
+      "nameZh": "跟拍",
+      "nameEn": "Tracking shot",
+      "visible": "相机随主体一起移动",
+      "term": "跟拍 Tracking shot"
+    },
+    {
+      "id": "orbit",
+      "nameZh": "环绕镜头",
+      "nameEn": "Orbit",
+      "visible": "相机绕主体移动",
+      "term": "环绕镜头 Orbit"
+    },
+    {
+      "id": "crane-up",
+      "nameZh": "升镜头",
+      "nameEn": "Crane up",
+      "visible": "相机整体向上升起",
+      "term": "升镜头 Crane up"
+    },
+    {
+      "id": "crane-down",
+      "nameZh": "降镜头",
+      "nameEn": "Crane down",
+      "visible": "相机整体向下降落",
+      "term": "降镜头 Crane down"
+    },
+    {
+      "id": "handheld",
+      "nameZh": "手持镜头",
+      "nameEn": "Handheld",
+      "visible": "轻微晃动，像手持",
+      "term": "手持镜头 Handheld"
+    },
+    {
+      "id": "rack-focus",
+      "nameZh": "焦点转移",
+      "nameEn": "Rack focus",
+      "visible": "焦点从近处转到远处，或反过来",
+      "term": "焦点转移 Rack focus"
+    },
+    {
+      "id": "dolly-zoom",
+      "nameZh": "滑动变焦",
+      "nameEn": "Dolly zoom",
+      "visible": "主体大小几乎不变，背景透视变化",
+      "term": "滑动变焦 Dolly zoom"
+    },
+    {
+      "id": "fpv",
+      "nameZh": "第一人称穿越",
+      "nameEn": "FPV",
+      "visible": "以第一人称快速穿过空间",
+      "term": "FPV 穿越机镜头"
+    },
+    {
+      "id": "dutch",
+      "nameZh": "荷兰角",
+      "nameEn": "Dutch angle",
+      "visible": "地平线倾斜，制造不安",
+      "term": "荷兰角 Dutch angle"
+    },
+    {
+      "id": "slow-mo",
+      "nameZh": "慢动作",
+      "nameEn": "Slow motion",
+      "visible": "动作被放慢看清",
+      "term": "慢动作 Slow motion"
+    },
+    {
+      "id": "whip",
+      "nameZh": "甩镜头转场",
+      "nameEn": "Whip pan",
+      "visible": "快速横摇形成模糊并切入下一处",
+      "term": "甩镜头转场 Whip pan"
+    },
+    {
+      "id": "parallax",
+      "nameZh": "视差",
+      "nameEn": "Parallax",
+      "visible": "远近层以不同速度移动",
+      "term": "视差 Parallax"
+    },
+    {
+      "id": "truck",
+      "nameZh": "横移镜头",
+      "nameEn": "Truck",
+      "visible": "相机左右平移，主体关系变化",
+      "term": "横移镜头 Truck"
+    },
+    {
+      "id": "follow-slow",
+      "nameZh": "缓推停留",
+      "nameEn": "Slow push and hold",
+      "visible": "先缓慢推近，再停住看清",
+      "term": "推镜头 Dolly in"
+    }
+  ]
+}

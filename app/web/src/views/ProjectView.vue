@@ -36,6 +36,40 @@
     </section>
 
     <section class="card">
+      <h2>{{ t("project.styleLock") }}</h2>
+      <p class="muted">{{ styleLockText }}</p>
+      <div v-if="!payload.storyboard?.length">
+        <label>{{ t("create.director") }}</label>
+        <select v-model="directorPreset">
+          <option value="">{{ t("create.directorNone") }}</option>
+          <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+        </select>
+        <label>{{ t("create.borrow") }}</label>
+        <select v-model="directorBorrow">
+          <option value="">{{ t("create.directorNone") }}</option>
+          <option v-for="item in directors" :key="'pb-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+        </select>
+        <label>{{ t("create.borrowDim") }}</label>
+        <select v-model="borrowDim">
+          <option value="">{{ t("create.directorNone") }}</option>
+          <option v-for="item in dims" :key="'pd-' + item" :value="item">{{ item }}</option>
+        </select>
+        <label>{{ t("create.light") }}</label>
+        <select v-model="lightPreset">
+          <option value="">{{ t("create.baseline") }}</option>
+          <option v-for="item in lights" :key="'pl-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+        </select>
+        <label>{{ t("create.aesthetic") }}</label>
+        <select v-model="aestheticPreset">
+          <option value="">{{ t("create.baseline") }}</option>
+          <option v-for="item in aesthetics" :key="'pa-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+        </select>
+        <button class="secondary" style="margin-top: 10px" @click="saveDirectorLock" :disabled="busy">{{ t("project.saveStyle") }}</button>
+      </div>
+      <p v-else class="muted">{{ t("project.styleFrozen") }}</p>
+    </section>
+
+    <section class="card">
       <h2>确认剧本</h2>
       <button class="secondary" @click="saveAsTemplate" :disabled="busy">{{ t("project.saveTemplate") }}</button>
       <p v-if="!payload.script_confirmed && payload.script" class="muted">{{ scriptConfirmHint }}</p>
@@ -367,6 +401,29 @@ const fallbackNote = computed(() => {
   const note = payload.value.plan_model?.fallback_note || payload.value.script_model?.fallback_note;
   return note ? String(note) : "";
 });
+const directors = ref<{ id: string; nameZh: string }[]>([]);
+const lights = ref<{ id: string; nameZh: string }[]>([]);
+const aesthetics = ref<{ id: string; nameZh: string }[]>([]);
+const dims = ref<string[]>([]);
+const directorPreset = ref("");
+const directorBorrow = ref("");
+const borrowDim = ref("");
+const lightPreset = ref("");
+const aestheticPreset = ref("");
+const styleLockText = computed(() => {
+  const lock = (payload.value.director_lock || {}) as {
+    source?: string;
+    primary_name?: string;
+    borrow_name?: string;
+    borrow_dims?: string[];
+    light_name?: string;
+    aesthetic_name?: string;
+    visible?: string;
+  };
+  if (!lock.primary_name && !lock.visible) return t("project.styleEmpty");
+  const borrow = lock.borrow_name ? `；借用 ${lock.borrow_name} 的 ${(lock.borrow_dims || []).join("、")}` : "";
+  return `${lock.source || ""} · ${lock.primary_name || ""}${borrow} · ${lock.light_name || ""} · ${lock.aesthetic_name || ""}。${lock.visible || ""}`;
+});
 
 function shotStatus(id: string) {
   const item = payload.value.shots?.[id];
@@ -387,6 +444,15 @@ async function load(keepScript = false) {
   project.value = await api<Project>("/api/projects/" + route.params.id);
   if (!keepScript || !dirty.value) {
     script.value = String(payload.value.script || "");
+  }
+  const lock = (payload.value.director_lock || {}) as Record<string, unknown>;
+  if (!keepScript) {
+    directorPreset.value = String(payload.value.director_preset || lock.primary || "");
+    directorBorrow.value = String(payload.value.director_borrow || lock.borrow || "");
+    const borrowDims = (payload.value.director_borrow_dims || lock.borrow_dims || []) as string[];
+    borrowDim.value = borrowDims[0] || "";
+    lightPreset.value = String(payload.value.light_preset || lock.light || "");
+    aestheticPreset.value = String(payload.value.aesthetic_preset || lock.aesthetic || "");
   }
   if (!keepScript || !cueDirty.value) {
     syncCues();
@@ -448,6 +514,14 @@ const redrawShot = (shotId: string) =>
 const applyShotTemplate = (shotId: string) =>
   run(`/api/projects/${route.params.id}/apply-template`, { shot_id: shotId, template_id: shotTemplate[shotId] || "" });
 const restoreShot = (shotId: string) => run(`/api/projects/${route.params.id}/restore-shot`, { shot_id: shotId });
+const saveDirectorLock = () =>
+  run(`/api/projects/${route.params.id}/director-lock`, {
+    director_preset: directorPreset.value,
+    director_borrow: directorBorrow.value,
+    director_borrow_dims: borrowDim.value ? [borrowDim.value] : [],
+    light_preset: lightPreset.value,
+    aesthetic_preset: aestheticPreset.value,
+  });
 const saveAsTemplate = () =>
   api("/api/templates/save", {
     method: "POST",
@@ -464,6 +538,16 @@ const exportDeliver = (body: { master?: boolean; stems?: boolean; captions?: boo
 onMounted(async () => {
   const settings = await api<{ watermark_text: string }>("/api/settings");
   watermark.value = settings.watermark_text || "";
+  const presets = await api<{
+    directors: { id: string; nameZh: string }[];
+    lights: { id: string; nameZh: string }[];
+    aesthetics: { id: string; nameZh: string }[];
+    dims: string[];
+  }>("/api/presets");
+  directors.value = presets.directors || [];
+  lights.value = presets.lights || [];
+  aesthetics.value = presets.aesthetics || [];
+  dims.value = presets.dims || [];
   await load();
   timer = window.setInterval(() => {
     void load(true);

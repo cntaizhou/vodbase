@@ -279,7 +279,14 @@ def _look_prompt(payload: dict[str, Any], kind: str, aspect: str) -> str:
         "五官、发型、衣服颜色要清楚，方便后面做三维角色。"
         "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印或字幕。"
         "衣服和背景保持空白，不要印字。"
+        + _look_extra(payload)
     )
+
+
+def _look_extra(payload: dict[str, Any]) -> str:
+    from pipeline.anti_crash import look_discipline_extra
+
+    return look_discipline_extra(payload)
 
 
 def _generate_look(pid: str, payload: dict[str, Any], kind: str, dest: Path) -> dict[str, Any]:
@@ -312,19 +319,11 @@ def _generate_look(pid: str, payload: dict[str, Any], kind: str, dest: Path) -> 
 
 def _write_continuity(folder: Path, payload: dict[str, Any], info: dict[str, Any]) -> None:
     look = info.get("look_note") or "角色外形按定妆图锁定。"
-    lines = [
-        "# 视觉设定",
-        "",
-        "角色与场景按确认稿锁定。画面不出现品牌字和作品类型词。",
-        "",
-        f"- 角色定妆：{info.get('look_file') or '尚未出图'}",
-        f"- 连戏锁：{look}",
-        f"- 角色参考：{'三维多角度渲染图' if info.get('mode') == '3d' else '二维定妆图'}",
-    ]
-    if info.get("fallback_note"):
-        lines.append(f"- 备用：{info['fallback_note']}")
-    (folder / "视觉设定.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     payload["continuity_lock"] = look
+    payload["character"] = {**(payload.get("character") or {}), **info}
+    from pipeline.director_presets import write_visual_bible
+
+    write_visual_bible(folder, payload, str(payload.get("kind") or "drama"))
 
 
 def _copy_library(pid: str, folder: Path, info: dict[str, Any]) -> str:

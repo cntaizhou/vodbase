@@ -455,7 +455,18 @@ def _dispatch(
         return named, project_id
 
     asking_template = any(word in compact for word in ("模板", "风格库", "有没有某种风格"))
+    asking_preset = any(word in compact for word in ("导演预设", "风格预设", "布光", "机位", "美学配方", "防翻车", "有没有某种拍法"))
     starting_work = any(word in compact for word in ("做一条", "做一部", "做个", "新建", "开始做"))
+    if asking_preset and not starting_work:
+        from pipeline.director_presets import recommend_presets
+
+        kind = ""
+        if project_id:
+            try:
+                kind = str(proj.project_view(project_id).get("kind") or "")
+            except KeyError:
+                kind = ""
+        return recommend_presets(text, kind), project_id
     if asking_template and not starting_work:
         from pipeline.style_templates import recommend_templates
 

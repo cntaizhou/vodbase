@@ -49,6 +49,11 @@ class ProjectIn(BaseModel):
     aspect: str = "16:9"
     keep_single_take: bool = False
     style_template_id: str = ""
+    director_preset: str = ""
+    director_borrow: str = ""
+    director_borrow_dims: list[str] = []
+    light_preset: str = ""
+    aesthetic_preset: str = ""
 
 
 class TextIn(BaseModel):
@@ -126,6 +131,14 @@ class CommandIn(BaseModel):
 
 class HabitIn(BaseModel):
     note: str = ""
+
+
+class DirectorLockIn(BaseModel):
+    director_preset: str = ""
+    director_borrow: str = ""
+    director_borrow_dims: list[str] = []
+    light_preset: str = ""
+    aesthetic_preset: str = ""
 
 
 class TemplateApplyIn(BaseModel):
@@ -538,6 +551,31 @@ def remove_habit(habit_id: int) -> dict[str, Any]:
 @app.get("/api/capabilities")
 def capabilities() -> dict[str, Any]:
     return scan_capabilities()
+
+
+@app.get("/api/presets")
+def presets_index() -> dict[str, Any]:
+    from pipeline.director_presets import public_index
+
+    return public_index()
+
+
+@app.get("/api/presets/director/{card_id}")
+def preset_director(card_id: str) -> dict[str, Any]:
+    from pipeline.director_presets import load_director
+
+    try:
+        return load_director(card_id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(404, user_message(exc, "没有这张导演预设卡片。")) from exc
+
+
+@app.post("/api/projects/{pid}/director-lock")
+def project_director_lock(pid: str, body: DirectorLockIn) -> dict[str, Any]:
+    try:
+        return proj.set_director_lock(pid, body.model_dump())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "风格预设没有写上。")) from exc
 
 
 @app.get("/api/templates")
