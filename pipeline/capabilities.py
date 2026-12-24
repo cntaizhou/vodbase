@@ -1,0 +1,196 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from app.paths import ROOT, SKILLS
+from models.catalog import catalog_models
+from models.store import pick_vision_models, provider_keys
+
+CACHE = ROOT / "data" / "capabilities.json"
+_SNAPSHOT: dict[str, Any] = {}
+_FINGERPRINT = ""
+
+
+def _skill_items() -> list[dict[str, Any]]:
+    items = []
+    if not SKILLS.exists():
+        return items
+    for path in sorted(SKILLS.rglob("SKILL.md")):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        lines = text.splitlines()
+        if lines and lines[0].strip() == "---":
+            end = next((index for index, line in enumerate(lines[1:], 1) if line.strip() == "---"), 0)
+            lines = lines[end + 1 :] if end else lines[1:]
+        first = next(
+            (line.strip("# ").strip() for line in lines if line.strip() and line.strip() != "---"),
+            path.parent.name,
+        )
+        incomplete = len(text.strip()) < 40
+        items.append(
+            {
+                "id": str(path.parent.relative_to(SKILLS)).replace("\\", "/"),
+                "name": first[:40],
+                "kind": "技能",
+                "can": first[:80],
+                "fit": "按技能说明用于对应制作环节",
+                "limits": "不能绕开调度规则，也不能让用户选工具",
+                "depends": "说明文件",
+                "input": "当前步骤已有的项目文件",
+                "output": "这一环节的结果",
+                "fallback": "说明不完整时仍按原调度规则执行",
+                "doc": str(path.relative_to(ROOT)).replace("\\", "/"),
+                "status": "说明不完整" if incomplete else "可用",
+                "changes_route": False,
+            }
+        )
+    return items
+
+
+def builtin_items() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": "writer",
+            "name": "编剧",
+            "kind": "功能",
+            "can": "根据想法或小说写出策划和剧本",
+            "fit": "宣传广告和微短剧",
+            "limits": "确认剧本前不能往后正式生成",
+            "depends": "文本推理模型",
+            "input": "想法或小说",
+            "output": "策划.md、剧本.md",
+            "fallback": "模型失败时用中文说明原因",
+            "doc": "writer/engine.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
+            "id": "storyboard",
+            "name": "分镜和试看",
+            "kind": "功能",
+            "can": "按确认稿写分镜并做出试看",
+            "fit": "确认剧本之后",
+            "limits": "用户确认预览前不能正式生成",
+            "depends": "调度规则、试看档出图",
+            "input": "确认稿",
+            "output": "分镜和预览",
+            "fallback": "单个镜头失败可重做该镜头",
+            "doc": "pipeline/project.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
+            "id": "dispatch",
+            "name": "画面调度",
+            "kind": "功能",
+            "can": "按已写好的规则给镜头指定画面路线",
+            "fit": "所有作品",
+            "limits": "陈景天不能改路线，也不能让用户选工具",
+            "depends": "分镜.json",
+            "input": "镜头类型和作品类型",
+            "output": "镜头任务",
+            "fallback": "失败后走已写好的备用路线",
+            "doc": "pipeline/dispatch.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
+            "id": "voice",
+            "name": "配音",
+            "kind": "功能",
+            "can": "试听、锁定音色、正式配音",
+            "fit": "正式画面之后",
+            "limits": "没锁定音色不能正式配音；配音不能拉长镜头",
+            "depends": "本机配音",
+            "input": "确认稿旁白或对白",
+            "output": "旁白音频",
+            "fallback": "没有可用音色时用中文说明，不假装已配音",
+            "doc": "pipeline/voice.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
+            "id": "vision",
+            "name": "看图校对",
+            "kind": "功能",
+            "can": "对照分镜、剧本和视觉设定检查画面，必要时自动修正并复核",
+            "fit": "预览、正式画面和返工之后",
+            "limits": "同一镜头最多自动修正和复核 2 轮；没有看图模型时不做画面内容校对",
+            "depends": "能看图的模型。联通尽量先用。成片档推荐 doubao-seed-evolving，试看档推荐 deepseek-flash。不用 deepseek-v4-pro。",
+            "input": "镜头静帧或片段抽帧",
+            "output": "校对记录",
+            "fallback": "没有能看图的模型时，界面说明没有做画面内容校对",
+            "doc": "pipeline/vision_review.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
+            "id": "hyperframes",
+            "name": "画面包装",
+            "kind": "开源项目",
+            "can": "把静帧和确认过的字包装成镜头",
+            "fit": "当前宣传广告和微短剧画面",
+            "limits": "确认过的字只由后期叠上",
+            "depends": "HyperFrames 命令行",
+            "input": "静帧和分镜文字",
+            "output": "镜头视频",
+            "fallback": "包装失败时记录原因",
+            "doc": "skills/hyperframes",
+            "status": "可用",
+            "changes_route": False,
+        },
+    ]
+
+
+def _fingerprint() -> str:
+    parts = []
+    if SKILLS.exists():
+        for path in sorted(SKILLS.rglob("SKILL.md")):
+            stat = path.stat()
+            parts.append(f"{path}:{stat.st_mtime_ns}:{stat.st_size}")
+    return "|".join(parts)
+
+
+def scan_capabilities(force: bool = False) -> dict[str, Any]:
+    global _SNAPSHOT, _FINGERPRINT
+    current = _fingerprint()
+    if _SNAPSHOT and not force and current == _FINGERPRINT:
+        return _SNAPSHOT
+    vision_preview = [
+        {"id": m["id"], "provider": m["provider"], "has_key": bool(provider_keys(m["provider"]))}
+        for m in pick_vision_models("试看档")[:6]
+    ]
+    vision_final = [
+        {"id": m["id"], "provider": m["provider"], "has_key": bool(provider_keys(m["provider"]))}
+        for m in pick_vision_models("成片档")[:6]
+    ]
+    items = builtin_items() + _skill_items()
+    snapshot = {
+        "items": items,
+        "models": [
+            {
+                "id": m["id"],
+                "provider": m["provider"],
+                "capabilities": m.get("capabilities") or [],
+                "tiers": m.get("tiers") or [],
+            }
+            for m in catalog_models()
+        ],
+        "vision_preview": vision_preview,
+        "vision_final": vision_final,
+        "note": "能力清单只说明能做什么，不能让模型绕开调度规则。",
+    }
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    _SNAPSHOT = snapshot
+    _FINGERPRINT = current
+    return snapshot
+
+
+def capability_brief(limit: int = 24) -> str:
+    data = scan_capabilities()
+    lines = ["千幕能力清单："]
+    for item in data["items"][:limit]:
+        lines.append(f"- {item['name']}：{item['can']}。限制：{item['limits']}。状态：{item['status']}。")
+    return "\n".join(lines)

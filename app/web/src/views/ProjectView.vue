@@ -1,5 +1,17 @@
 <template>
   <main class="page" v-if="project">
+    <AgentChat :project-id="String(route.params.id)" @updated="() => load(true)" />
+    <section class="card" v-if="payload.vision_note || visionReviews.length">
+      <h2>看图校对</h2>
+      <p class="muted">{{ payload.vision_note || "校对记录可以查看，不要求你处理。" }}</p>
+      <div v-for="shot in visionShots" :key="'shot-' + shot.shot_id" class="muted">
+        镜头 {{ shot.shot_id }}：{{ shot.note || (shot.ok ? "看图校对通过。" : "还有剩下的问题。") }}
+      </div>
+      <div v-for="item in visionReviews" :key="item.id" class="muted">
+        {{ item.created_at }} · 镜头 {{ item.shot_id || "全部" }} · {{ item.summary }}
+        <span v-if="item.skipped"> · 没有做画面内容校对</span>
+      </div>
+    </section>
     <section class="card">
       <div class="banner">
         <div>现在在：{{ stepText }}</div>
@@ -170,6 +182,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api/client";
+import AgentChat from "../components/AgentChat.vue";
 
 type Project = {
   id: string;
@@ -178,6 +191,7 @@ type Project = {
   payload: Record<string, unknown>;
   files: Record<string, string>;
   voice_status?: { ready?: boolean; reason?: string };
+  vision_reviews?: { id: number; created_at: string; shot_id: string; summary: string; skipped?: number }[];
 };
 
 type NoteItem = { time?: number; text: string; shot_id?: string; applied?: boolean };
@@ -254,6 +268,8 @@ const riskNotes = computed(() => (payload.value.risk_notes || []) as string[]);
 const reviewNotes = computed(() => (payload.value.review_notes || []) as NoteItem[]);
 const pendingReviewNotes = computed(() => reviewNotes.value.filter((item) => item.shot_id && !item.applied));
 const clientNotes = computed(() => (payload.value.client_notes || []) as NoteItem[]);
+const visionReviews = computed(() => project.value?.vision_reviews || []);
+const visionShots = computed(() => (payload.value.vision_review?.shots || []) as { shot_id: string; ok?: boolean; note?: string }[]);
 
 function syncCues() {
   cueDraft.value = (subtitleCues.value as { start: number; end: number; text: string }[]).map((cue) => ({

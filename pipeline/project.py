@@ -4,7 +4,6 @@ import json
 import re
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +47,9 @@ from pipeline.onscreen import (
 from pipeline.picture import inspect_still_for_packaging
 from pipeline.picture import make_shot_still
 from pipeline.render import render_hyperframes_shot
+from pipeline.runtime import claim_run, release_run, stop_requested
 from pipeline.subtitles import build_timeline, cues_signature, save_proofread
+from pipeline.vision_review import NO_VISION_NOTE, review_project
 from pipeline.voice import dub_shots, find_voice, gpt_ready, preview_line, synthesize
 from writer.engine import call_writer
 
@@ -533,6 +534,38 @@ def is_black_shot(shot: dict[str, Any], kind: str = "promo") -> bool:
     return visual.startswith("字幕切换") or visual.startswith("片名出")
 
 
+def _package_existing_still(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
+    folder = _dir(pid)
+    shot_id = str(shot.get("id") or "S00")
+    shot_dir = folder / "shots" / shot_id
+    row = _payload(pid)
+    payload = row.get("payload") or {}
+    width, height, fps = frame_size(payload, preview)
+    output = shot_dir / ("preview.mp4" if preview else "final.mp4")
+    title = str(shot.get("screen_title") or "")
+    if row.get("kind") == "promo":
+        title = title or str(shot.get("subtitle") or shot_id)
+    seconds = float(shot.get("duration") or 2.4)
+    still = shot_dir / "still.png"
+    if not still.exists():
+        still = shot_dir / "still.jpg"
+    still_path = still if still.exists() else None
+    info = render_hyperframes_shot(
+        output,
+        title,
+        "",
+        seconds,
+        width,
+        height,
+        fps,
+        preview,
+        shot_index,
+        still_path=still_path,
+        plain=str(row.get("kind") or "promo") != "promo",
+    )
+    return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
+
+
 def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
     folder = _dir(pid)
     shot_id = str(shot.get("id") or "S00")
@@ -596,6 +629,14 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
 
 
 def render_shots(pid: str, preview: bool) -> dict[str, Any]:
+    claim_run(pid, "preview" if preview else "generate")
+    try:
+        return _render_shots_inner(pid, preview)
+    finally:
+        release_run(pid)
+
+
+def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
     if not payload.get("script_confirmed"):
@@ -643,35 +684,56 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
                 stored["shots"] = payload["shots"]
                 _persist(current, stored, "preview" if preview else "generate", "正在做出试看" if preview else "正在正式生成")
 
+    resume = bool(payload.get("stopped"))
     for shot in shots:
+        existing = payload["shots"].get(shot["id"]) or {}
+        clip_name = existing.get("file") or f"shots/{shot['id']}/{'preview.mp4' if preview else 'final.mp4'}"
+        keep = resume and existing.get("status") == "完成" and (folder / clip_name).exists()
+        if keep:
+            continue
         mark(shot["id"], status="排队", progress=5, route=shot.get("route"), reason=shot.get("route_reason"), error="")
 
     results = []
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future_map = {}
-        for index, shot in enumerate(shots):
-            mark(shot["id"], status="生成中", progress=20, error="")
-            future_map[pool.submit(_render_one, pid, shot, preview, index)] = shot["id"]
-        for future in as_completed(future_map):
-            shot_id = future_map[future]
-            result = future.result()
-            if result.get("ok"):
-                info = result.get("info") or {}
-                mark(
-                    shot_id,
-                    status="完成",
-                    progress=100,
-                    file=result["file"],
-                    error="",
-                    route=info.get("route") or "HyperFrames",
-                    engine=info.get("engine") or "HyperFrames 命令行",
-                    fallback="",
-                    image_model=info.get("image_model") or "",
-                    image_call_id=info.get("image_call_id") or "",
-                )
-            else:
-                mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
-            results.append(result)
+    stopped = False
+    for index, shot in enumerate(shots):
+        existing = payload["shots"].get(shot["id"]) or {}
+        clip_name = existing.get("file") or f"shots/{shot['id']}/{'preview.mp4' if preview else 'final.mp4'}"
+        if resume and existing.get("status") == "完成" and (folder / clip_name).exists():
+            results.append({"id": shot["id"], "ok": True, "file": clip_name, "info": existing})
+            continue
+        if stop_requested(pid):
+            stopped = True
+            mark(shot["id"], status="已叫停", progress=0, error="")
+            break
+        mark(shot["id"], status="生成中", progress=20, error="")
+        result = _render_one(pid, shot, preview, index)
+        shot_id = shot["id"]
+        if result.get("ok"):
+            info = result.get("info") or {}
+            mark(
+                shot_id,
+                status="完成",
+                progress=100,
+                file=result["file"],
+                error="",
+                route=info.get("route") or "HyperFrames",
+                engine=info.get("engine") or "HyperFrames 命令行",
+                fallback="",
+                image_model=info.get("image_model") or "",
+                image_call_id=info.get("image_call_id") or "",
+            )
+        else:
+            mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
+        results.append(result)
+        if stop_requested(pid):
+            stopped = True
+            break
+
+    if stopped:
+        payload["last_error"] = ""
+        payload["stopped"] = True
+        _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+        return _persist(row, payload, "preview" if preview else "generate", "已叫停，已完成的镜头保留")
 
     clips = []
     folder = _dir(pid)
@@ -693,8 +755,12 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
     if preview:
         payload["preview_file"] = "preview.mp4"
         payload["preview_confirmed"] = False
+        payload["stopped"] = False
         payload["last_error"] = ""
         status, step = "待确认预览", "preview"
+        payload.update(_apply_vision_review(pid, payload, preview=True, row=row))
+        status = payload.get("vision_status") or status
+        _reconcat_shots(pid, payload, shots, preview=True)
     else:
         old_film = folder / "final.mp4"
         if old_film.exists():
@@ -709,12 +775,79 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         payload["subtitles_burned"] = False
         payload["proofread_done"] = False
         payload["voice_status"] = gpt_ready()
+        payload["stopped"] = False
         payload["last_error"] = ""
         status, step = "待试听配音", "generate"
+        payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
+        status = payload.get("vision_status") or status
+        _reconcat_shots(pid, payload, shots, preview=False)
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
     _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
     _write(folder / "剪辑单.md", "按分镜顺序拼接镜头。正式成片还要配音和字幕。\n")
     return _persist(row, payload, step, status)
+
+
+def _reconcat_shots(pid: str, payload: dict[str, Any], shots: list[dict[str, Any]], preview: bool) -> None:
+    folder = _dir(pid)
+    clips = []
+    for shot in shots:
+        item = payload["shots"].get(shot["id"]) or {}
+        name = item.get("file") or f"shots/{shot['id']}/{'preview.mp4' if preview else 'final.mp4'}"
+        path = folder / name
+        if path.exists():
+            clips.append(path)
+    if not clips:
+        return
+    assembled = folder / ("preview.mp4" if preview else "画面.mp4")
+    width, height, fps = frame_size(payload, preview)
+    concat_clips(clips, assembled, fps=fps, width=width, height=height)
+
+
+def _apply_vision_review(pid: str, payload: dict[str, Any], preview: bool, row: dict[str, Any]) -> dict[str, Any]:
+    kind = str(row.get("kind") or "promo")
+    width, height, _fps = frame_size(payload, preview)
+
+    def remake(project_id: str, shot: dict[str, Any], is_preview: bool) -> None:
+        order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+        shot_id = str(shot.get("id") or "")
+        index = order.index(shot_id) if shot_id in order else 0
+        result = _render_one(project_id, shot, is_preview, index)
+        if not result.get("ok"):
+            raise RuntimeError(result.get("error") or "这个镜头没有重做完成")
+
+    def rerender(project_id: str, shot: dict[str, Any], is_preview: bool) -> None:
+        order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+        shot_id = str(shot.get("id") or "")
+        index = order.index(shot_id) if shot_id in order else 0
+        result = _package_existing_still(project_id, shot, is_preview, index)
+        if not result.get("ok"):
+            raise RuntimeError("这个镜头没有重新包装完成")
+
+    summary = review_project(
+        pid,
+        payload,
+        preview=preview,
+        remake=remake,
+        rerender=rerender,
+        kind=kind,
+        vertical=height > width,
+        is_black=is_black_shot,
+    )
+    note = summary.get("note") or ""
+    if summary.get("skipped"):
+        note = NO_VISION_NOTE
+    payload["vision_review"] = summary
+    payload["vision_note"] = note
+    payload["vision_skipped"] = bool(summary.get("skipped"))
+    payload["vision_status"] = "待确认预览" if preview else "待试听配音"
+    if note:
+        payload["vision_status"] = (("待确认预览。") if preview else "待试听配音。") + note
+    return {
+        "vision_review": summary,
+        "vision_note": note,
+        "vision_skipped": bool(summary.get("skipped")),
+        "vision_status": payload["vision_status"],
+    }
 
 
 def confirm_preview(pid: str) -> dict[str, Any]:
@@ -1053,6 +1186,7 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
     payload["film_file"] = ""
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
+    payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     return _persist(row, payload, "film", "已重做指出的镜头，还要重新粗剪和校对")
 
 
@@ -1104,6 +1238,7 @@ def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:
     payload["film_file"] = ""
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
+    payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     return _persist(row, payload, "film", "已局部改图，还要重新粗剪和校对")
 
@@ -1332,6 +1467,12 @@ def project_view(pid: str) -> dict[str, Any]:
     }
     data["voice_status"] = gpt_ready()
     data["job"] = JOBS.get(pid) or {"shots": row["payload"].get("shots") or {}}
+    from app.db import list_ops, list_vision_reviews
+    from pipeline.runtime import run_status
+
+    data["ops"] = list_ops(pid, 20)
+    data["vision_reviews"] = list_vision_reviews(pid, 40)
+    data["run"] = run_status(pid)
     return data
 
 

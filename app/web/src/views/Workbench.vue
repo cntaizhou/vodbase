@@ -1,5 +1,6 @@
 <template>
   <main class="page">
+    <AgentChat @updated="onChatProject" />
     <section class="card">
       <div class="banner">{{ envText }}</div>
       <h1>开始创作</h1>
@@ -35,6 +36,7 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api } from "../api/client";
+import AgentChat from "../components/AgentChat.vue";
 
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
 type ProjectItem = { id: string; name: string; status: string; updated_at: string };
@@ -50,6 +52,10 @@ function go(item: TypeItem) {
 
 function goKind(kind: string) {
   router.push({ path: "/create", query: { kind } });
+}
+
+function onChatProject(id: string) {
+  if (id) router.push("/project/" + id);
 }
 
 onMounted(async () => {

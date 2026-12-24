@@ -435,6 +435,15 @@ def run_check() -> dict[str, Any]:
                 f"{after['phase4']['bytes']} {after['phase4']['sha256']}",
             )
         )
+    from models.store import pick_vision_models
+    from pipeline.vision_review import BLOCKED_VISION, MAX_ROUNDS, pick_vision_model
+
+    preview_vision = pick_vision_model(True)
+    final_vision = pick_vision_model(False)
+    blocked = [m["id"] for m in pick_vision_models("试看档") + pick_vision_models("成片档") if m["id"] in BLOCKED_VISION]
+    results.append(_ok("看图不用 deepseek-v4-pro", not blocked and (not preview_vision or preview_vision["id"] != "deepseek-v4-pro") and (not final_vision or final_vision["id"] != "deepseek-v4-pro"), f"试看 {preview_vision and preview_vision['id']} 成片 {final_vision and final_vision['id']}"))
+    results.append(_ok("同一镜头最多修正复核 2 轮", MAX_ROUNDS == 2, str(MAX_ROUNDS)))
+
     failed = [item for item in results if not item["ok"]]
     return {
         "ok": not failed,

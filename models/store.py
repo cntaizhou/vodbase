@@ -125,6 +125,14 @@ def save_settings(data: dict[str, Any]) -> dict[str, Any]:
     return current
 
 
+VISION_BLOCKED = {"deepseek-v4-pro"}
+
+
+def pick_vision_models(tier: str) -> list[dict[str, Any]]:
+    ranked = pick_models("看图", tier)
+    return [m for m in ranked if m.get("id") not in VISION_BLOCKED and m.get("call_id") not in VISION_BLOCKED]
+
+
 def pick_models(capability: str, tier: str) -> list[dict[str, Any]]:
     models = [m for m in catalog_models() if capability in m["capabilities"] and m.get("enabled", True)]
     local = load_local()

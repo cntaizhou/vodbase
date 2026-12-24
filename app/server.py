@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.db import init_db
+from app.db import delete_habit, init_db, list_habits, list_ops, save_habit
 from app.envcheck import check_env
 from app.errors import user_message
 from app.paths import FONTS, OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
@@ -18,6 +18,9 @@ from app.toolpath import ensure_tool_path
 from models.client import check_unicom_text, check_unicom_video, list_unicom_models
 from models.store import load_settings, public_config, save_local, load_local, save_settings, write_example
 from pipeline import project as proj
+from pipeline.agent import handle_message, load_chat, stop_project
+from pipeline.capabilities import scan_capabilities
+from pipeline.runtime import claim_run, release_run
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -94,19 +97,35 @@ class DeliverIn(BaseModel):
     cover: bool = False
 
 
+class ChatAttach(BaseModel):
+    name: str = ""
+    text: str = ""
+
+
+class ChatIn(BaseModel):
+    text: str = ""
+    project_id: str = ""
+    attachments: list[ChatAttach] = []
+
+
+class HabitIn(BaseModel):
+    note: str = ""
+
+
 @app.on_event("startup")
 def startup() -> None:
     ensure_tool_path()
     ensure_dirs()
     init_db()
     write_example()
+    scan_capabilities(force=True)
     RUNTIME.mkdir(parents=True, exist_ok=True)
     (RUNTIME / "qianmu.pid").write_text(str(os.getpid()), encoding="utf-8")
 
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "第四期"}
+    return {"ok": "千幕", "phase": "陈景天对话和看图校对"}
 
 
 @app.get("/api/env")
@@ -183,7 +202,11 @@ def read_project(pid: str) -> dict[str, Any]:
 
 def _run(fn, pid: str, *args):
     try:
-        fn(pid, *args)
+        claim_run(pid, getattr(fn, "__name__", "制作"))
+        try:
+            fn(pid, *args)
+        finally:
+            release_run(pid)
         return proj.project_view(pid)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "这一步没有完成，请再试一次。")) from exc
@@ -303,6 +326,59 @@ def cover(pid: str, body: CoverIn) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/deliver")
 def deliver(pid: str, body: DeliverIn) -> dict[str, Any]:
     return _run(proj.export_deliverables, pid, body.master, body.stems, body.captions, body.cover)
+
+
+@app.get("/api/agent/chat")
+def agent_chat(project_id: str = "") -> dict[str, Any]:
+    return load_chat(project_id or None)
+
+
+@app.post("/api/agent/chat")
+def agent_say(body: ChatIn) -> dict[str, Any]:
+    try:
+        return handle_message(
+            body.text,
+            body.project_id or None,
+            [item.model_dump() for item in body.attachments],
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "这句话没有处理完，请再试一次。")) from exc
+
+
+@app.post("/api/agent/stop")
+def agent_stop(body: ChatIn) -> dict[str, Any]:
+    if not body.project_id:
+        raise HTTPException(400, "请先打开一部作品再叫停。")
+    return stop_project(body.project_id)
+
+
+@app.get("/api/ops")
+def ops(project_id: str = "") -> list[dict[str, Any]]:
+    return list_ops(project_id, 40)
+
+
+@app.get("/api/habits")
+def habits() -> list[dict[str, Any]]:
+    return list_habits()
+
+
+@app.post("/api/habits/{habit_id}")
+def update_habit(habit_id: int, body: HabitIn) -> dict[str, Any]:
+    row = save_habit(habit_id, body.note)
+    if not row:
+        raise HTTPException(404, "没有这条习惯")
+    return row
+
+
+@app.delete("/api/habits/{habit_id}")
+def remove_habit(habit_id: int) -> dict[str, Any]:
+    delete_habit(habit_id)
+    return {"ok": True}
+
+
+@app.get("/api/capabilities")
+def capabilities() -> dict[str, Any]:
+    return scan_capabilities()
 
 
 @app.post("/api/projects/{pid}/import-media")

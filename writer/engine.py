@@ -55,6 +55,7 @@ def call_writer(kind: str, tier: str, stage: str, prompt: str, project_id: str) 
                     {"role": "system", "content": "你是千幕编剧。只输出用户要求的中文正文，不要解释工具名。"},
                     {"role": "user", "content": method_text(kind) + "\n\n" + prompt},
                 ],
+                timeout=180,
             )
             if model["provider"] != "unicom" and index > 0:
                 fallback_note = f"这次改用了后备模型 {model['name']}"
