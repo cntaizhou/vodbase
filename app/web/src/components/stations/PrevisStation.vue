@@ -22,9 +22,19 @@
       <p v-if="!previs.shots.length" class="muted">还没有分镜。分镜写好后，这里会列出每个镜头的时长、画面、运镜和走位。</p>
       <div v-for="shot in previs.shots" :key="shot.id" class="cue-row">
         <strong>{{ shot.id }} · {{ shot.duration }} 秒</strong>
+        <div v-if="shot.frame_url || shot.frame" class="row" style="margin: 8px 0">
+          <img :src="shot.frame_url || shot.frame" :alt="shot.id + ' 白模预演'" style="max-width: 240px; border-radius: 8px; background: #f4f1ea" />
+          <span class="muted">{{ shot.frame_url ? "白模预演帧" : shot.frame }}</span>
+        </div>
         <p>{{ shot.visual }}</p>
         <p v-if="shot.camera" class="muted">运镜：{{ shot.camera }}</p>
         <p class="muted">走位：{{ shot.blocking }}</p>
+      </div>
+      <div v-if="previs.blender_frames?.length" style="margin-top: 10px">
+        <strong>Blender 三维白模帧</strong>
+        <div class="row" style="margin-top: 6px">
+          <img v-for="url in previs.blender_frames" :key="url" :src="url" alt="三维白模预演" style="max-width: 200px; border-radius: 8px" />
+        </div>
       </div>
     </section>
   </div>

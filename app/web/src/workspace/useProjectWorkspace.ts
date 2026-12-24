@@ -48,9 +48,10 @@ export type WorkspaceView = {
     blender: string;
     note: string;
     fallback: string;
-    shots: { id: string; duration: number; visual: string; camera: string; blocking: string }[];
+    shots: { id: string; duration: number; visual: string; camera: string; blocking: string; frame?: string; frame_url?: string }[];
     saved: boolean;
     file: string;
+    blender_frames?: string[];
   };
   schedule?: { time: string; action: string; reason: string; station: string }[];
   confirm: Record<string, boolean>;
