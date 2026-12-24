@@ -10,6 +10,9 @@
       <p v-if="error" class="muted">{{ error }}</p>
       <p v-if="payload.last_error" class="muted">{{ payload.last_error }}</p>
       <p v-if="fallbackNote" class="muted">{{ fallbackNote }}</p>
+      <ul v-if="riskNotes.length" class="muted">
+        <li v-for="(note, index) in riskNotes" :key="index">{{ note }}</li>
+      </ul>
     </section>
 
     <section class="card" v-if="payload.plan">
@@ -19,15 +22,17 @@
 
     <section class="card">
       <h2>确认剧本</h2>
+      <p v-if="!payload.script_confirmed && payload.script" class="muted">回改后要重新确认剧本。确认前不能正式生成。</p>
       <textarea v-model="script" rows="14" @input="dirty = true"></textarea>
+      <p v-if="payload.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ payload.spoken_seconds }} 秒。目标时长 {{ payload.duration }} 秒。系统不编造语速。</p>
       <div class="row" style="margin-top: 10px">
         <button class="secondary" @click="saveScript">保存修改</button>
         <button class="secondary" @click="revert">退回上一版</button>
-        <button @click="confirmScript" :disabled="payload.script_confirmed || !script.trim()">确认剧本</button>
+        <button @click="confirmScript" :disabled="payload.script_confirmed || !script.trim() || busy">确认剧本</button>
       </div>
     </section>
 
-    <section class="card" v-if="payload.script_confirmed">
+    <section class="card" v-if="payload.script_confirmed && !payload.existing_media">
       <h2>分镜和试看</h2>
       <button v-if="!payload.storyboard?.length" @click="makeStoryboard" :disabled="busy">写出分镜</button>
       <div v-if="payload.storyboard?.length">
@@ -35,6 +40,11 @@
           <strong>{{ shot.id }}</strong> · {{ shot.visual }}
           <div class="muted">{{ shot.duration }} 秒 · {{ shotStatus(shot.id) }}</div>
           <div class="muted" v-if="shot.route">路线：{{ shot.route }}</div>
+          <div v-if="payload.preview_confirmed" style="margin-top: 8px">
+            <label>这一镜要改的画面</label>
+            <input v-model="redrawText[shot.id]" placeholder="只写这一镜要改的地方" />
+            <button class="secondary" @click="redrawShot(shot.id)" :disabled="busy || !redrawText[shot.id]">局部改图</button>
+          </div>
         </div>
         <button @click="makePreview" :disabled="busy">做出试看</button>
       </div>
@@ -44,7 +54,7 @@
       </div>
     </section>
 
-    <section class="card" v-if="payload.preview_confirmed">
+    <section class="card" v-if="payload.preview_confirmed && !payload.existing_media">
       <h2>正式生成</h2>
       <p>这次要生成 {{ payload.generate_plan?.shot_count || payload.storyboard?.length }} 个镜头。</p>
       <p>其中要调用模型的镜头：{{ payload.generate_plan?.model_shots ?? 0 }} 个。档位：成片档。</p>
@@ -52,7 +62,7 @@
       <video v-if="files.picture && !files.film" :src="files.picture" controls></video>
     </section>
 
-    <section class="card" v-if="files.picture || payload.voice_status">
+    <section class="card" v-if="(files.picture || payload.voice_status) && !payload.existing_media">
       <h2>配音</h2>
       <p v-if="voiceReason" class="muted">{{ voiceReason }}</p>
       <p v-else class="muted">正式配音前先试听，再锁定音色。没锁定前，不开始正式配音。试听用确认稿里的旁白或对白。</p>
@@ -67,9 +77,10 @@
       <audio v-if="files.voice" :src="files.voice" controls></audio>
     </section>
 
-    <section class="card" v-if="payload.voice_done">
+    <section class="card" v-if="payload.voice_done && !payload.existing_media">
       <h2>字幕校对</h2>
       <p class="muted">时间轴出来后，可以改字幕的字、时间和断句。确认校对前，不把字幕烧进画面。确认后才烧录，再看成片。</p>
+      <p v-if="payload.needs_reproofread" class="muted">审阅后重做了镜头，要重新粗剪并再校对字幕。</p>
       <button @click="makeSubtitles" :disabled="busy || !payload.voice_locked">做出字幕时间轴</button>
       <div v-if="cueDraft.length" class="cue-list">
         <div v-for="(cue, index) in cueDraft" :key="index" class="cue-row">
@@ -86,13 +97,36 @@
         <button @click="confirmProofread" :disabled="busy || payload.proofread_done">确认校对</button>
       </div>
       <p v-if="payload.proofread_done" class="muted">字幕已确认校对。{{ payload.proofread_changed ? "校对后字幕和校对前不一致。" : "校对前后字幕一致。" }}</p>
-      <button v-if="payload.proofread_done" @click="assembleFilm" :disabled="busy || payload.film_confirmed || !payload.voice_locked">{{ files.film ? "重新烧进成片" : "确认后烧进成片" }}</button>
+      <button v-if="payload.proofread_done" @click="assembleFilm" :disabled="busy || payload.film_confirmed || !payload.voice_locked || payload.needs_recut">{{ files.film ? "重新烧进成片" : "确认后烧进成片" }}</button>
+    </section>
+
+    <section class="card" v-if="payload.needs_recut">
+      <h2>重新粗剪</h2>
+      <p class="muted">审阅后重做了镜头，要重新粗剪。时长或对白变了，还要重做字幕时间轴并再校对。没完成这些之前，不能确认成片。</p>
+      <button @click="recutFilm" :disabled="busy">重新粗剪</button>
     </section>
 
     <section class="card" v-if="files.film">
       <h2>看成片</h2>
-      <video :src="files.film" controls></video>
-      <button @click="confirmFilm" :disabled="payload.film_confirmed || !payload.voice_locked">确认成片</button>
+      <video ref="filmPlayer" :src="files.film" controls></video>
+      <p class="muted">不满意就按时间码写修改意见。系统只重做被指出的镜头。录回的客户意见不会自动改稿。</p>
+      <label>当前时间码（秒）</label>
+      <input v-model.number="noteTime" type="number" step="any" min="0" />
+      <label>修改意见</label>
+      <textarea v-model="noteText" rows="3"></textarea>
+      <div class="row" style="margin-top: 10px">
+        <button class="secondary" @click="useCurrentTime">用播放器当前时间</button>
+        <button class="secondary" @click="addReviewNote" :disabled="busy || !noteText.trim()">记下修改意见</button>
+      </div>
+      <div v-for="(item, index) in reviewNotes" :key="index" class="muted">
+        {{ item.time }} 秒{{ item.shot_id ? " · " + item.shot_id : "" }}：{{ item.text }}
+      </div>
+      <button v-if="reviewNotes.length && !payload.existing_media" @click="remakeNoted" :disabled="busy">只重做被指出的镜头</button>
+      <label>客户意见</label>
+      <textarea v-model="clientText" rows="2"></textarea>
+      <button class="secondary" @click="recordClientNote" :disabled="busy || !clientText.trim()">录回客户意见</button>
+      <div v-for="(item, index) in clientNotes" :key="'c' + index" class="muted">已录回，未自动改稿：{{ item.text }}</div>
+      <button @click="confirmFilm" :disabled="payload.film_confirmed || !payload.voice_locked || payload.needs_recut || payload.needs_reproofread">确认成片</button>
     </section>
 
     <section class="card" v-if="payload.film_confirmed">
@@ -108,12 +142,32 @@
       <p class="muted" v-if="payload.watermark_reason">{{ payload.watermark_reason }}</p>
       <p v-if="payload.sample_file">样片：{{ payload.sample_file }}</p>
       <p v-if="payload.export_file">成片：{{ payload.export_file }}</p>
+      <h3>选定封面</h3>
+      <label>封面时间（秒）</label>
+      <input v-model.number="coverTime" type="number" step="any" min="0" />
+      <label>封面文字，不填就用确认文案</label>
+      <input v-model="coverTitle" />
+      <button class="secondary" @click="pickCover" :disabled="busy">从成片选定封面</button>
+      <img v-if="files.cover" :src="files.cover" alt="封面" style="max-width: 240px; margin-top: 10px" />
+      <h3>交付文件</h3>
+      <p class="muted">确认成片后，可以另外导出无字幕母带、分轨、单独字幕和封面。</p>
+      <div class="row">
+        <button class="secondary" @click="exportDeliver({ master: true })">导出无字幕母带</button>
+        <button class="secondary" @click="exportDeliver({ stems: true })">导出分轨</button>
+        <button class="secondary" @click="exportDeliver({ captions: true })">导出单独字幕</button>
+        <button class="secondary" @click="exportDeliver({ cover: true })">导出封面</button>
+      </div>
+      <p v-if="files.master">无字幕母带：{{ files.master }}</p>
+      <p v-if="files.voice_stem">旁白分轨：{{ files.voice_stem }}</p>
+      <p v-if="files.picture_stem">画面分轨：{{ files.picture_stem }}</p>
+      <p v-if="files.captions">单独字幕：{{ files.captions }}</p>
+      <p v-if="files.cover_export">封面：{{ files.cover_export }}</p>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api/client";
 
@@ -126,6 +180,8 @@ type Project = {
   voice_status?: { ready?: boolean; reason?: string };
 };
 
+type NoteItem = { time?: number; text: string; shot_id?: string };
+
 const route = useRoute();
 const project = ref<Project | null>(null);
 const script = ref("");
@@ -135,6 +191,13 @@ const watermark = ref("");
 const dirty = ref(false);
 const cueDirty = ref(false);
 const cueDraft = ref<{ start: number; end: number; text: string }[]>([]);
+const noteTime = ref(0);
+const noteText = ref("");
+const clientText = ref("");
+const coverTime = ref(0);
+const coverTitle = ref("");
+const redrawText = reactive<Record<string, string>>({});
+const filmPlayer = ref<HTMLVideoElement | null>(null);
 let timer: number | undefined;
 
 const payload = computed(() => (project.value?.payload || {}) as Record<string, any>);
@@ -154,36 +217,42 @@ const stepText = computed(() => {
   return map[project.value?.step || ""] || project.value?.step || "";
 });
 const userNeed = computed(() => {
-  if (!payload.value.script_confirmed) return "看一遍剧本，可以改字，满意后点确认剧本";
+  if (!payload.value.script_confirmed) return payload.value.script ? "回改后重新确认剧本" : "看一遍剧本，可以改字，满意后点确认剧本";
+  if (payload.value.needs_recut) return "重新粗剪，然后重做字幕并再校对";
+  if (payload.value.needs_reproofread) return "重做字幕时间轴并再校对";
   if (!payload.value.preview_confirmed) return "看试看画面，满意后点确认预览";
-  if (!files.value.picture) return "开始正式生成画面";
-  if (!payload.value.voice_preview_done) return "先试听配音";
+  if (!files.value.picture && !payload.value.existing_media) return "开始正式生成画面";
+  if (!payload.value.voice_preview_done && !payload.value.existing_media) return "先试听配音";
   if (!payload.value.voice_locked) return "试听满意后锁定音色";
   if (!payload.value.voice_done) return "锁定音色后开始正式配音";
-  if (!payload.value.subtitles_ready) return "做出字幕时间轴";
+  if (!payload.value.subtitles_ready && !payload.value.existing_media) return "做出字幕时间轴";
   if (!payload.value.proofread_done) return "校对字幕的字、时间和断句，确认后再烧录";
   if (!files.value.film) return "确认校对后把字幕烧进成片";
-  if (!payload.value.film_confirmed) return "看成片，满意后点确认成片";
-  return "选择水印并导出";
+  if (!payload.value.film_confirmed) return "看成片，满意后点确认成片。不满意就按时间码写修改意见";
+  return "选择水印并导出。需要时再导出母带、分轨、字幕和封面";
 });
 const nextText = computed(() => {
   if (!payload.value.script_confirmed) return "确认后才会写分镜，并且还不会正式生成";
+  if (payload.value.needs_recut || payload.value.needs_reproofread) return "完成重剪和再校对之前，这次成片确认作废";
   if (!payload.value.preview_confirmed) return "确认预览后才正式生成";
-  if (!files.value.picture) return "开始正式生成画面";
-  if (!payload.value.voice_preview_done) return "先试听配音";
+  if (!files.value.picture && !payload.value.existing_media) return "开始正式生成画面";
+  if (!payload.value.voice_preview_done && !payload.value.existing_media) return "先试听配音";
   if (!payload.value.voice_locked) return "试听满意后锁定音色";
   if (!payload.value.voice_done) return "锁定音色后开始正式配音";
-  if (!payload.value.subtitles_ready) return "做出字幕时间轴";
+  if (!payload.value.subtitles_ready && !payload.value.existing_media) return "做出字幕时间轴";
   if (!payload.value.proofread_done) return "校对字幕的字、时间和断句，确认后再烧录";
   if (!files.value.film) return "确认校对后把字幕烧进成片";
   if (!payload.value.film_confirmed) return "确认成片后才能导出";
-  return "可以导出样片或成片";
+  return "可以导出样片或成片，也可以另出交付文件";
 });
 const voiceReason = computed(() => {
   const status = (project.value as Project | null)?.voice_status || payload.value.voice_status;
   return status && !status.ready ? String(status.reason || "") : "";
 });
 const subtitleCues = computed(() => payload.value.subtitles?.cues || []);
+const riskNotes = computed(() => (payload.value.risk_notes || []) as string[]);
+const reviewNotes = computed(() => (payload.value.review_notes || []) as NoteItem[]);
+const clientNotes = computed(() => (payload.value.client_notes || []) as NoteItem[]);
 
 function syncCues() {
   cueDraft.value = (subtitleCues.value as { start: number; end: number; text: string }[]).map((cue) => ({
@@ -203,6 +272,13 @@ function shotStatus(id: string) {
   const extra = item.error ? ` · ${item.error}` : "";
   const engine = item.engine ? ` · ${item.engine}` : "";
   return `${item.status} ${item.progress || 0}%${engine}${extra}`;
+}
+
+function useCurrentTime() {
+  if (filmPlayer.value) {
+    noteTime.value = Number(filmPlayer.value.currentTime || 0);
+    coverTime.value = noteTime.value;
+  }
 }
 
 async function load(keepScript = false) {
@@ -251,6 +327,22 @@ const assembleFilm = () => run(`/api/projects/${route.params.id}/assemble`);
 const confirmFilm = () => run(`/api/projects/${route.params.id}/confirm-film`);
 const exportSample = () => run(`/api/projects/${route.params.id}/export`, { sample: true, watermark_text: watermark.value });
 const exportFilm = () => run(`/api/projects/${route.params.id}/export`, { sample: false, watermark_text: "" });
+const addReviewNote = () => run(`/api/projects/${route.params.id}/review-note`, { time: noteTime.value, text: noteText.value }).then(() => {
+  noteText.value = "";
+});
+const remakeNoted = () => run(`/api/projects/${route.params.id}/remake-notes`);
+const recutFilm = () => run(`/api/projects/${route.params.id}/recut`);
+const recordClientNote = () =>
+  run(`/api/projects/${route.params.id}/client-note`, { text: clientText.value }).then(() => {
+    clientText.value = "";
+  });
+const redrawShot = (shotId: string) =>
+  run(`/api/projects/${route.params.id}/redraw`, { shot_id: shotId, text: redrawText[shotId] || "" }).then(() => {
+    redrawText[shotId] = "";
+  });
+const pickCover = () => run(`/api/projects/${route.params.id}/cover`, { time: coverTime.value, title: coverTitle.value });
+const exportDeliver = (body: { master?: boolean; stems?: boolean; captions?: boolean; cover?: boolean }) =>
+  run(`/api/projects/${route.params.id}/deliver`, body);
 
 onMounted(async () => {
   const settings = await api<{ watermark_text: string }>("/api/settings");

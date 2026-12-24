@@ -3,7 +3,7 @@
     <header class="page topbar">
       <div>
         <strong class="brand">千幕</strong>
-        <div class="muted">第三期 · 字幕校对和音色锁定 · 本机运行</div>
+        <div class="muted">第四期 · 成片审阅返工和交付 · 本机运行</div>
       </div>
       <nav class="row">
         <router-link to="/">工作台</router-link>

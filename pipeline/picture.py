@@ -141,14 +141,20 @@ def make_shot_still(
     prompt = still_prompt(shot, brand, kind=kind, aspect=aspect)
     extra = str(shot.get("still_prompt_extra") or "").strip()
     if extra:
-        prompt = f"{prompt}{extra}"
+        prompt = f"{prompt}\n{extra}"
     target = shot_dir / "still.png"
+    reference = str(shot.get("still_reference") or "").strip()
     last_reason = ""
     try:
         result: dict[str, Any] | None = None
         still_path: Path | None = None
         for _attempt in range(STILL_ATTEMPTS):
-            result = _generate_with_size(model, prompt, target, size)
+            try:
+                result = _generate_with_size(model, prompt, target, size, image_path=reference or None)
+            except Exception:
+                if not reference:
+                    raise
+                result = _generate_with_size(model, prompt, target, size)
             try:
                 still_path = _normalize_still(Path(result["path"]), target, vertical)
                 inspect_still_for_packaging(still_path, vertical)
@@ -245,11 +251,25 @@ def _normalize_still(source: Path, target: Path, vertical: bool) -> Path:
     return target
 
 
-def _generate_with_size(model: dict[str, Any], prompt: str, target: Path, size: str) -> dict[str, Any]:
+def _generate_with_size(
+    model: dict[str, Any],
+    prompt: str,
+    target: Path,
+    size: str,
+    image_path: str | None = None,
+) -> dict[str, Any]:
     last: Exception | None = None
     for _attempt in range(2):
         try:
-            return generate_image("volcengine", model, prompt, str(target), size=size, timeout=180)
+            return generate_image(
+                "volcengine",
+                model,
+                prompt,
+                str(target),
+                size=size,
+                timeout=180,
+                image_path=image_path,
+            )
         except ModelCallError as exc:
             last = exc
             continue
