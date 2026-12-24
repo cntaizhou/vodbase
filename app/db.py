@@ -252,8 +252,11 @@ def _production_habit(pattern: str) -> bool:
         "继续",
         "习惯",
     }
-    need = ("纸面", "素面", "素净", "不要", "保持", "画面", "旁白", "字幕", "不要出字", "横屏", "竖屏", "不要加", "必须", "别出字", "空白纸")
+    need = ("纸面", "素面", "素净", "保持", "旁白", "字幕", "不要出字", "横屏", "竖屏", "不要加", "必须", "别出字", "空白纸", "不要出现", "不要印字")
+    question = ("什么", "吗", "呢", "为什么", "怎么", "怎样", "如何", "附图", "看图", "说明画面", "画面里有", "只根据")
     if compact in skip or compact.startswith("确认") or "能做什么" in compact or "就按这个做" in compact or "按这个做" in compact:
+        return False
+    if any(word in compact for word in question):
         return False
     return any(word in compact for word in need)
 

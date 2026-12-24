@@ -171,28 +171,14 @@ def _paper_trace_report(path: Path, graphic: bool = False) -> dict[str, Any]:
                 continue
             stroke += stroke_area
             comps += 1
-        roi = roi_gray.copy()
-        roi[~roi_mask] = int(median)
-        circles = cv2.HoughCircles(
-            cv2.GaussianBlur(roi, (9, 9), 2),
-            cv2.HOUGH_GRADIENT,
-            1.2,
-            20,
-            param1=70,
-            param2=16,
-            minRadius=10,
-            maxRadius=max(11, min(70, min(box_w, box_h) // 2)),
-        )
-        circle_n = 0 if circles is None else int(len(circles[0]))
         sheets.append(
             {
                 "area": area,
                 "stroke": stroke,
                 "comps": comps,
-                "circles": circle_n,
             }
         )
-    traced = [item for item in sheets if item["stroke"] >= 800 or item["comps"] >= 20 or item["circles"] >= 1]
+    traced = [item for item in sheets if item["stroke"] >= 800 or item["comps"] >= 20]
     return {"sheets": len(sheets), "traced": len(traced), "details": traced[:3]}
 
 

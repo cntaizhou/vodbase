@@ -510,11 +510,13 @@ def run_check() -> dict[str, Any]:
             "正式镜头3仍记下剩余问题且没有当成通过",
             shot3_item.get("ok") is False
             and bool(shot3_item.get("remaining"))
-            and "素净无字纸面" in str(shot3_item.get("note") or ""),
+            and "素净无字纸面" in str(shot3_item.get("note") or "")
+            and "静帧" in str(shot3_item.get("note") or "")
+            and "包装画面" in str(shot3_item.get("note") or ""),
             str(shot3_item.get("note") or ""),
         )
     )
-    from pipeline.agent import _kind_from_text, is_production_habit
+    from pipeline.agent import _kind_from_text, is_production_habit, wants_script_edit
     from pipeline.capabilities import scan_capabilities
     from pipeline.project import project_view
     from pipeline.vision_review import _local_issues
@@ -544,6 +546,8 @@ def run_check() -> dict[str, Any]:
     check_dir = Path(tempfile.mkdtemp(prefix="qianmu-vision-"))
     shot2_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "2" / "still.png", check_dir / "shot2-720.png")
     graphic_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "1" / "still.png", check_dir / "graphic-720.png")
+    graphic2_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "2" / "still.png", check_dir / "graphic2-720.png")
+    shot1_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "1" / "still.png", check_dir / "shot1-720.png")
     paper_issues = _local_issues(
         shot2_720,
         {"visual": "热气在纸面上逐笔舒展，纸面质感清晰"},
@@ -585,6 +589,90 @@ def run_check() -> dict[str, Any]:
             remaining_text or str(graphic_shot2.get("note") or ""),
         )
     )
+    circle_issues = _local_issues(
+        graphic2_720,
+        {"visual": "左格茶杯，右格小山。"},
+        False,
+        False,
+        {"script": "画面不要出字。纸面保持素面。"},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "画面里的圆不能当成纸面痕迹",
+            not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in circle_issues),
+            "；".join(str(item.get("detail") or "") for item in circle_issues) or "没有纸面痕迹",
+        )
+    )
+    results.append(
+        _ok(
+            "平面作品镜头2剩下问题不再写假的纸面痕迹",
+            "纸面有字迹或浅淡痕迹" not in remaining_text and "纸面有字迹或浅淡痕迹" not in str(graphic_shot2.get("note") or ""),
+            remaining_text or str(graphic_shot2.get("note") or ""),
+        )
+    )
+    shot1_issues = _local_issues(
+        shot1_720,
+        {"visual": "窗边木桌，自然光斜落，一杯热茶静置，杯口升起一缕白气；旁边纸面素净无字"},
+        False,
+        False,
+        {"script": "纸面保持素净无字"},
+        "promo",
+    )
+    results.append(
+        _ok(
+            "浅淡痕迹和印刷字迹仍要拦住",
+            bool(shot1_issues)
+            and bool(paper_issues)
+            and any("纸面" in str(item.get("detail") or "") for item in shot1_issues)
+            and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
+            "镜头1：" + "；".join(str(item.get("detail") or "") for item in shot1_issues),
+        )
+    )
+    look_sentence = "请只根据附图说明画面里有什么。不要改这部连环画。"
+    results.append(
+        _ok(
+            "否定句和只看图的句子不能改剧本",
+            not wants_script_edit(look_sentence)
+            and not wants_script_edit("不要改这部连环画")
+            and wants_script_edit("把旁白改成湖畔茶")
+            and wants_script_edit("修改剧本，纸面保持素面"),
+            look_sentence,
+        )
+    )
+    restored = project_view("c9d1a70bbb")
+    restored_payload = restored.get("payload") or {}
+    restored_script = str(restored_payload.get("script") or "")
+    results.append(
+        _ok(
+            "连环画确认稿已恢复且停在待确认剧本",
+            restored.get("status") == "待确认剧本"
+            and restored_payload.get("script_confirmed") is False
+            and "茶杯" in restored_script
+            and "小山" in restored_script
+            and "五角星" not in restored_script,
+            f"{restored.get('status')} {restored_script[:40].replace(chr(10), ' ')}",
+        )
+    )
+    formal = json.loads((_project("a9f2b69abf") / "校对记录-正式.json").read_text(encoding="utf-8"))
+    formal_shots = {str(item.get("shot_id")): item for item in formal.get("shots") or []}
+    a9_view = project_view("a9f2b69abf")
+    a9_review = ((a9_view.get("payload") or {}).get("vision_review") or {})
+    a9_shots = {str(item.get("shot_id")): item for item in a9_review.get("shots") or []}
+    results.append(
+        _ok(
+            "正式镜头1和镜头2不能再标成通过",
+            a9_shots.get("1", {}).get("ok") is False
+            and a9_shots.get("2", {}).get("ok") is False
+            and formal_shots.get("1", {}).get("ok") is False
+            and formal_shots.get("2", {}).get("ok") is False
+            and "通过" not in str(a9_shots.get("1", {}).get("note") or "")
+            and "通过" not in str(a9_shots.get("2", {}).get("note") or "")
+            and a9_view.get("status") == "待确认成片"
+            and (a9_view.get("payload") or {}).get("film_confirmed") is False,
+            f"镜头1 {a9_shots.get('1', {}).get('note')} 镜头2 {a9_shots.get('2', {}).get('note')}",
+        )
+    )
     habits = [str(item.get("pattern") or "") for item in list_habits()]
     results.append(
         _ok(
@@ -592,9 +680,19 @@ def run_check() -> dict[str, Any]:
             not is_production_habit("能做什么")
             and not is_production_habit("就按这个做")
             and is_production_habit("纸面保持素面")
+            and is_production_habit("画面不要出字")
+            and not is_production_habit(look_sentence)
+            and not is_production_habit("请说明这张附图里有什么。")
             and "能做什么" not in habits
             and "就按这个做" not in habits,
             "、".join(habits) or "没有列出指令习惯",
+        )
+    )
+    results.append(
+        _ok(
+            "创建页时长上下限可用",
+            'min="6"' in create_src and 'max="180"' in create_src and 'max="0"' not in create_src,
+            "时长框最小 6 秒，最大 180 秒",
         )
     )
     names = [str(item.get("name") or "") for item in scan_capabilities(force=True).get("items") or []]

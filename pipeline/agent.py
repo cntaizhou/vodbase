@@ -66,7 +66,8 @@ HABIT_SKIP = {
     "继续",
     "习惯",
 }
-HABIT_NEED = ("纸面", "素面", "素净", "不要", "保持", "画面", "旁白", "字幕", "不要出字", "横屏", "竖屏", "不要加", "必须", "别出字", "空白纸")
+HABIT_NEED = ("纸面", "素面", "素净", "保持", "旁白", "字幕", "不要出字", "横屏", "竖屏", "不要加", "必须", "别出字", "空白纸", "不要出现", "不要印字")
+HABIT_QUESTION = ("什么", "吗", "呢", "为什么", "怎么", "怎样", "如何", "附图", "看图", "说明画面", "画面里有", "只根据")
 
 
 def is_production_habit(text: str) -> bool:
@@ -77,7 +78,30 @@ def is_production_habit(text: str) -> bool:
         return False
     if any(word in compact for word in ("就按这个做", "按这个做", "能做什么")):
         return False
+    if any(word in compact for word in HABIT_QUESTION):
+        return False
     return any(word in compact for word in HABIT_NEED)
+
+
+def wants_script_edit(text: str) -> bool:
+    compact = (text or "").replace(" ", "")
+    if not compact:
+        return False
+    edit_ask = any(
+        word in compact
+        for word in ("改成", "换成", "修改剧本", "改剧本", "改一下剧本", "请改剧本", "把剧本", "改稿", "重写剧本")
+    )
+    refuse_edit = any(word in compact for word in ("不要改", "别改", "不用改", "不要修改", "先不要改", "不必改"))
+    look_only = any(word in compact for word in ("只根据附图", "说明画面", "画面里有什么", "看这张图", "看附图", "请看图", "只看图"))
+    if refuse_edit and not edit_ask:
+        return False
+    if look_only and not edit_ask:
+        return False
+    if "不要" in compact and not edit_ask:
+        return False
+    if edit_ask:
+        return True
+    return "修改" in compact or compact.startswith("改剧本") or compact.startswith("请改")
 
 
 def prepare_attachments(attachments: list[dict[str, Any]] | None) -> dict[str, Any]:
@@ -440,7 +464,7 @@ def _dispatch(
         _start_autorun(project_id)
         return "收到。我按你的最终指令往下做，到确认点、费用上限或必须由你决定的地方会停。你可以随时插话或说停。", project_id
 
-    if payload.get("script") and any(word in compact for word in ("改", "修改", "换成", "不要")):
+    if payload.get("script") and wants_script_edit(text):
         if is_running(project_id):
             return "这部作品正在制作，先等当前步骤做完，或者说停。", project_id
         new_script = _rewrite_script(project_id, spoken, payload)

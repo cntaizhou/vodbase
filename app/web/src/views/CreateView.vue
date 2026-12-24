@@ -20,7 +20,7 @@
       <label>小说原文（可选）</label>
       <textarea v-model="novel" rows="4" placeholder="也可以粘贴小说片段"></textarea>
       <label>时长（秒，可选）</label>
-      <input v-model="duration" type="number" min="6" placeholder="不填则宣传广告默认 18 秒，微短剧默认 60 秒，海报和连环画默认 8 秒" />
+      <input v-model="duration" type="number" min="6" max="180" placeholder="不填则宣传广告默认 18 秒，微短剧默认 60 秒，海报和连环画默认 8 秒" />
       <p class="muted">没填时长时，宣传广告默认 18 秒，微短剧默认 60 秒，海报和连环画默认 8 秒。宣传广告、海报和连环画默认横屏，微短剧默认竖屏。</p>
       <p v-if="error" class="muted">{{ error }}</p>
       <div class="row">
