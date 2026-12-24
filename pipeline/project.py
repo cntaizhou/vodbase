@@ -1607,6 +1607,9 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
     payload["film_file"] = ""
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
+    from pipeline.jobs import bump_revision
+
+    bump_revision(payload)
     payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     return _persist(row, payload, "film", "已重做指出的镜头，还要重新粗剪和校对")
 
@@ -1659,6 +1662,9 @@ def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:
     payload["film_file"] = ""
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
+    from pipeline.jobs import bump_revision
+
+    bump_revision(payload)
     payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     return _persist(row, payload, "film", "已局部改图，还要重新粗剪和校对")
@@ -1812,7 +1818,7 @@ def import_existing_media(pid: str, source: Path) -> dict[str, Any]:
     return _persist(row, payload, "film", "已导入素材，请看成片并确认")
 
 
-def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bool = False) -> dict[str, Any]:
+def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bool = False, watermark_id: str = "") -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
     if not payload.get("film_confirmed"):
@@ -1821,16 +1827,38 @@ def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bo
     src = folder / (payload.get("film_file") or "final.mp4")
     if not src.exists():
         raise RuntimeError("找不到成片文件")
-    settings = load_settings()
-    text = (watermark_text if watermark_text is not None else settings.get("watermark_text") or "").strip()
+    from pipeline import watermarks as wm
+
+    chosen = None
+    if str(watermark_id or "").strip():
+        chosen = wm.resolve(str(watermark_id).strip())
+        if not chosen:
+            raise RuntimeError("挑选的水印不存在，请到设置里重新选择")
     out_dir = OUTPUTS / "local" / pid
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    def apply_watermark(target: Path, item: dict[str, Any]) -> str:
+        if item.get("kind") == "image":
+            from pipeline.assemble import burn_image_watermark
+
+            burn_image_watermark(src, target, Path(str(item.get("path"))))
+            return f"已加上用户选定的图片水印「{item.get('name') or '图片水印'}」"
+        text = str(item.get("text") or "").strip()
+        burn_watermark(src, target, text)
+        return "已加上用户选定的文字水印"
+
     if sample:
         dest = out_dir / "样片.mp4"
-        if text:
-            burn_watermark(src, dest, text)
-            payload["watermark_used"] = text
-            payload["watermark_reason"] = "已加上用户选定的文字水印"
+        applied = chosen
+        legacy_text = (watermark_text or "").strip()
+        if not applied and legacy_text:
+            applied = {"kind": "text", "name": legacy_text, "text": legacy_text}
+        if not applied:
+            applied = wm.resolve("")
+        if applied:
+            reason = apply_watermark(dest, applied)
+            payload["watermark_used"] = str(applied.get("name") or applied.get("text") or "水印")
+            payload["watermark_reason"] = reason
         else:
             burn_watermark(src, dest, "样片")
             payload["watermark_used"] = "样片"
@@ -1838,12 +1866,19 @@ def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bo
         payload["sample_file"] = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
     else:
         dest = out_dir / "成片.mp4"
-        dest.write_bytes(src.read_bytes())
+        if chosen:
+            reason = apply_watermark(dest, chosen)
+            payload["film_watermark_used"] = str(chosen.get("name") or chosen.get("text") or "水印")
+            payload["film_watermark_reason"] = reason
+        else:
+            dest.write_bytes(src.read_bytes())
+            payload["film_watermark_used"] = ""
+            payload["film_watermark_reason"] = "正式成片默认不加用户水印"
         payload["export_file"] = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
     payload["jianying_error"] = ""
     if jianying:
         _try_export_jianying(pid, row, payload, folder)
-    _write(folder / "成片" / "说明.md", json.dumps({k: payload.get(k) for k in ("export_file", "sample_file", "watermark_used", "watermark_reason", "jianying_draft", "jianying_error")}, ensure_ascii=False, indent=2))
+    _write(folder / "成片" / "说明.md", json.dumps({k: payload.get(k) for k in ("export_file", "sample_file", "watermark_used", "watermark_reason", "film_watermark_used", "film_watermark_reason", "jianying_draft", "jianying_error")}, ensure_ascii=False, indent=2))
     status = "已导出"
     if jianying and payload.get("jianying_error"):
         status = "已导出。剪映草稿没有做成，原来的成片导出不受影响"
@@ -2071,6 +2106,8 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],
                 "account": row.get("account") or "local",
+                "archived": bool((row.get("payload") or {}).get("archived")),
+                "delivery_status": str(((row.get("payload") or {}).get("job") or {}).get("delivery_status") or "制作中"),
             }
         )
     return rows

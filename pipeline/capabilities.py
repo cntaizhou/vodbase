@@ -363,6 +363,21 @@ def builtin_items() -> list[dict[str, Any]]:
             "changes_route": False,
         },
         {
+            "id": "job-delivery",
+            "name": "接活、报价与交付",
+            "kind": "功能",
+            "can": "记录客户、截止日期、交付范围、约定修改次数和接活状态，粗报价和费用清单，标记已交付并保存快照，打交付包，归档和复制作品",
+            "fit": "从立项到交付的全流程",
+            "limits": "超过约定修改次数只提示不自动改稿；归档不是删除也不是回收站；已交付快照不被后续修改覆盖",
+            "depends": "本机文件操作和压缩",
+            "input": "成片、字幕、费用记录和接活信息",
+            "output": "交付记录.json、费用清单.md、交付包 zip",
+            "fallback": "打包失败时说明原因，已导出的成片和文件保留",
+            "doc": "pipeline/jobs.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
             "id": "delivery",
             "name": "多平台规格与审片页",
             "kind": "功能",
@@ -402,6 +417,7 @@ CAPABILITY_META: dict[str, dict[str, Any]] = {
     "delivery": {"stage": "导出", "source": "千幕、ffmpeg-skill", "license": "自有 / MIT", "closable": True, "entry": "export"},
     "three-showcase": {"stage": "立体内容", "source": "千幕、Blender", "license": "自有 / GPL", "closable": True, "entry": "character"},
     "bgm-sfx": {"stage": "剪辑", "source": "千幕自研（借鉴 ReelCue 配乐音效思路）", "license": "自有", "closable": True, "entry": "timeline"},
+    "job-delivery": {"stage": "交付", "source": "千幕", "license": "自有", "closable": True, "entry": "export"},
 }
 SKILL_META = {"stage": "技能", "source": "skills/ 本地技能说明", "license": "见技能说明", "closable": True, "entry": "capabilities"}
 

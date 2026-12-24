@@ -48,12 +48,28 @@
       <div v-for="item in visibleProjects" :key="item.id" class="row" style="justify-content: space-between; margin: 8px 0">
         <div>
           <strong>{{ item.name }}</strong>
-          <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.updated_at }}</div>
+          <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.delivery_status || "制作中" }} · {{ item.updated_at }}</div>
         </div>
         <div class="row">
           <router-link class="btn" :to="'/project/' + item.id + '/studio/home'">{{ t("workbench.continue") }}</router-link>
           <router-link class="btn secondary" :to="'/project/' + item.id">旧版长页</router-link>
+          <button class="secondary" type="button" @click="archiveProject(item.id, true)">归档</button>
           <button class="secondary" type="button" @click="moveToTrash(item.id)">移到回收站</button>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>已归档</h2>
+      <p class="muted">归档不是删除，也不是回收站。归档的作品可以继续查看或取消归档。</p>
+      <p v-if="!archivedProjects.length" class="muted">没有已归档的作品。</p>
+      <div v-for="item in archivedProjects" :key="'arch-' + item.id" class="row" style="justify-content: space-between; margin: 8px 0">
+        <div>
+          <strong>{{ item.name }}</strong>
+          <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.delivery_status || "制作中" }} · {{ item.updated_at }}</div>
+        </div>
+        <div class="row">
+          <router-link class="btn secondary" :to="'/project/' + item.id + '/studio/home'">查看</router-link>
+          <button class="secondary" type="button" @click="archiveProject(item.id, false)">取消归档</button>
         </div>
       </div>
     </section>
@@ -83,7 +99,7 @@ import AgentChat from "../components/AgentChat.vue";
 import { childName, kindName, t } from "../i18n";
 
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
-type ProjectItem = { id: string; name: string; kind?: string; status: string; updated_at: string };
+type ProjectItem = { id: string; name: string; kind?: string; status: string; updated_at: string; archived?: boolean; delivery_status?: string };
 type FlowItem = { id: string; name: string; enabled: string[] };
 type TrashItem = { id: string; name: string; kind?: string; status: string; deleted_at: string };
 
@@ -95,8 +111,11 @@ const trash = ref<TrashItem[]>([]);
 const envText = ref(t("workbench.envChecking"));
 const kindFilter = ref("");
 const visibleProjects = computed(() =>
-  kindFilter.value ? projects.value.filter((item) => item.kind === kindFilter.value) : projects.value,
+  (kindFilter.value ? projects.value.filter((item) => item.kind === kindFilter.value) : projects.value).filter(
+    (item) => !item.archived,
+  ),
 );
+const archivedProjects = computed(() => projects.value.filter((item) => item.archived));
 
 function go(item: TypeItem) {
   if (item.id === "audio") {
@@ -138,6 +157,15 @@ async function moveToTrash(id: string) {
     await Promise.all([loadProjects(), loadTrash()]);
   } catch (err) {
     window.alert(err instanceof Error ? err.message : "没有移到回收站");
+  }
+}
+
+async function archiveProject(id: string, archived: boolean) {
+  try {
+    await api(`/api/projects/${id}/archive`, { method: "POST", body: JSON.stringify({ archived }) });
+    await loadProjects();
+  } catch (err) {
+    window.alert(err instanceof Error ? err.message : "归档状态没有保存");
   }
 }
 

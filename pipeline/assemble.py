@@ -417,6 +417,49 @@ def burn_watermark(src: Path, dest: Path, text: str) -> None:
     _set_engine("本机 FFmpeg")
 
 
+def burn_image_watermark(src: Path, dest: Path, image: Path) -> None:
+    """把用户上传的图片水印叠加到样片或成片的右下角，按成片宽度缩放，保持图片比例。"""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    from PIL import Image
+
+    width, height = _video_wh(src)
+    with Image.open(image) as raw:
+        img_w, img_h = raw.size
+    if img_w <= 0 or img_h <= 0:
+        raise RuntimeError("水印图片尺寸不对")
+    target_w = max(48, int(width * 0.16))
+    target_h = max(1, int(img_h * target_w / img_w))
+    target_h = min(target_h, max(1, int(height * 0.3)))
+    target_w = max(1, int(img_w * target_h / img_h))
+    filter_complex = (
+        f"[1:v]scale={target_w}:{target_h}[wm];"
+        f"[0:v][wm]overlay=W-w-28:H-h-28:format=auto[v]"
+    )
+    cmd = [
+        _ffmpeg(),
+        "-y",
+        "-i",
+        str(src),
+        "-i",
+        str(image),
+        "-filter_complex",
+        filter_complex,
+        "-map",
+        "[v]",
+        "-map",
+        "0:a?",
+        "-c:a",
+        "copy",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        str(dest),
+    ]
+    subprocess.run(cmd, check=True, capture_output=True)
+    _set_engine("本机 FFmpeg")
+
+
 def _has_audio(path: Path) -> bool:
     raw = subprocess.check_output(
         [_ffprobe(), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],

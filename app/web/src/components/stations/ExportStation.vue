@@ -1,96 +1,230 @@
 <template>
-  <section class="card">
-    <h2>导出</h2>
-    <p v-if="!ws.payload.value.film_confirmed" class="muted">确认成片后才能导出。</p>
-    <div v-if="ws.payload.value.film_confirmed">
-      <label>水印文字</label>
-      <input v-model="ws.watermark.value" placeholder="给样片加上的水印" />
+  <div>
+    <section class="card">
+      <h2>接活与交付</h2>
+      <p class="muted">记下客户或委托方、截止日期、交付范围、约定修改次数和接活状态。超过约定修改次数时只提示，不自动改稿。归档不是删除，也不是回收站。</p>
+      <div class="row">
+        <div style="flex: 1; min-width: 200px">
+          <label>客户或委托方</label>
+          <input v-model="job.client" placeholder="例如：某某茶业" />
+        </div>
+        <div style="flex: 1; min-width: 160px">
+          <label>截止日期</label>
+          <input v-model="job.deadline" type="date" />
+        </div>
+        <div style="min-width: 150px">
+          <label>接活状态</label>
+          <select v-model="job.delivery_status">
+            <option value="制作中">制作中</option>
+            <option value="待客户确认">待客户确认</option>
+            <option value="已交付">已交付</option>
+          </select>
+        </div>
+        <div style="min-width: 130px">
+          <label>约定修改次数</label>
+          <input v-model="agreedText" type="number" min="0" placeholder="可不填" />
+        </div>
+      </div>
+      <label>交付范围</label>
+      <input v-model="job.scope" placeholder="例如：16:9 成片 1 条 + 9:16 竖版 1 条 + 剪映草稿" />
       <label class="row" style="margin-top: 10px">
-        <input v-model="ws.exportJianying.value" type="checkbox" />
-        {{ t("project.jianyingAlso") }}
+        <input v-model="job.promo_authorized" type="checkbox" style="width: auto" />
+        所有者已确认可宣发（作品目录「宣发」文件夹里的文件才会打进交付包）
       </label>
-      <p class="muted">{{ t("project.jianyingHint") }}</p>
+      <label>备注</label>
+      <input v-model="job.note" placeholder="可不填" />
       <div class="row" style="margin-top: 10px">
-        <button @click="ws.exportSample">导出样片</button>
-        <button class="secondary" @click="ws.exportFilm">导出成片</button>
+        <button type="button" :disabled="jobBusy" @click="saveJob">保存接活信息</button>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="doPackage">打交付包</button>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="doDeliver">标记已交付</button>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="toggleArchive">{{ info?.archived ? "取消归档" : "归档作品" }}</button>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="doDuplicate">复制成新项目</button>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="doCostSheet">导出费用清单</button>
       </div>
-      <video v-if="ws.files.value.sample" :src="ws.files.value.sample" controls></video>
-      <video v-if="ws.files.value.export" :src="ws.files.value.export" controls></video>
-      <p class="muted" v-if="ws.payload.value.watermark_reason">{{ ws.payload.value.watermark_reason }}</p>
-      <p v-if="ws.payload.value.sample_file">样片：{{ ws.payload.value.sample_file }}</p>
-      <p v-if="ws.payload.value.export_file">成片：{{ ws.payload.value.export_file }}</p>
-      <h3>{{ t("project.jianyingTitle") }}</h3>
-      <p class="muted">{{ t("project.jianyingOptional") }}</p>
-      <p class="muted">{{ t("project.jianyingWatermark") }}</p>
-      <p class="muted" v-if="ws.jianyingStatus.value.note">{{ ws.jianyingStatus.value.note }}</p>
-      <p class="muted" v-if="ws.jianyingStatus.value.version">{{ t("project.jianyingVersion") }}{{ ws.jianyingStatus.value.version }}</p>
+      <p v-if="jobNote" class="muted">{{ jobNote }}</p>
+      <p v-if="info" class="muted">
+        当前状态：{{ job.delivery_status }} · 修改轮次 {{ info.revision_rounds }}<span v-if="agreedText"> / 约定 {{ agreedText }}</span>
+        <span v-if="info.archived"> · 已归档 {{ info.archived_at }}</span>
+      </p>
+      <p v-if="info?.revision_warning" class="muted">{{ info.revision_warning }}</p>
+      <div v-if="info?.delivered_snapshot" class="banner">
+        最近一次交付快照：{{ info.delivered_snapshot }}（再改再导出不会覆盖这里的文件）
+      </div>
+      <div v-for="(item, index) in info?.delivery_history || []" :key="'dh-' + index" class="muted">
+        {{ item.at }} · {{ (item.files || []).join("、") }}
+      </div>
+      <label>记下客户确认</label>
       <div class="row">
-        <button class="secondary" @click="ws.exportJianyingDraft" :disabled="ws.busy.value">{{ t("project.jianyingExport") }}</button>
-        <button class="secondary" @click="ws.installJianyingDraft" :disabled="ws.busy.value || !ws.payload.value.jianying_draft">{{ t("project.jianyingInstall") }}</button>
+        <input v-model="confirmNote" placeholder="例如：客户确认第 2 版画面" style="max-width: 360px" />
+        <button class="secondary" type="button" :disabled="jobBusy" @click="recordConfirm">记下客户确认</button>
       </div>
-      <p v-if="ws.payload.value.jianying_draft?.dir">{{ t("project.jianyingDir") }}{{ ws.payload.value.jianying_draft.dir }}</p>
-      <p class="muted" v-if="ws.payload.value.jianying_note">{{ ws.payload.value.jianying_note }}</p>
-      <p class="muted" v-if="ws.payload.value.jianying_install_note">{{ ws.payload.value.jianying_install_note }}</p>
-      <p class="muted" v-if="ws.payload.value.jianying_error">{{ ws.payload.value.jianying_error }}</p>
-      <p v-if="ws.files.value.jianying_note">{{ t("project.jianyingNoteFile") }}{{ ws.files.value.jianying_note }}</p>
-      <h3>选定封面</h3>
-      <label>封面时间（秒）</label>
-      <input v-model.number="ws.coverTime.value" type="number" step="any" min="0" />
-      <label>封面文字，不填就用确认文案</label>
-      <input v-model="ws.coverTitle.value" />
-      <button class="secondary" @click="ws.pickCover" :disabled="ws.busy.value">从成片选定封面</button>
-      <img v-if="ws.files.value.cover" :src="ws.files.value.cover" alt="封面" style="max-width: 240px; margin-top: 10px" />
-      <h3>交付文件</h3>
-      <p class="muted">确认成片后，可以另外导出无字幕母带、分轨、单独字幕和封面。</p>
-      <div class="row">
-        <button class="secondary" @click="ws.exportDeliver({ master: true })">导出无字幕母带</button>
-        <button class="secondary" @click="ws.exportDeliver({ stems: true })">导出分轨</button>
-        <button class="secondary" @click="ws.exportDeliver({ captions: true })">导出单独字幕</button>
-        <button class="secondary" @click="ws.exportDeliver({ cover: true })">导出封面</button>
+      <div v-for="(item, index) in info?.client_confirmations || []" :key="'cc-' + index" class="muted">
+        {{ item.at }} · {{ item.note }}
       </div>
-      <p v-if="ws.files.value.master">无字幕母带：{{ ws.files.value.master }}</p>
-      <p v-if="ws.files.value.voice_stem">旁白分轨：{{ ws.files.value.voice_stem }}</p>
-      <p v-if="ws.files.value.picture_stem">画面分轨：{{ ws.files.value.picture_stem }}</p>
-      <p v-if="ws.files.value.captions">单独字幕：{{ ws.files.value.captions }}</p>
-      <p v-if="ws.files.value.cover_export">封面：{{ ws.files.value.cover_export }}</p>
-      <h3>多平台规格与审片页</h3>
-      <p class="muted">确认成片后，可以按平台导出多种规格，并生成一个本机审片页，带成片、修改意见和交付规格。不代替成片确认。</p>
-      <div class="row" style="margin-bottom: 8px">
-        <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
-          <input type="checkbox" style="width: auto" :checked="platformPicked.includes(item)" @change="togglePlatform(item)" />
-          <span>{{ item }}</span>
+      <p v-if="packageInfo" class="muted">
+        交付包：<a :href="packageInfo.url" target="_blank">{{ packageInfo.file }}</a>（{{ packageInfo.entries.length }} 个文件{{ packageInfo.promo_included ? "，含宣发文件" : "" }}）
+      </p>
+      <p v-if="costInfo" class="muted">费用清单：<a :href="costInfo.url" target="_blank">{{ costInfo.file }}</a></p>
+    </section>
+
+    <section class="card">
+      <h2>粗报价</h2>
+      <p class="muted">{{ quote?.note || "读取中…" }}</p>
+      <div v-if="quote" class="row">
+        <span>目标时长：{{ quote.duration }} 秒</span>
+        <span>已写分镜：{{ quote.shot_count }} 个（合计 {{ quote.planned_seconds }} 秒）</span>
+        <span>已调用模型：{{ quote.calls }} 次</span>
+        <span>已按已核对单价估算：{{ quote.known_yuan }} 元</span>
+        <span>价格待核对只记次数：{{ quote.unknown_calls }} 次</span>
+        <span>阶段：{{ quote.stage }}</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>导出</h2>
+      <p v-if="!ws.payload.value.film_confirmed" class="muted">确认成片后才能导出。</p>
+      <div v-if="ws.payload.value.film_confirmed">
+        <label>样片水印</label>
+        <select v-model="ws.watermarkId.value">
+          <option value="">按设置里选定的水印（没有时标出样片）</option>
+          <option v-for="item in watermarks" :key="item.id" :value="item.id">{{ item.name }}（{{ item.kind === "image" ? "图片" : "文字" }}）</option>
+        </select>
+        <p class="muted">水印在设置页按账号保存，可上传文字水印和图片水印。</p>
+        <label class="row" style="margin-top: 8px">
+          <input v-model="ws.filmWatermark.value" type="checkbox" style="width: auto" />
+          正式成片也加上这个水印（默认不加）
         </label>
+        <label class="row" style="margin-top: 10px">
+          <input v-model="ws.exportJianying.value" type="checkbox" />
+          {{ t("project.jianyingAlso") }}
+        </label>
+        <p class="muted">{{ t("project.jianyingHint") }}</p>
+        <div class="row" style="margin-top: 10px">
+          <button @click="ws.exportSample">导出样片</button>
+          <button class="secondary" @click="ws.exportFilm">导出成片</button>
+        </div>
+        <video v-if="ws.files.value.sample" :src="ws.files.value.sample" controls></video>
+        <video v-if="ws.files.value.export" :src="ws.files.value.export" controls></video>
+        <p class="muted" v-if="ws.payload.value.watermark_reason">{{ ws.payload.value.watermark_reason }}</p>
+        <p class="muted" v-if="ws.payload.value.film_watermark_reason">{{ ws.payload.value.film_watermark_reason }}</p>
+        <p v-if="ws.payload.value.sample_file">样片：{{ ws.payload.value.sample_file }}</p>
+        <p v-if="ws.payload.value.export_file">成片：{{ ws.payload.value.export_file }}</p>
+        <h3>{{ t("project.jianyingTitle") }}</h3>
+        <p class="muted">{{ t("project.jianyingOptional") }}</p>
+        <p class="muted">{{ t("project.jianyingWatermark") }}</p>
+        <p class="muted" v-if="ws.jianyingStatus.value.note">{{ ws.jianyingStatus.value.note }}</p>
+        <p class="muted" v-if="ws.jianyingStatus.value.version">{{ t("project.jianyingVersion") }}{{ ws.jianyingStatus.value.version }}</p>
+        <div class="row">
+          <button class="secondary" @click="ws.exportJianyingDraft" :disabled="ws.busy.value">{{ t("project.jianyingExport") }}</button>
+          <button class="secondary" @click="ws.installJianyingDraft" :disabled="ws.busy.value || !ws.payload.value.jianying_draft">{{ t("project.jianyingInstall") }}</button>
+        </div>
+        <p v-if="ws.payload.value.jianying_draft?.dir">{{ t("project.jianyingDir") }}{{ ws.payload.value.jianying_draft.dir }}</p>
+        <p class="muted" v-if="ws.payload.value.jianying_note">{{ ws.payload.value.jianying_note }}</p>
+        <p class="muted" v-if="ws.payload.value.jianying_install_note">{{ ws.payload.value.jianying_install_note }}</p>
+        <p class="muted" v-if="ws.payload.value.jianying_error">{{ ws.payload.value.jianying_error }}</p>
+        <p v-if="ws.files.value.jianying_note">{{ t("project.jianyingNoteFile") }}{{ ws.files.value.jianying_note }}</p>
+        <h3>选定封面</h3>
+        <label>封面时间（秒）</label>
+        <input v-model.number="ws.coverTime.value" type="number" step="any" min="0" />
+        <label>封面文字，不填就用确认文案</label>
+        <input v-model="ws.coverTitle.value" />
+        <button class="secondary" @click="ws.pickCover" :disabled="ws.busy.value">从成片选定封面</button>
+        <img v-if="ws.files.value.cover" :src="ws.files.value.cover" alt="封面" style="max-width: 240px; margin-top: 10px" />
+        <h3>交付文件</h3>
+        <p class="muted">确认成片后，可以另外导出无字幕母带、分轨、单独字幕和封面。</p>
+        <div class="row">
+          <button class="secondary" @click="ws.exportDeliver({ master: true })">导出无字幕母带</button>
+          <button class="secondary" @click="ws.exportDeliver({ stems: true })">导出分轨</button>
+          <button class="secondary" @click="ws.exportDeliver({ captions: true })">导出单独字幕</button>
+          <button class="secondary" @click="ws.exportDeliver({ cover: true })">导出封面</button>
+        </div>
+        <p v-if="ws.files.value.master">无字幕母带：{{ ws.files.value.master }}</p>
+        <p v-if="ws.files.value.voice_stem">旁白分轨：{{ ws.files.value.voice_stem }}</p>
+        <p v-if="ws.files.value.picture_stem">画面分轨：{{ ws.files.value.picture_stem }}</p>
+        <p v-if="ws.files.value.captions">单独字幕：{{ ws.files.value.captions }}</p>
+        <p v-if="ws.files.value.cover_export">封面：{{ ws.files.value.cover_export }}</p>
+        <h3>多平台规格与审片页</h3>
+        <p class="muted">确认成片后，可以按平台导出多种规格，并生成一个本机审片页，带成片、修改意见和交付规格。不代替成片确认。</p>
+        <div class="row" style="margin-bottom: 8px">
+          <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
+            <input type="checkbox" style="width: auto" :checked="platformPicked.includes(item)" @change="togglePlatform(item)" />
+            <span>{{ item }}</span>
+          </label>
+        </div>
+        <div class="row">
+          <button class="secondary" type="button" :disabled="platformBusy || !platformPicked.length" @click="doExportPlatforms">
+            {{ platformBusy ? "导出中…" : "导出多平台规格和审片页" }}
+          </button>
+        </div>
+        <p v-if="platformNote" class="muted">{{ platformNote }}</p>
+        <div v-if="platformExports.length">
+          <div v-for="item in platformExports" :key="item.ratio" class="muted">{{ item.ratio }} · {{ item.width }}×{{ item.height }} · {{ item.file }}</div>
+        </div>
+        <p v-if="ws.payload.value.review_page" class="muted">审片页：<a :href="reviewPageUrl" target="_blank">{{ ws.payload.value.review_page }}</a></p>
       </div>
-      <div class="row">
-        <button class="secondary" type="button" :disabled="platformBusy || !platformPicked.length" @click="doExportPlatforms">
-          {{ platformBusy ? "导出中…" : "导出多平台规格和审片页" }}
-        </button>
-      </div>
-      <p v-if="platformNote" class="muted">{{ platformNote }}</p>
-      <div v-if="platformExports.length">
-        <div v-for="item in platformExports" :key="item.ratio" class="muted">{{ item.ratio }} · {{ item.width }}×{{ item.height }} · {{ item.file }}</div>
-      </div>
-      <p v-if="ws.payload.value.review_page" class="muted">审片页：<a :href="reviewPageUrl" target="_blank">{{ ws.payload.value.review_page }}</a></p>
-    </div>
-  </section>
+    </section>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { api } from "../../api/client";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
+type JobInfo = {
+  job: Record<string, any>;
+  revision_rounds: number;
+  revision_over: boolean;
+  revision_warning: string;
+  client_confirmations: { at: string; note: string }[];
+  delivery_history: { at: string; snapshot: string; files: string[] }[];
+  delivered_snapshot: string;
+  archived: boolean;
+  archived_at: string;
+};
+type WatermarkItem = { id: string; name: string; kind: string; text?: string };
+
 const ws = useWorkspace();
+const route = useRoute();
+const router = useRouter();
 const platforms = ref<string[]>(["16:9", "9:16", "1:1", "4:3", "3:4"]);
 const platformPicked = ref<string[]>([]);
 const platformBusy = ref(false);
 const platformNote = ref("");
 
+const job = reactive({
+  client: "",
+  deadline: "",
+  delivery_status: "制作中",
+  scope: "",
+  promo_authorized: false,
+  note: "",
+});
+const agreedText = ref("");
+const jobBusy = ref(false);
+const jobNote = ref("");
+const info = ref<JobInfo | null>(null);
+const confirmNote = ref("");
+const packageInfo = ref<{ url: string; file: string; entries: string[]; promo_included: boolean } | null>(null);
+const costInfo = ref<{ url: string; file: string } | null>(null);
+const quote = ref<{
+  duration: number;
+  shot_count: number;
+  planned_seconds: number;
+  calls: number;
+  known_yuan: number;
+  unknown_calls: number;
+  stage: string;
+  note: string;
+} | null>(null);
+const watermarks = ref<WatermarkItem[]>([]);
+
 const platformExports = computed<{ ratio: string; width: number; height: number; file: string }[]>(() => {
   const data = (ws.payload.value.platform_exports || {}) as Record<string, any>;
-  return Object.entries(data).map(([ratio, info]) => {
-    const row = (info || {}) as Record<string, any>;
+  return Object.entries(data).map(([ratio, item]) => {
+    const row = (item || {}) as Record<string, any>;
     return { ratio, width: Number(row.width || 0), height: Number(row.height || 0), file: String(row.file || "") };
   });
 });
@@ -108,6 +242,155 @@ function togglePlatform(value: string) {
     : [...platformPicked.value, value];
 }
 
+function fillJob(data: JobInfo) {
+  info.value = data;
+  const source = data.job || {};
+  job.client = String(source.client || "");
+  job.deadline = String(source.deadline || "");
+  job.delivery_status = String(source.delivery_status || "制作中");
+  job.scope = String(source.scope || "");
+  job.promo_authorized = Boolean(source.promo_authorized);
+  job.note = String(source.note || "");
+  agreedText.value = source.agreed_revisions === null || source.agreed_revisions === undefined || source.agreed_revisions === ""
+    ? ""
+    : String(source.agreed_revisions);
+}
+
+async function loadJob() {
+  try {
+    const data = await api<JobInfo>(`/api/projects/${ws.projectId.value}/job`);
+    fillJob(data);
+  } catch {
+    /* 新作品还没有接活信息 */
+  }
+}
+
+async function loadQuote() {
+  try {
+    quote.value = await api(`/api/projects/${ws.projectId.value}/quote`);
+  } catch {
+    quote.value = null;
+  }
+}
+
+async function loadWatermarks() {
+  try {
+    const data = await api<{ items: WatermarkItem[]; selected: string }>("/api/watermarks");
+    watermarks.value = data.items || [];
+    if (!ws.watermarkId.value && data.selected) ws.watermarkId.value = data.selected;
+  } catch {
+    watermarks.value = [];
+  }
+}
+
+async function saveJob() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const agreed = agreedText.value.trim() === "" ? null : Number(agreedText.value);
+    const data = await api<JobInfo>(`/api/projects/${ws.projectId.value}/job`, {
+      method: "POST",
+      body: JSON.stringify({ ...job, agreed_revisions: agreed }),
+    });
+    fillJob(data);
+    jobNote.value = "接活信息已保存。";
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "接活信息没有保存";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function recordConfirm() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const data = await api<JobInfo>(`/api/projects/${ws.projectId.value}/client-confirm`, {
+      method: "POST",
+      body: JSON.stringify({ text: confirmNote.value }),
+    });
+    fillJob(data);
+    confirmNote.value = "";
+    jobNote.value = "已记下客户确认。";
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "客户确认没有记下";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doDeliver() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const data = await api<JobInfo>(`/api/projects/${ws.projectId.value}/deliver`, { method: "POST" });
+    fillJob(data);
+    jobNote.value = "已标记已交付，并保存交付快照。之后再改再导出不会覆盖快照。";
+    await ws.load(true);
+    await ws.loadWorkspace("export");
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "没有标记为已交付";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function toggleArchive() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const data = await api<JobInfo>(`/api/projects/${ws.projectId.value}/archive`, {
+      method: "POST",
+      body: JSON.stringify({ archived: !(info.value?.archived) }),
+    });
+    fillJob(data);
+    jobNote.value = data.archived ? "已归档。归档不是删除，也不是回收站，可以在工作台取消归档。" : "已取消归档。";
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "归档状态没有保存";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doDuplicate() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const data = await api<{ id: string; name: string }>(`/api/projects/${ws.projectId.value}/duplicate`, { method: "POST" });
+    await router.push(`/project/${data.id}/studio/home`);
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "作品没有复制";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doPackage() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    packageInfo.value = await api(`/api/projects/${ws.projectId.value}/package`, { method: "POST" });
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "交付包没有打成";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doCostSheet() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const data = await api<{ url: string; file: string }>(`/api/projects/${ws.projectId.value}/cost-sheet`, { method: "POST" });
+    costInfo.value = data;
+    await loadQuote();
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "费用清单没有导出";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
 async function doExportPlatforms() {
   platformBusy.value = true;
   platformNote.value = "";
@@ -122,6 +405,14 @@ async function doExportPlatforms() {
   }
 }
 
+watch(
+  () => ws.projectId.value,
+  () => {
+    void loadJob();
+    void loadQuote();
+  },
+);
+
 onMounted(async () => {
   try {
     const options = await api<{ platforms: string[] }>("/api/workspace/options");
@@ -131,5 +422,6 @@ onMounted(async () => {
   }
   platformPicked.value = [...(ws.payload.value.platform_wanted || [])];
   if (!platformPicked.value.length) platformPicked.value = [...platforms.value];
+  await Promise.all([loadJob(), loadQuote(), loadWatermarks()]);
 });
 </script>

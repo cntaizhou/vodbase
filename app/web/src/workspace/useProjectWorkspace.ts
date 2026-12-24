@@ -68,6 +68,8 @@ export function createProjectWorkspace(projectId: Ref<string>) {
   const error = ref("");
   const busy = ref(false);
   const watermark = ref("");
+  const watermarkId = ref("");
+  const filmWatermark = ref(false);
   const dirty = ref(false);
   const cueDirty = ref(false);
   const cueDraft = ref<{ start: number; end: number; text: string }[]>([]);
@@ -308,9 +310,19 @@ export function createProjectWorkspace(projectId: Ref<string>) {
   const assembleFilm = () => run(`/api/projects/${projectId.value}/assemble`);
   const confirmFilm = () => run(`/api/projects/${projectId.value}/confirm-film`);
   const exportSample = () =>
-    run(`/api/projects/${projectId.value}/export`, { sample: true, watermark_text: watermark.value, jianying: exportJianying.value });
+    run(`/api/projects/${projectId.value}/export`, {
+      sample: true,
+      watermark_text: watermark.value,
+      watermark_id: watermarkId.value,
+      jianying: exportJianying.value,
+    });
   const exportFilm = () =>
-    run(`/api/projects/${projectId.value}/export`, { sample: false, watermark_text: "", jianying: exportJianying.value });
+    run(`/api/projects/${projectId.value}/export`, {
+      sample: false,
+      watermark_text: "",
+      watermark_id: filmWatermark.value ? watermarkId.value : "",
+      jianying: exportJianying.value,
+    });
   const exportJianyingDraft = () => run(`/api/projects/${projectId.value}/jianying-draft`);
   const installJianyingDraft = () => run(`/api/projects/${projectId.value}/jianying-install`);
   const addReviewNote = () =>
@@ -524,6 +536,8 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     error,
     busy,
     watermark,
+    watermarkId,
+    filmWatermark,
     dirty,
     cueDirty,
     cueDraft,

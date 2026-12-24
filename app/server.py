@@ -25,6 +25,8 @@ from pipeline.agent import handle_message, load_chat, stop_project
 from pipeline.capabilities import scan_capabilities
 from pipeline.command import CommandAuthError, CommandDenied, command_say, command_status
 from pipeline.runtime import claim_run, release_run
+from pipeline import jobs as job_lib
+from pipeline import watermarks as wm_lib
 from pipeline import workspace as ws
 
 HOST = "127.0.0.1"
@@ -76,6 +78,32 @@ class ExportIn(BaseModel):
     sample: bool = True
     watermark_text: str | None = None
     jianying: bool = False
+    watermark_id: str = ""
+
+
+class WatermarkIn(BaseModel):
+    name: str = ""
+    kind: str = "text"
+    text: str = ""
+    image: str = ""
+
+
+class WatermarkSelectIn(BaseModel):
+    id: str = ""
+
+
+class JobIn(BaseModel):
+    client: str | None = None
+    deadline: str | None = None
+    delivery_status: str | None = None
+    scope: str | None = None
+    agreed_revisions: int | None = None
+    promo_authorized: bool | None = None
+    note: str | None = None
+
+
+class ArchiveIn(BaseModel):
+    archived: bool = True
 
 
 class CueIn(BaseModel):
@@ -829,7 +857,118 @@ def confirm_film(pid: str) -> dict[str, Any]:
 
 @app.post("/api/projects/{pid}/export")
 def export(pid: str, body: ExportIn) -> dict[str, Any]:
-    return _run(proj.export_film, pid, body.sample, body.watermark_text, body.jianying)
+    return _run(proj.export_film, pid, body.sample, body.watermark_text, body.jianying, body.watermark_id)
+
+
+@app.get("/api/watermarks")
+def watermarks_list() -> dict[str, Any]:
+    return wm_lib.public_payload()
+
+
+@app.post("/api/watermarks")
+def watermarks_add(body: WatermarkIn) -> dict[str, Any]:
+    try:
+        return wm_lib.add(body.name, body.kind, body.text, body.image)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "水印没有保存。")) from exc
+
+
+@app.post("/api/watermarks/select")
+def watermarks_select(body: WatermarkSelectIn) -> dict[str, Any]:
+    try:
+        return wm_lib.select(body.id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "水印没有选定。")) from exc
+
+
+@app.delete("/api/watermarks/{wid}")
+def watermarks_delete(wid: str) -> dict[str, Any]:
+    try:
+        return wm_lib.delete(wid)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "水印没有删掉。")) from exc
+
+
+@app.get("/api/projects/{pid}/job")
+def project_job(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.job_info(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/job")
+def project_job_save(pid: str, body: JobIn) -> dict[str, Any]:
+    try:
+        return job_lib.save_job(pid, body.model_dump(exclude_unset=True))
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "接活信息没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/client-confirm")
+def project_client_confirm(pid: str, body: TextIn) -> dict[str, Any]:
+    try:
+        return job_lib.record_client_confirmation(pid, body.text)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.get("/api/projects/{pid}/quote")
+def project_quote(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.quote(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/cost-sheet")
+def project_cost_sheet(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.export_cost_sheet(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "费用清单没有导出。")) from exc
+
+
+@app.post("/api/projects/{pid}/deliver")
+def project_deliver(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.mark_delivered(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "没有标记为已交付。")) from exc
+
+
+@app.post("/api/projects/{pid}/archive")
+def project_archive(pid: str, body: ArchiveIn) -> dict[str, Any]:
+    try:
+        return job_lib.set_archived(pid, body.archived)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/duplicate")
+def project_duplicate(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.duplicate_project(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "作品没有复制成新项目。")) from exc
+
+
+@app.post("/api/projects/{pid}/package")
+def project_package(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.export_package(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "交付包没有打成。")) from exc
 
 
 @app.post("/api/projects/{pid}/jianying-draft")
