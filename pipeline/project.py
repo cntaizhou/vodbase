@@ -373,7 +373,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     for index, shot in enumerate(shots, start=1):
         item = dict(shot) if isinstance(shot, dict) else {"visual": str(shot)}
         item["id"] = str(item.get("id") or f"S{index:02d}")
-        item["duration"] = float(item.get("duration") or 2.4)
+        item["duration"] = _as_seconds(item.get("duration"), 2.4)
         item["visual"] = strip_type_badge_text(str(item.get("visual") or item.get("subtitle") or item["id"]))
         item["subtitle"] = strip_type_badge_text(str(item.get("subtitle") or ""))
         dialogue = str(item.get("dialogue") or "").strip()
@@ -478,6 +478,21 @@ def _durations_from_storyboard_md(path: Path) -> dict[str, float]:
             found[current] = float(timed.group(1))
             current = ""
     return found
+
+
+def _as_seconds(value: Any, fallback: float = 2.4) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value or "").strip()
+    nums = re.findall(r"\d+(?:\.\d+)?", text)
+    if len(nums) >= 2:
+        start = float(nums[0])
+        end = float(nums[1])
+        if end > start:
+            return round(end - start, 3)
+    if nums:
+        return float(nums[0])
+    return fallback
 
 
 def lock_shot_durations(payload: dict[str, Any], folder: Path) -> list[dict[str, Any]]:
@@ -984,15 +999,18 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
     if not payload.get("script_confirmed") or not payload.get("preview_confirmed"):
         raise RuntimeError("剧本或预览还没有重新确认，不能按意见重做")
     notes = list(payload.get("review_notes") or [])
-    shot_ids = [str(item.get("shot_id") or "") for item in notes if item.get("shot_id")]
+    pending = [item for item in notes if item.get("shot_id") and not item.get("applied")]
+    shot_ids = [str(item.get("shot_id") or "") for item in pending]
     if not shot_ids:
         raise RuntimeError("还没有指出要重做的镜头")
     shots = {str(shot.get("id")): shot for shot in (payload.get("storyboard") or [])}
+    order = [str(shot.get("id") or "") for shot in (payload.get("storyboard") or [])]
     for shot_id in dict.fromkeys(shot_ids):
         shot = shots.get(shot_id)
         if not shot:
             continue
-        result = _render_one(pid, shot, False, 0)
+        shot_index = order.index(shot_id) if shot_id in order else 0
+        result = _render_one(pid, shot, False, shot_index)
         payload.setdefault("shots", {})
         if result.get("ok"):
             info = result.get("info") or {}
@@ -1014,6 +1032,11 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
             }
             _persist(row, payload, "film", "镜头重做失败")
             raise RuntimeError(payload["shots"][shot_id]["error"])
+    for item in notes:
+        if item in pending:
+            item["applied"] = True
+    payload["review_notes"] = notes
+    _write(_dir(pid) / "审阅意见.json", json.dumps(notes, ensure_ascii=False, indent=2))
     payload["needs_recut"] = True
     payload["needs_reproofread"] = True
     payload["film_confirmed"] = False
@@ -1049,7 +1072,9 @@ def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:
     payload["storyboard"] = [
         shot if str(item.get("id")) == str(shot_id) else item for item in (payload.get("storyboard") or [])
     ]
-    result = _render_one(pid, shot, False, 0)
+    order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+    shot_index = order.index(str(shot_id)) if str(shot_id) in order else 0
+    result = _render_one(pid, shot, False, shot_index)
     if not result.get("ok"):
         raise RuntimeError(sanitize_visible(result.get("error")) or "这一镜没有改图完成")
     info = result.get("info") or {}

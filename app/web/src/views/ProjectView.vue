@@ -121,7 +121,7 @@
       <div v-for="(item, index) in reviewNotes" :key="index" class="muted">
         {{ item.time }} 秒{{ item.shot_id ? " · " + item.shot_id : "" }}：{{ item.text }}
       </div>
-      <button v-if="reviewNotes.length && !payload.existing_media" @click="remakeNoted" :disabled="busy">只重做被指出的镜头</button>
+      <button v-if="pendingReviewNotes.length && !payload.existing_media" @click="remakeNoted" :disabled="busy">只重做被指出的镜头</button>
       <label>客户意见</label>
       <textarea v-model="clientText" rows="2"></textarea>
       <button class="secondary" @click="recordClientNote" :disabled="busy || !clientText.trim()">录回客户意见</button>
@@ -180,7 +180,7 @@ type Project = {
   voice_status?: { ready?: boolean; reason?: string };
 };
 
-type NoteItem = { time?: number; text: string; shot_id?: string };
+type NoteItem = { time?: number; text: string; shot_id?: string; applied?: boolean };
 
 const route = useRoute();
 const project = ref<Project | null>(null);
@@ -252,6 +252,7 @@ const voiceReason = computed(() => {
 const subtitleCues = computed(() => payload.value.subtitles?.cues || []);
 const riskNotes = computed(() => (payload.value.risk_notes || []) as string[]);
 const reviewNotes = computed(() => (payload.value.review_notes || []) as NoteItem[]);
+const pendingReviewNotes = computed(() => reviewNotes.value.filter((item) => item.shot_id && !item.applied));
 const clientNotes = computed(() => (payload.value.client_notes || []) as NoteItem[]);
 
 function syncCues() {
