@@ -495,6 +495,17 @@ def _as_seconds(value: Any, fallback: float = 2.4) -> float:
     return fallback
 
 
+def write_review_notes_file(folder: Path, notes: list[dict[str, Any]]) -> None:
+    _write(folder / "审阅意见.json", json.dumps(list(notes), ensure_ascii=False, indent=2))
+
+
+def apply_pending_review_notes(notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    pending = [item for item in notes if item.get("shot_id") and not item.get("applied")]
+    for item in pending:
+        item["applied"] = True
+    return pending
+
+
 def lock_shot_durations(payload: dict[str, Any], folder: Path) -> list[dict[str, Any]]:
     """成片时长跟确认稿和分镜。配音不能改镜头时长。"""
     shots = [dict(shot) for shot in (payload.get("storyboard") or [])]
@@ -971,12 +982,13 @@ def add_review_note(pid: str, seconds: float, text: str) -> dict[str, Any]:
         "time": round(float(seconds), 3),
         "text": note,
         "shot_id": str((shot or {}).get("id") or ""),
+        "applied": False,
     }
     notes = list(payload.get("review_notes") or [])
     notes.append(item)
     payload["review_notes"] = notes
     payload["film_confirmed"] = False
-    _write(_dir(pid) / "审阅意见.json", json.dumps(notes, ensure_ascii=False, indent=2))
+    write_review_notes_file(_dir(pid), notes)
     return _persist(row, payload, "film", "已记下修改意见")
 
 
@@ -1032,11 +1044,9 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
             }
             _persist(row, payload, "film", "镜头重做失败")
             raise RuntimeError(payload["shots"][shot_id]["error"])
-    for item in notes:
-        if item in pending:
-            item["applied"] = True
+    apply_pending_review_notes(notes)
     payload["review_notes"] = notes
-    _write(_dir(pid) / "审阅意见.json", json.dumps(notes, ensure_ascii=False, indent=2))
+    write_review_notes_file(_dir(pid), notes)
     payload["needs_recut"] = True
     payload["needs_reproofread"] = True
     payload["film_confirmed"] = False
