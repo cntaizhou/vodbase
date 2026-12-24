@@ -71,6 +71,9 @@ th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; vertical
 .cue-list { display: grid; gap: 12px; margin-top: 12px; }
 .cue-row { border: 1px solid #ece6da; border-radius: 10px; padding: 10px; }
 .cue-row input, .cue-row textarea { margin-bottom: 6px; }
+.chat-log { display: grid; gap: 8px; max-height: 320px; overflow: auto; margin: 10px 0; }
+.chat-line { border-radius: 10px; padding: 8px 10px; background: #f7f4ee; }
+.chat-line.agent { background: #e7efe9; }
 label { display: block; margin: 10px 0 6px; }
 @media (max-width: 800px) {
   .grid.six { grid-template-columns: 1fr; }

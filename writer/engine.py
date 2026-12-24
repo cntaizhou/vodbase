@@ -30,6 +30,12 @@ def method_text(kind: str) -> str:
             + "\n"
             + structure
         )
+    if kind == "graphic":
+        return (
+            "平面作品走海报或连环画。策划要写清画幅、画面主体、构图和必须出现的物件。"
+            "确认稿按画面写出看得见的内容。不要把作品类型词写进画面。纸面要求素面时不要安排字迹。\n"
+            + structure
+        )
     return drama + "\n" + write + "\n" + dialogue
 
 
@@ -55,6 +61,7 @@ def call_writer(kind: str, tier: str, stage: str, prompt: str, project_id: str) 
                     {"role": "system", "content": "你是千幕编剧。只输出用户要求的中文正文，不要解释工具名。"},
                     {"role": "user", "content": method_text(kind) + "\n\n" + prompt},
                 ],
+                timeout=180,
             )
             if model["provider"] != "unicom" and index > 0:
                 fallback_note = f"这次改用了后备模型 {model['name']}"

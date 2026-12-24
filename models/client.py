@@ -30,7 +30,7 @@ def _headers(provider: str, key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
 
-def chat(provider: str, model: dict[str, Any], messages: list[dict[str, str]], timeout: float = 90) -> dict[str, Any]:
+def chat(provider: str, model: dict[str, Any], messages: list[dict[str, Any]], timeout: float = 90) -> dict[str, Any]:
     keys = provider_keys(provider)
     if not keys:
         raise ModelCallError(f"{provider} 没有可用密钥")
@@ -59,7 +59,86 @@ def chat(provider: str, model: dict[str, Any], messages: list[dict[str, str]], t
     raise ModelCallError(last_error or "调用失败")
 
 
-def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, str]], timeout: float) -> str:
+def _message_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                parts.append(str(item.get("text") or ""))
+        return "".join(parts)
+    return str(content or "")
+
+
+def _split_data_url(url: str) -> tuple[str, str] | None:
+    value = str(url or "")
+    if not value.startswith("data:") or "," not in value:
+        return None
+    header, data = value.split(",", 1)
+    mime = header[5:].split(";")[0] or "image/png"
+    return mime, data
+
+
+def _anthropic_content(content: Any) -> Any:
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return _message_text(content)
+    parts: list[dict[str, Any]] = []
+    for item in content:
+        if isinstance(item, str):
+            if item:
+                parts.append({"type": "text", "text": item})
+            continue
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") == "image_url" or item.get("image_url"):
+            url = item.get("image_url")
+            if isinstance(url, dict):
+                url = url.get("url")
+            parsed = _split_data_url(str(url or ""))
+            if parsed:
+                mime, data = parsed
+                parts.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
+            continue
+        text = str(item.get("text") or "")
+        if text:
+            parts.append({"type": "text", "text": text})
+    return parts or ""
+
+
+def _google_parts(content: Any) -> list[dict[str, Any]]:
+    if isinstance(content, str):
+        return [{"text": content}]
+    if not isinstance(content, list):
+        return [{"text": _message_text(content)}]
+    parts: list[dict[str, Any]] = []
+    for item in content:
+        if isinstance(item, str):
+            if item:
+                parts.append({"text": item})
+            continue
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") == "image_url" or item.get("image_url"):
+            url = item.get("image_url")
+            if isinstance(url, dict):
+                url = url.get("url")
+            parsed = _split_data_url(str(url or ""))
+            if parsed:
+                mime, data = parsed
+                parts.append({"inline_data": {"mime_type": mime, "data": data}})
+            continue
+        text = str(item.get("text") or "")
+        if text:
+            parts.append({"text": text})
+    return parts or [{"text": ""}]
+
+
+def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, Any]], timeout: float) -> str:
     base = provider_base(provider).rstrip("/")
     with httpx.Client(timeout=timeout) as client:
         if provider in {"unicom", "deepseek", "volcengine", "openai"}:
@@ -77,16 +156,16 @@ def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, s
             res = client.post(url, headers=_headers(provider, key), json=payload)
             res.raise_for_status()
             data = res.json()
-            return data["choices"][0]["message"]["content"]
+            return _message_text(data["choices"][0]["message"].get("content"))
         if provider == "anthropic":
             url = base + "/v1/messages"
             system = ""
             converted = []
             for msg in messages:
                 if msg["role"] == "system":
-                    system = msg["content"]
+                    system = _message_text(msg.get("content"))
                 else:
-                    converted.append({"role": msg["role"], "content": msg["content"]})
+                    converted.append({"role": msg["role"], "content": _anthropic_content(msg.get("content"))})
             payload = {"model": call_id, "max_tokens": 4000, "system": system, "messages": converted}
             res = client.post(url, headers=_headers(provider, key), json=payload)
             res.raise_for_status()
@@ -98,9 +177,9 @@ def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, s
             system = ""
             for msg in messages:
                 if msg["role"] == "system":
-                    system = msg["content"]
+                    system = _message_text(msg.get("content"))
                 else:
-                    contents.append({"role": "user" if msg["role"] == "user" else "model", "parts": [{"text": msg["content"]}]})
+                    contents.append({"role": "user" if msg["role"] == "user" else "model", "parts": _google_parts(msg.get("content"))})
             payload: dict[str, Any] = {"contents": contents}
             if system:
                 payload["systemInstruction"] = {"parts": [{"text": system}]}

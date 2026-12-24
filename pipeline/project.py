@@ -4,7 +4,6 @@ import json
 import re
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +47,9 @@ from pipeline.onscreen import (
 from pipeline.picture import inspect_still_for_packaging
 from pipeline.picture import make_shot_still
 from pipeline.render import render_hyperframes_shot
+from pipeline.runtime import claim_run, release_run, stop_requested
 from pipeline.subtitles import build_timeline, cues_signature, save_proofread
+from pipeline.vision_review import NO_VISION_NOTE, review_project
 from pipeline.voice import dub_shots, find_voice, gpt_ready, preview_line, synthesize
 from writer.engine import call_writer
 
@@ -122,6 +123,12 @@ def _name_from_payload(pid: str, payload: dict[str, Any], fallback: str = "") ->
     return f"作品-{pid}"
 
 
+def _writer_kind(kind: str) -> str:
+    if kind in {"promo", "drama", "graphic"}:
+        return kind
+    return "drama"
+
+
 def create_project(data: dict[str, Any]) -> dict[str, Any]:
     pid = uuid.uuid4().hex[:10]
     payload_preview = {
@@ -133,8 +140,9 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
     payload = {
         "idea": data.get("idea") or "",
         "novel": data.get("novel") or "",
-        "duration": data.get("duration") or (18 if data.get("kind") == "promo" else 60),
-        "style": data.get("style") or ("写实剧情" if data.get("kind") == "drama" else "商业文字动效"),
+        "duration": data.get("duration") or (8 if data.get("kind") == "graphic" else 18 if data.get("kind") == "promo" else 60),
+        "style": data.get("style")
+        or ("写实剧情" if data.get("kind") == "drama" else "平面构图" if data.get("kind") == "graphic" else "商业文字动效"),
         "aspect": data.get("aspect") or ("9:16" if data.get("kind") == "drama" else "16:9"),
         "script_confirmed": False,
         "preview_confirmed": False,
@@ -178,15 +186,21 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
 def write_plan_and_script(pid: str) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
-    kind = "promo" if row["kind"] == "promo" else "drama"
+    kind = _writer_kind(str(row.get("kind") or "promo"))
     source = payload.get("idea") or payload.get("novel") or ""
     if not source.strip():
         raise RuntimeError("请先填写想法或导入小说")
+    kind_name = {"promo": "宣传广告", "drama": "微短剧一集", "graphic": "海报或连环画"}.get(kind, "作品")
+    if kind == "promo":
+        plan_need = "宣传广告必须包含卖点、受众、时长、必须出现的文字、创意概念、时长分配（开头吸引、展示卖点、结尾行动号召）、必须出现和禁止出现的表述。"
+    elif kind == "graphic":
+        plan_need = "这是海报或连环画，不要写成宣传广告或微短剧。必须写清画幅、画面主体、构图、必须出现的物件，以及纸面是否保持素面。试看画面不超过 1280x720。"
+    else:
+        plan_need = "微短剧必须包含分集大纲、开头钩子和结尾悬念。"
     plan_prompt = (
-        f"作品类型：{'宣传广告' if kind=='promo' else '微短剧一集'}。输入：{source}\n"
+        f"作品类型：{kind_name}。输入：{source}\n"
         f"目标时长约 {payload['duration']} 秒。风格：{payload['style']}。\n"
-        "请写出中文策划。宣传广告必须包含卖点、受众、时长、必须出现的文字、创意概念、时长分配（开头吸引、展示卖点、结尾行动号召）、必须出现和禁止出现的表述。"
-        "微短剧必须包含分集大纲、开头钩子和结尾悬念。"
+        f"请写出中文策划。{plan_need}"
     )
     plan = call_writer(kind, "试看档", "策划草稿", plan_prompt, pid)
     payload["plan"] = plan["text"]
@@ -199,6 +213,14 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             "宣传广告脚本按镜头写出画面文字、旁白和时长。必须出现的文字要原样保留。"
             "画面文字必须写完整词句，不要用分号把一个词拆开，不要漏字。例如要写湖畔，不要写成湖；畔；要写一杯清茶，不要写成一杯清。"
             "不要把「广告」或作品类型词写进画面文字。"
+        )
+    elif kind == "graphic":
+        script_prompt = (
+            "根据下面策划写出确认用海报或连环画稿。先按方法审查并改写一轮，只交一份稿。\n"
+            f"策划：\n{payload['plan']}\n输入：{source}\n"
+            "按画面写出看得见的主体、构图和物件。海报通常一张主画面，连环画按分格写。"
+            "分镜如果要茶杯，必须写清楚茶杯，不要改成圆环或色块。"
+            "画面不要出现可读文字和作品类型词。确认过的字只写在后期叠字说明里。"
         )
     else:
         script_prompt = (
@@ -320,17 +342,22 @@ def _default_shots(payload: dict[str, Any], kind: str) -> list[dict[str, Any]]:
         if len(titles) >= (6 if kind == "promo" else 24):
             break
     if len(titles) < 4:
-        titles = ["开场吸引", "展示卖点", "再说一遍利益", "行动号召"] if kind == "promo" else ["开场钩子", "人物进场", "冲突出现", "结尾悬念"]
+        if kind == "promo":
+            titles = ["开场吸引", "展示卖点", "再说一遍利益", "行动号召"]
+        elif kind == "graphic":
+            titles = ["主画面", "补充画面"]
+        else:
+            titles = ["开场钩子", "人物进场", "冲突出现", "结尾悬念"]
     shots = []
     duration = 2.4
-    limit = 8 if kind == "promo" else 24
+    limit = 4 if kind == "graphic" else 8 if kind == "promo" else 24
     for i, title in enumerate(titles[:limit], start=1):
         shots.append(
             {
                 "id": f"S{i:02d}",
                 "duration": duration,
                 "visual": title,
-                "shot_type": "文字动效" if kind == "promo" else "剧情表演",
+                "shot_type": "文字动效" if kind == "promo" else "风格化动画" if kind == "graphic" else "剧情表演",
                 "camera": "缓推",
                 "transition": "硬切",
                 "dialogue": "",
@@ -346,7 +373,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     payload = row["payload"]
     if not payload.get("script_confirmed"):
         raise RuntimeError("剧本还没有确认，后面不能正式生成")
-    kind = "promo" if row["kind"] == "promo" else "drama"
+    kind = _writer_kind(str(row.get("kind") or "promo"))
     prompt = (
         "根据已确认稿写出分镜 JSON 数组。每项包含 id, duration, visual, shot_type, camera, transition, dialogue, subtitle。"
         "shot_type 只能是：文字动效、产品展示、信息包装、片头片尾、风格化动画、剧情表演、空镜氛围、已有素材。"
@@ -354,6 +381,10 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         "dialogue 只填确认稿里的对白或旁白原文。确认稿写明无旁白或没有对白时，dialogue 必须是空字符串，不能用画面说明顶替。"
         "visual 才写画面和动效说明。"
         "普通镜头尽量不超过 3 秒。宣传广告大约 6 到 8 个镜头。微短剧一集大约 23 到 30 个镜头。"
+        "海报通常 1 到 2 个画面，连环画按分格写。分镜要茶杯时，visual 必须写出茶杯，不能改成圆环。"
+        "分镜不能丢掉确认稿里已经写明的内容。确认稿写了左格或右格的必须出现物件时，对应分镜画面必须保留这些物件。"
+        "两格连环画如果一镜画出整页，左右两格的物件都要写进这一镜，不能只写其中一格。"
+        "确认稿要求画面不要出字时，不要补标题，也不要写「千幕」。"
         "微短剧对白默认写成画外音。画面描述不要写品牌字，也不要写作品类型词。只输出 JSON。\n"
         f"确认稿：\n{payload['script']}"
     )
@@ -379,6 +410,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         dialogue = str(item.get("dialogue") or "").strip()
         item["dialogue"] = "" if is_silent(dialogue) else dialogue
         normalized.append(item)
+    normalized = keep_confirmed_script(str(payload.get("script") or ""), normalized, str(row.get("kind") or ""))
     assigned = [assign_route(shot, {"kind": row["kind"], "style": payload.get("style"), "idea": payload.get("idea")}) for shot in normalized]
     payload["storyboard"] = assigned
     folder = _dir(pid)
@@ -395,11 +427,12 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         md.append(f"- 路线：已由系统指定")
         md.append("")
     _write(folder / "分镜.md", "\n".join(md))
-    visual = (
-        "角色与场景按确认稿锁定。画面不出现品牌字和作品类型词。"
-        if row["kind"] != "promo"
-        else "角色与场景按确认稿锁定。宣传广告以品牌文字和产品卖点为主画面。出图不画品牌字，品牌名由后期叠字呈现。"
-    )
+    if row["kind"] == "promo":
+        visual = "角色与场景按确认稿锁定。宣传广告以品牌文字和产品卖点为主画面。出图不画品牌字，品牌名由后期叠字呈现。"
+    elif row["kind"] == "graphic":
+        visual = "角色与场景按确认稿锁定。海报和连环画按确认稿画出主体物件，纸面保持素面。"
+    else:
+        visual = "角色与场景按确认稿锁定。画面不出现品牌字和作品类型词。"
     _write(folder / "视觉设定.md", visual)
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
     return _persist(row, payload, "preview", "待试看")
@@ -422,13 +455,13 @@ def _aligned_shots(payload: dict[str, Any], name: str = "", kind: str = "promo")
     beat_groups: dict[int, list[int]] = {}
     for index, shot in enumerate(shots):
         duration = float(shot.get("duration") or 2.4)
-        beat = timed[index] if kind != "promo" and index < len(timed) else beat_at(beats, starts[index] + duration / 2.0)
+        beat = timed[index] if kind not in {"promo", "graphic"} and index < len(timed) else beat_at(beats, starts[index] + duration / 2.0)
         key = id(beat) if beat else -1
         beat_groups.setdefault(key, []).append(index)
     aligned = []
     for index, shot in enumerate(shots):
         duration = float(shot.get("duration") or 2.4)
-        beat = timed[index] if kind != "promo" and index < len(timed) else beat_at(beats, starts[index] + duration / 2.0)
+        beat = timed[index] if kind not in {"promo", "graphic"} and index < len(timed) else beat_at(beats, starts[index] + duration / 2.0)
         group = beat_groups.get(id(beat) if beat else -1) or [index]
         title, caption = align_shot_text(
             shot,
@@ -449,9 +482,17 @@ def _aligned_shots(payload: dict[str, Any], name: str = "", kind: str = "promo")
         shot["visual"] = visual
         if is_type_title(str(shot.get("screen_title") or "")):
             shot["screen_title"] = "" if not brand else brand
-        if kind != "promo":
+        if kind not in {"promo", "graphic"}:
             screens = [item for item in ((beat or {}).get("screens") or []) if item and not is_type_title(item)]
             shot["screen_title"] = screens[0] if screens else ""
+        if kind == "graphic":
+            from pipeline.onscreen import screen_catalog
+            from pipeline.vision_review import forbids_picture_text
+
+            screens = screen_catalog(script)
+            if forbids_picture_text(payload) or not screens:
+                shot["screen_title"] = ""
+                shot["screen_caption"] = ""
         aligned.append(shot)
     return aligned
 
@@ -460,6 +501,79 @@ def is_type_title(text: str) -> bool:
     from pipeline.onscreen import is_type_or_badge
 
     return is_type_or_badge(text)
+
+
+def _script_panel_blocks(script: str) -> list[tuple[str, str]]:
+    text = script or ""
+    labels = ("左格", "右格", "左幅", "右幅")
+    found: list[tuple[str, str]] = []
+    for label in labels:
+        match = re.search(
+            rf"{label}\s*[:：]?\s*([\s\S]*?)(?=\n(?:左格|右格|左幅|右幅|画面关系|整体)\b|$)",
+            text,
+        )
+        if match:
+            found.append((label, match.group(1)))
+    return found
+
+
+def _panel_objects(block: str) -> list[str]:
+    objects: list[str] = []
+    must = re.search(r"必须出现物件：([^\n]+)", block or "")
+    if must:
+        for part in re.split(r"[、，,]", must.group(1)):
+            item = part.strip(" 。；;")
+            if item and item not in {"浅色纸面", "浅米白纸底", "纸面"} and item not in objects:
+                objects.append(item)
+        return objects
+    subject = re.search(r"画面主体：([^\n]+)", block or "")
+    if subject:
+        item = subject.group(1).strip(" 。；;")
+        if item:
+            objects.append(item)
+            return objects
+    if "茶杯" in (block or "") or "杯子" in (block or ""):
+        objects.append("深色茶杯" if "深色" in (block or "") or "深墨" in (block or "") else "茶杯")
+    if "小山" in (block or "") or re.search(r"(?<![火])山", block or ""):
+        objects.append("小山")
+    return objects
+
+
+def keep_confirmed_script(script: str, shots: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
+    if kind != "graphic":
+        return shots
+    blocks = _script_panel_blocks(script)
+    if not blocks:
+        return shots
+    by_label = {label: _panel_objects(block) for label, block in blocks}
+    all_objects: list[str] = []
+    for objects in by_label.values():
+        for item in objects:
+            if item not in all_objects:
+                all_objects.append(item)
+    kept = []
+    for shot in shots:
+        item = dict(shot)
+        visual = str(item.get("visual") or "")
+        whole = any(word in visual for word in ("两格", "整页", "左右"))
+        if whole:
+            needed = all_objects
+        elif any(word in visual for word in ("左格", "左幅")):
+            needed = by_label.get("左格") or by_label.get("左幅") or []
+        elif any(word in visual for word in ("右格", "右幅")):
+            needed = by_label.get("右格") or by_label.get("右幅") or []
+        else:
+            needed = all_objects
+        missing = [obj for obj in needed if obj and obj not in visual]
+        if missing:
+            extra = []
+            for label, objects in by_label.items():
+                lost = [obj for obj in objects if obj in missing]
+                if lost:
+                    extra.append(f"{label}保留" + "、".join(lost))
+            item["visual"] = visual.rstrip("。") + "。" + "。".join(extra) + "。"
+        kept.append(item)
+    return kept
 
 
 def _durations_from_storyboard_md(path: Path) -> dict[str, float]:
@@ -525,12 +639,49 @@ def is_black_shot(shot: dict[str, Any], kind: str = "promo") -> bool:
     visual = str(shot.get("visual") or "")
     if visual.startswith("黑场"):
         return True
-    if kind == "promo":
+    if kind in {"promo", "graphic"}:
         return False
     shot_type = str(shot.get("shot_type") or "")
     if shot_type in {"文字动效", "片头片尾"}:
         return True
     return visual.startswith("字幕切换") or visual.startswith("片名出")
+
+
+def _package_existing_still(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
+    folder = _dir(pid)
+    shot_id = str(shot.get("id") or "S00")
+    shot_dir = folder / "shots" / shot_id
+    row = _payload(pid)
+    payload = row.get("payload") or {}
+    width, height, fps = frame_size(payload, preview)
+    output = shot_dir / ("preview.mp4" if preview else "final.mp4")
+    title = str(shot.get("screen_title") or "")
+    if row.get("kind") == "promo":
+        title = title or str(shot.get("subtitle") or shot_id)
+    if row.get("kind") == "graphic":
+        from pipeline.vision_review import forbids_picture_text
+
+        if forbids_picture_text(payload):
+            title = ""
+    seconds = float(shot.get("duration") or 2.4)
+    still = shot_dir / "still.png"
+    if not still.exists():
+        still = shot_dir / "still.jpg"
+    still_path = still if still.exists() else None
+    info = render_hyperframes_shot(
+        output,
+        title,
+        "",
+        seconds,
+        width,
+        height,
+        fps,
+        preview,
+        shot_index,
+        still_path=still_path,
+        plain=str(row.get("kind") or "promo") != "promo",
+    )
+    return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
 
 
 def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int = 0) -> dict[str, Any]:
@@ -545,6 +696,11 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     title = str(shot.get("screen_title") or "")
     if row.get("kind") == "promo":
         title = title or str(shot.get("subtitle") or shot_id)
+    if row.get("kind") == "graphic":
+        from pipeline.vision_review import forbids_picture_text
+
+        if forbids_picture_text(payload):
+            title = ""
     subtitle = ""
     seconds = float(shot.get("duration") or 2.4)
     route = shot.get("route")
@@ -570,7 +726,7 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
                 aspect=str(payload.get("aspect") or "16:9"),
             )
             still_path = still["path"]
-            inspect_still_for_packaging(Path(still_path), vertical=height > width)
+            inspect_still_for_packaging(Path(still_path), vertical=height > width, preview=preview)
             still_model = still["model"]
             still_call = still["call_id"]
             still_name = str(Path(still["path"]).name)
@@ -596,6 +752,14 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
 
 
 def render_shots(pid: str, preview: bool) -> dict[str, Any]:
+    claim_run(pid, "preview" if preview else "generate")
+    try:
+        return _render_shots_inner(pid, preview)
+    finally:
+        release_run(pid)
+
+
+def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
     if not payload.get("script_confirmed"):
@@ -643,35 +807,56 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
                 stored["shots"] = payload["shots"]
                 _persist(current, stored, "preview" if preview else "generate", "正在做出试看" if preview else "正在正式生成")
 
+    resume = bool(payload.get("stopped"))
     for shot in shots:
+        existing = payload["shots"].get(shot["id"]) or {}
+        clip_name = existing.get("file") or f"shots/{shot['id']}/{'preview.mp4' if preview else 'final.mp4'}"
+        keep = resume and existing.get("status") == "完成" and (folder / clip_name).exists()
+        if keep:
+            continue
         mark(shot["id"], status="排队", progress=5, route=shot.get("route"), reason=shot.get("route_reason"), error="")
 
     results = []
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future_map = {}
-        for index, shot in enumerate(shots):
-            mark(shot["id"], status="生成中", progress=20, error="")
-            future_map[pool.submit(_render_one, pid, shot, preview, index)] = shot["id"]
-        for future in as_completed(future_map):
-            shot_id = future_map[future]
-            result = future.result()
-            if result.get("ok"):
-                info = result.get("info") or {}
-                mark(
-                    shot_id,
-                    status="完成",
-                    progress=100,
-                    file=result["file"],
-                    error="",
-                    route=info.get("route") or "HyperFrames",
-                    engine=info.get("engine") or "HyperFrames 命令行",
-                    fallback="",
-                    image_model=info.get("image_model") or "",
-                    image_call_id=info.get("image_call_id") or "",
-                )
-            else:
-                mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
-            results.append(result)
+    stopped = False
+    for index, shot in enumerate(shots):
+        existing = payload["shots"].get(shot["id"]) or {}
+        clip_name = existing.get("file") or f"shots/{shot['id']}/{'preview.mp4' if preview else 'final.mp4'}"
+        if resume and existing.get("status") == "完成" and (folder / clip_name).exists():
+            results.append({"id": shot["id"], "ok": True, "file": clip_name, "info": existing})
+            continue
+        if stop_requested(pid):
+            stopped = True
+            mark(shot["id"], status="已叫停", progress=0, error="")
+            break
+        mark(shot["id"], status="生成中", progress=20, error="")
+        result = _render_one(pid, shot, preview, index)
+        shot_id = shot["id"]
+        if result.get("ok"):
+            info = result.get("info") or {}
+            mark(
+                shot_id,
+                status="完成",
+                progress=100,
+                file=result["file"],
+                error="",
+                route=info.get("route") or "HyperFrames",
+                engine=info.get("engine") or "HyperFrames 命令行",
+                fallback="",
+                image_model=info.get("image_model") or "",
+                image_call_id=info.get("image_call_id") or "",
+            )
+        else:
+            mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
+        results.append(result)
+        if stop_requested(pid):
+            stopped = True
+            break
+
+    if stopped:
+        payload["last_error"] = ""
+        payload["stopped"] = True
+        _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+        return _persist(row, payload, "preview" if preview else "generate", "已叫停，已完成的镜头保留")
 
     clips = []
     folder = _dir(pid)
@@ -693,8 +878,12 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
     if preview:
         payload["preview_file"] = "preview.mp4"
         payload["preview_confirmed"] = False
+        payload["stopped"] = False
         payload["last_error"] = ""
         status, step = "待确认预览", "preview"
+        payload.update(_apply_vision_review(pid, payload, preview=True, row=row))
+        status = payload.get("vision_status") or status
+        _reconcat_shots(pid, payload, shots, preview=True)
     else:
         old_film = folder / "final.mp4"
         if old_film.exists():
@@ -709,12 +898,88 @@ def render_shots(pid: str, preview: bool) -> dict[str, Any]:
         payload["subtitles_burned"] = False
         payload["proofread_done"] = False
         payload["voice_status"] = gpt_ready()
+        payload["stopped"] = False
         payload["last_error"] = ""
         status, step = "待试听配音", "generate"
+        payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
+        status = payload.get("vision_status") or status
+        _reconcat_shots(pid, payload, shots, preview=False)
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
     _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
     _write(folder / "剪辑单.md", "按分镜顺序拼接镜头。正式成片还要配音和字幕。\n")
     return _persist(row, payload, step, status)
+
+
+def _reconcat_shots(pid: str, payload: dict[str, Any], shots: list[dict[str, Any]], preview: bool) -> None:
+    folder = _dir(pid)
+    clips = []
+    for shot in shots:
+        item = payload["shots"].get(shot["id"]) or {}
+        name = item.get("file") or f"shots/{shot['id']}/{'preview.mp4' if preview else 'final.mp4'}"
+        path = folder / name
+        if path.exists():
+            clips.append(path)
+    if not clips:
+        return
+    assembled = folder / ("preview.mp4" if preview else "画面.mp4")
+    width, height, fps = frame_size(payload, preview)
+    concat_clips(clips, assembled, fps=fps, width=width, height=height)
+
+
+def _apply_vision_review(pid: str, payload: dict[str, Any], preview: bool, row: dict[str, Any]) -> dict[str, Any]:
+    kind = str(row.get("kind") or "promo")
+    width, height, _fps = frame_size(payload, preview)
+
+    def remake(project_id: str, shot: dict[str, Any], is_preview: bool) -> None:
+        order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+        shot_id = str(shot.get("id") or "")
+        index = order.index(shot_id) if shot_id in order else 0
+        result = _render_one(project_id, shot, is_preview, index)
+        if not result.get("ok"):
+            raise RuntimeError(result.get("error") or "这个镜头没有重做完成")
+
+    def rerender(project_id: str, shot: dict[str, Any], is_preview: bool) -> None:
+        order = [str(item.get("id") or "") for item in (payload.get("storyboard") or [])]
+        shot_id = str(shot.get("id") or "")
+        index = order.index(shot_id) if shot_id in order else 0
+        result = _package_existing_still(project_id, shot, is_preview, index)
+        if not result.get("ok"):
+            raise RuntimeError("这个镜头没有重新包装完成")
+
+    from pipeline.vision_review import vision_applies
+
+    if not vision_applies(kind):
+        payload["vision_note"] = "这类作品这一期不做看图校对。"
+        payload["vision_skipped"] = True
+        return {
+            "vision_note": payload["vision_note"],
+            "vision_skipped": True,
+        }
+    summary = review_project(
+        pid,
+        payload,
+        preview=preview,
+        remake=remake,
+        rerender=rerender,
+        kind=kind,
+        vertical=height > width,
+        is_black=is_black_shot,
+    )
+    note = summary.get("note") or ""
+    if summary.get("skipped"):
+        note = NO_VISION_NOTE
+    payload["vision_review"] = summary
+    payload["vision_note"] = note
+    payload["vision_skipped"] = bool(summary.get("skipped"))
+    payload["vision_status"] = "待确认预览" if preview else "待试听配音"
+    if note:
+        payload["vision_status"] = (("待确认预览。") if preview else "待试听配音。") + note
+    return {
+        "vision_review": summary,
+        "vision_note": note,
+        "vision_skipped": bool(summary.get("skipped")),
+        "vision_status": payload["vision_status"],
+    }
 
 
 def confirm_preview(pid: str) -> dict[str, Any]:
@@ -1053,6 +1318,7 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
     payload["film_file"] = ""
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
+    payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     return _persist(row, payload, "film", "已重做指出的镜头，还要重新粗剪和校对")
 
 
@@ -1104,6 +1370,7 @@ def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:
     payload["film_file"] = ""
     payload["subtitles_burned"] = False
     payload["proofread_done"] = False
+    payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     return _persist(row, payload, "film", "已局部改图，还要重新粗剪和校对")
 
@@ -1332,7 +1599,35 @@ def project_view(pid: str) -> dict[str, Any]:
     }
     data["voice_status"] = gpt_ready()
     data["job"] = JOBS.get(pid) or {"shots": row["payload"].get("shots") or {}}
+    from app.db import list_ops, list_vision_reviews
+    from pipeline.runtime import run_status
+
+    data["ops"] = list_ops(pid, 20)
+    data["vision_reviews"] = list_vision_reviews(pid, 40)
+    data["run"] = run_status(pid)
+    if not payload.get("vision_review"):
+        loaded = _load_vision_files(pid)
+        if loaded:
+            payload["vision_review"] = loaded
+            payload["vision_note"] = payload.get("vision_note") or loaded.get("note") or "看图校对已留下记录。"
+            data["payload"] = payload
+            save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
     return data
+
+
+def _load_vision_files(pid: str) -> dict[str, Any] | None:
+    folder = _dir(pid)
+    for name in ("校对记录-正式.json", "校对记录-试看.json"):
+        path = folder / name
+        if not path.exists():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and data.get("shots"):
+            return data
+    return None
 
 
 def all_projects() -> list[dict[str, Any]]:

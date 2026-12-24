@@ -39,7 +39,7 @@ def assign_route(shot: dict[str, Any], project: dict[str, Any]) -> dict[str, Any
         route, reason, backup = "AI 生图生视频", "其他作品未命中规则时的默认路线", "首帧加缓慢推拉"
 
     # 宣传广告和微短剧这一期都用已接通的出图加包装路线做出画面，不把未跑通的视频路线标成已用上。
-    if work in {"promo", "drama"} and route != "已有素材":
+    if work in {"promo", "drama", "graphic"} and route != "已有素材":
         if route != PHASE1_PICTURE_ROUTE:
             reason = f"这一期画面先出静帧再包装。原调度指向 {route}，本镜头改由已接通路线做出画面"
         route = PHASE1_PICTURE_ROUTE

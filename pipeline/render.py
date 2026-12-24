@@ -154,7 +154,7 @@ def _copy_runtime(shot_dir: Path) -> None:
     shutil.copy2(bold_font_path(), shot_dir / "SourceHanSansCN-Bold.otf")
 
 
-def _place_still(shot_dir: Path, still_path: Path | None, width: int, height: int) -> str:
+def _place_still(shot_dir: Path, still_path: Path | None, width: int, height: int, preview: bool = False) -> str:
     if not still_path:
         return ""
     source = Path(still_path)
@@ -162,7 +162,7 @@ def _place_still(shot_dir: Path, still_path: Path | None, width: int, height: in
         raise RuntimeError("这个镜头的出图文件不完整，没有做成画面")
     from pipeline.picture import inspect_still_for_packaging
 
-    inspect_still_for_packaging(source, vertical=height > width)
+    inspect_still_for_packaging(source, vertical=height > width, preview=preview)
     suffix = source.suffix.lower() if source.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
     name = f"still{suffix}"
     dest = shot_dir / name
@@ -181,10 +181,11 @@ def write_composition(
     shot_index: int,
     still_path: Path | None = None,
     plain: bool = False,
+    preview: bool = False,
 ) -> Path:
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
-    still_name = _place_still(shot_dir, still_path, width, height)
+    still_name = _place_still(shot_dir, still_path, width, height, preview=preview)
     bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
     if still_name:
         ink = "#f7f3ea"
@@ -311,7 +312,7 @@ def render_hyperframes_shot(
     plain: bool = False,
 ) -> dict[str, Any]:
     shot_dir = output.parent
-    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path, plain=plain)
+    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path, plain=plain, preview=preview)
     npx = which_tool("npx") or which_tool("npx.cmd") or "npx"
     quality = "draft" if preview else "standard"
     cmd = [

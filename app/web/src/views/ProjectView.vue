@@ -1,5 +1,20 @@
 <template>
   <main class="page" v-if="project">
+    <AgentChat :project-id="String(route.params.id)" @updated="() => load(true)" />
+    <section class="card" v-if="payload.vision_note || visionReviews.length">
+      <h2>看图校对</h2>
+      <p class="muted">{{ payload.vision_note || "校对记录可以查看，不要求你处理。" }}</p>
+      <div v-for="shot in visionShots" :key="'shot-' + shot.shot_id" class="muted">
+        <div>镜头 {{ shot.shot_id }}：{{ shot.note || (shot.ok ? "看图校对通过。" : "还有剩下的问题。") }}</div>
+        <div v-for="(issue, index) in shot.remaining || []" :key="shot.shot_id + '-' + index">
+          剩下的问题原文：{{ issue.detail || issue }}
+        </div>
+      </div>
+      <div v-for="item in visionReviews" :key="item.id" class="muted">
+        {{ item.created_at }} · 镜头 {{ item.shot_id || "全部" }} · {{ item.summary }}
+        <span v-if="item.skipped"> · 没有做画面内容校对</span>
+      </div>
+    </section>
     <section class="card">
       <div class="banner">
         <div>现在在：{{ stepText }}</div>
@@ -22,7 +37,7 @@
 
     <section class="card">
       <h2>确认剧本</h2>
-      <p v-if="!payload.script_confirmed && payload.script" class="muted">回改后要重新确认剧本。确认前不能正式生成。</p>
+      <p v-if="!payload.script_confirmed && payload.script" class="muted">{{ scriptConfirmHint }}</p>
       <textarea v-model="script" rows="14" @input="dirty = true"></textarea>
       <p v-if="payload.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ payload.spoken_seconds }} 秒。目标时长 {{ payload.duration }} 秒。系统不编造语速。</p>
       <div class="row" style="margin-top: 10px">
@@ -170,6 +185,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api/client";
+import AgentChat from "../components/AgentChat.vue";
 
 type Project = {
   id: string;
@@ -178,6 +194,7 @@ type Project = {
   payload: Record<string, unknown>;
   files: Record<string, string>;
   voice_status?: { ready?: boolean; reason?: string };
+  vision_reviews?: { id: number; created_at: string; shot_id: string; summary: string; skipped?: number }[];
 };
 
 type NoteItem = { time?: number; text: string; shot_id?: string; applied?: boolean };
@@ -216,8 +233,15 @@ const stepText = computed(() => {
   };
   return map[project.value?.step || ""] || project.value?.step || "";
 });
+const needsReconfirm = computed(() => (project.value?.status || "") === "待重新确认剧本");
+const scriptConfirmHint = computed(() =>
+  needsReconfirm.value ? "回改后要重新确认剧本。确认前不能正式生成。" : "请确认眼前这份剧本。确认前不能正式生成。"
+);
 const userNeed = computed(() => {
-  if (!payload.value.script_confirmed) return payload.value.script ? "回改后重新确认剧本" : "看一遍剧本，可以改字，满意后点确认剧本";
+  if (!payload.value.script_confirmed) {
+    if (!payload.value.script) return "看一遍剧本，可以改字，满意后点确认剧本";
+    return needsReconfirm.value ? "回改后重新确认剧本" : "确认眼前这份剧本";
+  }
   if (payload.value.needs_recut) return "重新粗剪，然后重做字幕并再校对";
   if (payload.value.needs_reproofread) return "重做字幕时间轴并再校对";
   if (!payload.value.preview_confirmed) return "看试看画面，满意后点确认预览";
@@ -254,6 +278,16 @@ const riskNotes = computed(() => (payload.value.risk_notes || []) as string[]);
 const reviewNotes = computed(() => (payload.value.review_notes || []) as NoteItem[]);
 const pendingReviewNotes = computed(() => reviewNotes.value.filter((item) => item.shot_id && !item.applied));
 const clientNotes = computed(() => (payload.value.client_notes || []) as NoteItem[]);
+const visionReviews = computed(() => project.value?.vision_reviews || []);
+const visionShots = computed(
+  () =>
+    (payload.value.vision_review?.shots || []) as {
+      shot_id: string;
+      ok?: boolean;
+      note?: string;
+      remaining?: { detail?: string }[];
+    }[],
+);
 
 function syncCues() {
   cueDraft.value = (subtitleCues.value as { start: number; end: number; text: string }[]).map((cue) => ({

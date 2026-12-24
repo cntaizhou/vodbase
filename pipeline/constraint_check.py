@@ -64,17 +64,17 @@ def _ok(name: str, passed: bool, detail: str) -> dict[str, Any]:
     return {"name": name, "ok": passed, "detail": detail}
 
 
-def _expect_reject(path: Path, vertical: bool) -> tuple[bool, str]:
+def _expect_reject(path: Path, vertical: bool, preview: bool = False) -> tuple[bool, str]:
     try:
-        inspect_still_for_packaging(path, vertical)
+        inspect_still_for_packaging(path, vertical, preview=preview)
     except RuntimeError as exc:
         return True, str(exc)
     return False, "没有拦住，画面进入了包装"
 
 
-def _expect_pass(path: Path, vertical: bool) -> tuple[bool, str]:
+def _expect_pass(path: Path, vertical: bool, preview: bool = False) -> tuple[bool, str]:
     try:
-        inspect_still_for_packaging(path, vertical)
+        inspect_still_for_packaging(path, vertical, preview=preview)
     except RuntimeError as exc:
         return False, str(exc)
     return True, "通过"
@@ -159,9 +159,9 @@ def run_check() -> dict[str, Any]:
         )
     )
 
-    results.append(_ok("竖屏预览尺寸", request_still_size("9:16", True) == "800x1424", request_still_size("9:16", True)))
+    results.append(_ok("竖屏预览尺寸", request_still_size("9:16", True) == "405x720", request_still_size("9:16", True)))
     results.append(_ok("竖屏正式尺寸", request_still_size("9:16", False) == "1080x1920", request_still_size("9:16", False)))
-    results.append(_ok("横屏预览尺寸", request_still_size("16:9", True) == "1424x800", request_still_size("16:9", True)))
+    results.append(_ok("横屏预览尺寸", request_still_size("16:9", True) == "1280x720", request_still_size("16:9", True)))
     results.append(_ok("横屏正式尺寸", request_still_size("16:9", False) == "1920x1080", request_still_size("16:9", False)))
     results.append(_ok("竖屏成片画幅", frame_size({"aspect": "9:16"}, False)[:2] == (1080, 1920), str(frame_size({"aspect": "9:16"}, False))))
     results.append(_ok("横屏成片画幅", frame_size({"aspect": "16:9"}, False)[:2] == (1920, 1080), str(frame_size({"aspect": "16:9"}, False))))
@@ -435,6 +435,398 @@ def run_check() -> dict[str, Any]:
                 f"{after['phase4']['bytes']} {after['phase4']['sha256']}",
             )
         )
+    from models.store import pick_vision_models
+    from pipeline.agent import prepare_attachments
+    from pipeline.project import _apply_vision_review
+    from pipeline.vision_review import BLOCKED_VISION, MAX_ROUNDS, judge_ok, pick_vision_model, vision_applies
+
+    preview_vision = pick_vision_model(True)
+    final_vision = pick_vision_model(False)
+    blocked = [m["id"] for m in pick_vision_models("试看档") + pick_vision_models("成片档") if m["id"] in BLOCKED_VISION]
+    results.append(_ok("看图不用 deepseek-v4-pro", not blocked and (not preview_vision or preview_vision["id"] != "deepseek-v4-pro") and (not final_vision or final_vision["id"] != "deepseek-v4-pro"), f"试看 {preview_vision and preview_vision['id']} 成片 {final_vision and final_vision['id']}"))
+    results.append(_ok("同一镜头最多修正复核 2 轮", MAX_ROUNDS == 2, str(MAX_ROUNDS)))
+    results.append(
+        _ok(
+            "看图判定不合格就不能当通过",
+            judge_ok(True, [], [])
+            and not judge_ok(True, [{"kind": "content", "detail": "缺纸面"}], [])
+            and not judge_ok(False, [], [])
+            and not judge_ok(True, [], [{"kind": "black", "detail": "黑帧"}]),
+            "ok 必须同时满足模型通过、没有问题、本机检查通过",
+        )
+    )
+    prepared = prepare_attachments(
+        [
+            {"name": "参考.png", "image": "data:image/png;base64,AAAA", "text": ""},
+            {"name": "剧本片段.md", "text": "湖畔茶广告必须出现素面纸。", "image": ""},
+            {"name": "小说.txt", "text": "雨夜里，店员把一杯热茶放到窗边。", "image": ""},
+        ]
+    )
+    results.append(
+        _ok(
+            "附图和剧本小说附件会真正带上内容",
+            len(prepared["images"]) == 1
+            and prepared["images"][0]["image"].startswith("data:image")
+            and any("素面纸" in item["text"] for item in prepared["texts"])
+            and any("窗边" in item["text"] for item in prepared["texts"]),
+            json.dumps({"images": len(prepared["images"]), "texts": [item["name"] for item in prepared["texts"]]}, ensure_ascii=False),
+        )
+    )
+    chat_src = (ROOT / "app" / "web" / "src" / "components" / "AgentChat.vue").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "对话附图会送出图片数据",
+            "toDataURL" in chat_src and "image" in chat_src and "用户附了一张图片" not in chat_src and "1280" in chat_src and "720" in chat_src,
+            "前端把图片压到 720p 及以下再发给陈景天",
+        )
+    )
+    agent_src = (ROOT / "pipeline" / "agent.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "陈景天会读附件正文并把附图交给看图",
+            "prepare_attachments" in agent_src and "describe_images" in agent_src and "附图内容" in agent_src,
+            "对话处理会读附件正文并调用看图",
+        )
+    )
+    results.append(
+        _ok(
+            "海报和连环画也会走看图校对",
+            vision_applies("graphic") and vision_applies("promo") and vision_applies("drama") and not vision_applies("audio"),
+            "graphic / promo / drama 会校对",
+        )
+    )
+    apply_src = (ROOT / "pipeline" / "project.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "出图后按作品类型决定是否看图",
+            "vision_applies(kind)" in apply_src and _apply_vision_review.__name__ == "_apply_vision_review",
+            "预览、正式生成和重做都会进入看图校对",
+        )
+    )
+    shot3 = json.loads((_project("a9f2b69abf") / "校对记录-正式.json").read_text(encoding="utf-8"))
+    shot3_item = next(item for item in shot3.get("shots") or [] if str(item.get("shot_id")) == "3")
+    results.append(
+        _ok(
+            "正式镜头3仍记下剩余问题且没有当成通过",
+            shot3_item.get("ok") is False
+            and bool(shot3_item.get("remaining"))
+            and "素净无字纸面" in str(shot3_item.get("note") or "")
+            and "静帧" in str(shot3_item.get("note") or "")
+            and "包装画面" in str(shot3_item.get("note") or ""),
+            str(shot3_item.get("note") or ""),
+        )
+    )
+    from pipeline.agent import _kind_from_text, is_production_habit, wants_script_edit
+    from pipeline.capabilities import scan_capabilities
+    from pipeline.project import project_view
+    from pipeline.vision_review import _local_issues
+    from models.client import _anthropic_content, _google_parts
+    from app.db import list_habits
+
+    results.append(
+        _ok(
+            "海报和连环画不会落到宣传广告",
+            _kind_from_text("做一张海报，浅色纸面中间一只茶杯") == ("graphic", "海报")
+            and _kind_from_text("做一页连环画")[0] == "graphic"
+            and _kind_from_text("做一条宣传广告")[0] == "promo",
+            str(_kind_from_text("做一张海报，浅色纸面中间一只茶杯")),
+        )
+    )
+    create_src = (ROOT / "app" / "web" / "src" / "views" / "CreateView.vue").read_text(encoding="utf-8")
+    types_src = (ROOT / "app" / "server.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "创建页可以进入海报和连环画",
+            'typeId.value === "graphic"' in create_src and '"id": "graphic"' in types_src and '"phase1": True' in types_src,
+            "创建页和作品类型都允许平面作品",
+        )
+    )
+    from pipeline.vision_review import fit_test_frame
+
+    check_dir = Path(tempfile.mkdtemp(prefix="qianmu-vision-"))
+    shot2_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "2" / "still.png", check_dir / "shot2-720.png")
+    graphic_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "1" / "still.png", check_dir / "graphic-720.png")
+    graphic2_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "2" / "still.png", check_dir / "graphic2-720.png")
+    shot1_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "1" / "still.png", check_dir / "shot1-720.png")
+    paper_issues = _local_issues(
+        shot2_720,
+        {"visual": "热气在纸面上逐笔舒展，纸面质感清晰"},
+        False,
+        False,
+        {"script": "纸面保持素净无字"},
+        "promo",
+    )
+    results.append(
+        _ok(
+            "纸面有痕迹时本机检查不能当成通过",
+            bool(paper_issues) and not judge_ok(True, [], paper_issues) and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
+            "；".join(str(item.get("detail") or "") for item in paper_issues),
+        )
+    )
+    cup_issues = _local_issues(
+        graphic_720,
+        {"visual": "横版海报，浅色纸面，中间一只深色茶杯，没有字。"},
+        False,
+        False,
+        {},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "分镜要茶杯时圆环不能当成通过",
+            bool(cup_issues) and not judge_ok(True, [], cup_issues) and any("茶杯" in str(item.get("detail") or "") for item in cup_issues),
+            "；".join(str(item.get("detail") or "") for item in cup_issues),
+        )
+    )
+    graphic_view = project_view("8d569dc3a8")
+    graphic_review = (graphic_view.get("payload") or {}).get("vision_review") or {}
+    graphic_shot2 = next((item for item in graphic_review.get("shots") or [] if str(item.get("shot_id")) == "2"), {})
+    remaining_text = "；".join(str(item.get("detail") or item) for item in (graphic_shot2.get("remaining") or []))
+    results.append(
+        _ok(
+            "平面作品剩下问题原文写进作品记录",
+            bool(graphic_review) and graphic_shot2.get("ok") is False and "茶杯" in remaining_text,
+            remaining_text or str(graphic_shot2.get("note") or ""),
+        )
+    )
+    circle_issues = _local_issues(
+        graphic2_720,
+        {"visual": "左格茶杯，右格小山。"},
+        False,
+        False,
+        {"script": "画面不要出字。纸面保持素面。"},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "画面里的圆不能当成纸面痕迹",
+            not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in circle_issues),
+            "；".join(str(item.get("detail") or "") for item in circle_issues) or "没有纸面痕迹",
+        )
+    )
+    results.append(
+        _ok(
+            "平面作品镜头2剩下问题不再写假的纸面痕迹",
+            "纸面有字迹或浅淡痕迹" not in remaining_text and "纸面有字迹或浅淡痕迹" not in str(graphic_shot2.get("note") or ""),
+            remaining_text or str(graphic_shot2.get("note") or ""),
+        )
+    )
+    shot1_issues = _local_issues(
+        shot1_720,
+        {"visual": "窗边木桌，自然光斜落，一杯热茶静置，杯口升起一缕白气；旁边纸面素净无字"},
+        False,
+        False,
+        {"script": "纸面保持素净无字"},
+        "promo",
+    )
+    results.append(
+        _ok(
+            "浅淡痕迹和印刷字迹仍要拦住",
+            bool(shot1_issues)
+            and bool(paper_issues)
+            and any("纸面" in str(item.get("detail") or "") for item in shot1_issues)
+            and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
+            "镜头1：" + "；".join(str(item.get("detail") or "") for item in shot1_issues),
+        )
+    )
+    look_sentence = "请只根据附图说明画面里有什么。不要改这部连环画。"
+    results.append(
+        _ok(
+            "否定句和只看图的句子不能改剧本",
+            not wants_script_edit(look_sentence)
+            and not wants_script_edit("不要改这部连环画")
+            and wants_script_edit("把旁白改成湖畔茶")
+            and wants_script_edit("修改剧本，纸面保持素面"),
+            look_sentence,
+        )
+    )
+    restored = project_view("c9d1a70bbb")
+    restored_payload = restored.get("payload") or {}
+    restored_script = str(restored_payload.get("script") or "")
+    results.append(
+        _ok(
+            "连环画确认稿已恢复且停在待确认剧本",
+            restored.get("status") == "待确认剧本"
+            and restored_payload.get("script_confirmed") is False
+            and "茶杯" in restored_script
+            and "小山" in restored_script
+            and "五角星" not in restored_script,
+            f"{restored.get('status')} {restored_script[:40].replace(chr(10), ' ')}",
+        )
+    )
+    formal = json.loads((_project("a9f2b69abf") / "校对记录-正式.json").read_text(encoding="utf-8"))
+    formal_shots = {str(item.get("shot_id")): item for item in formal.get("shots") or []}
+    a9_view = project_view("a9f2b69abf")
+    a9_review = ((a9_view.get("payload") or {}).get("vision_review") or {})
+    a9_shots = {str(item.get("shot_id")): item for item in a9_review.get("shots") or []}
+    results.append(
+        _ok(
+            "正式镜头1和镜头2不能再标成通过",
+            a9_shots.get("1", {}).get("ok") is False
+            and a9_shots.get("2", {}).get("ok") is False
+            and formal_shots.get("1", {}).get("ok") is False
+            and formal_shots.get("2", {}).get("ok") is False
+            and "通过" not in str(a9_shots.get("1", {}).get("note") or "")
+            and "通过" not in str(a9_shots.get("2", {}).get("note") or "")
+            and a9_view.get("status") == "待确认成片"
+            and (a9_view.get("payload") or {}).get("film_confirmed") is False,
+            f"镜头1 {a9_shots.get('1', {}).get('note')} 镜头2 {a9_shots.get('2', {}).get('note')}",
+        )
+    )
+    habits = [str(item.get("pattern") or "") for item in list_habits()]
+    results.append(
+        _ok(
+            "习惯不把能做什么和就按这个做记下来",
+            not is_production_habit("能做什么")
+            and not is_production_habit("就按这个做")
+            and is_production_habit("纸面保持素面")
+            and is_production_habit("画面不要出字")
+            and not is_production_habit(look_sentence)
+            and not is_production_habit("请说明这张附图里有什么。")
+            and "能做什么" not in habits
+            and "就按这个做" not in habits,
+            "、".join(habits) or "没有列出指令习惯",
+        )
+    )
+    results.append(
+        _ok(
+            "创建页时长上下限可用",
+            'min="6"' in create_src and 'max="180"' in create_src and 'max="0"' not in create_src,
+            "时长框最小 6 秒，最大 180 秒",
+        )
+    )
+    names = [str(item.get("name") or "") for item in scan_capabilities(force=True).get("items") or []]
+    results.append(
+        _ok(
+            "能力清单技能名不会是 ---",
+            bool(names) and all(name.strip() and name.strip("-") and name.strip() != "---" for name in names),
+            f"{len(names)} 项",
+        )
+    )
+    sample = [
+        {"type": "text", "text": "请看这张图"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+    ]
+    anthropic_parts = _anthropic_content(sample)
+    google_parts = _google_parts(sample)
+    results.append(
+        _ok(
+            "Anthropic 和 Google 对话会保留附图",
+            isinstance(anthropic_parts, list)
+            and any(item.get("type") == "image" for item in anthropic_parts)
+            and any("inline_data" in item for item in google_parts),
+            "附图会转成对应接口的图片字段",
+        )
+    )
+    vision_src = (ROOT / "pipeline" / "vision_review.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "剩下问题按实际看过的图分开记",
+            "包装画面" in vision_src and "要同时对照确认稿和分镜" in vision_src and "自动修正还没有做成" in vision_src,
+            "静帧和包装画面分开校对，提前结束写实际轮数",
+        )
+    )
+    oversized = Path(tempfile.mkdtemp(prefix="qianmu-preview-")) / "oversize.png"
+    Image.new("RGB", (1424, 800), (245, 240, 230)).save(oversized)
+    rejected, detail = _expect_reject(oversized, False, preview=True)
+    results.append(_ok("试看画面超过 1280×720 要拦住", rejected and "1280" in detail, detail))
+    upright_land = _project("e929c30ed2") / "shots" / "1" / "still.png"
+    passed, detail = _expect_pass(upright_land, False, preview=False)
+    results.append(_ok("横屏正立图不能当成没有正立", passed, detail))
+    e929_local = _local_issues(
+        upright_land,
+        {"visual": "浅米白纸底，左格深色茶杯"},
+        False,
+        False,
+        {"script": (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8")},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "浅米白纸面看不到字迹时不能写成纸面有痕迹",
+            not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in e929_local),
+            "；".join(str(item.get("detail") or "") for item in e929_local) or "没有纸面痕迹",
+        )
+    )
+    poster_still = _project("71d992070b") / "shots" / "1" / "still.png"
+    poster_local = _local_issues(
+        poster_still,
+        {"visual": "横版海报，浅色纸面，中间一只深色茶杯。纸面素净。"},
+        False,
+        False,
+        {"script": (_project("71d992070b") / "剧本.md").read_text(encoding="utf-8")},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "干净浅色海报纸面不能写成纸面有痕迹",
+            poster_still.exists()
+            and not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in poster_local),
+            "；".join(str(item.get("detail") or "") for item in poster_local) or "没有纸面痕迹",
+        )
+    )
+    from pipeline.project import keep_confirmed_script
+
+    dropped = keep_confirmed_script(
+        (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8"),
+        [{"id": "1", "visual": "浅米白纸底，整页左右两格等宽。左格内，深色茶杯。"}],
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "分镜要保留确认稿右格小山",
+            "小山" in str(dropped[0].get("visual") or ""),
+            str(dropped[0].get("visual") or ""),
+        )
+    )
+    view_src = (ROOT / "app" / "web" / "src" / "views" / "ProjectView.vue").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "第一次待确认剧本不能写成回改后重新确认",
+            "确认眼前这份剧本" in view_src and "待重新确认剧本" in view_src,
+            "页面按待确认和待重新确认分开提示",
+        )
+    )
+    from pipeline.capabilities import named_capability_reply
+
+    trial_dir = ROOT / "skills" / "window-note-trial"
+    trial_dir.mkdir(parents=True, exist_ok=True)
+    (trial_dir / "SKILL.md").write_text(
+        "---\nname: 窗边便签试读\n---\n\n# 窗边便签试读\n\n能做什么：读窗边便签上的字，并说明便签适合贴在窗边做什么。\n适合：对话里按名字询问这份说明。\n限制：不能改作品，也不能绕开确认。\n",
+        encoding="utf-8",
+    )
+    try:
+        named = named_capability_reply("窗边便签试读这个技能是做什么的？请按技能说明回答。") or ""
+        results.append(
+            _ok(
+                "按技能名能读到新放入的说明",
+                "窗边便签试读" in named and "窗边便签" in named and "没有" not in named[:12],
+                named[:180],
+            )
+        )
+    finally:
+        (trial_dir / "SKILL.md").unlink(missing_ok=True)
+        trial_dir.rmdir()
+    e929_view = project_view("e929c30ed2")
+    e929_review = ((e929_view.get("payload") or {}).get("vision_review") or {})
+    e929_text = "；".join(
+        str(item.get("detail") or item)
+        for shot in e929_review.get("shots") or []
+        for item in (shot.get("remaining") or [])
+    )
+    results.append(
+        _ok(
+            "连环画试看剩下问题写出右格没山和额外标题",
+            str(e929_view.get("status") or "").startswith("待确认预览")
+            and (e929_view.get("payload") or {}).get("preview_confirmed") is False
+            and "山" in e929_text
+            and "千幕" in e929_text
+            and "纸面有字迹或浅淡痕迹" not in e929_text
+            and "没有正立" not in e929_text,
+            e929_text or str(e929_review),
+        )
+    )
+
     failed = [item for item in results if not item["ok"]]
     return {
         "ok": not failed,

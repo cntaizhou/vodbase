@@ -48,10 +48,18 @@ def is_vertical_aspect(aspect: str) -> bool:
     return str(aspect or "").replace("：", ":") in {"9:16", "9/16"}
 
 
+PREVIEW_MAX_WIDTH = 1280
+PREVIEW_MAX_HEIGHT = 720
+
+
 def request_still_size(aspect: str, preview: bool) -> str:
     if is_vertical_aspect(aspect):
-        return "800x1424" if preview else "1080x1920"
-    return "1424x800" if preview else "1920x1080"
+        return "405x720" if preview else "1080x1920"
+    return "1280x720" if preview else "1920x1080"
+
+
+def preview_size_ok(width: int, height: int) -> bool:
+    return int(width) <= PREVIEW_MAX_WIDTH and int(height) <= PREVIEW_MAX_HEIGHT
 
 
 def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", aspect: str = "16:9") -> str:
@@ -88,11 +96,22 @@ def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", asp
             "确认过的字只由后期叠上，不要画进照片。"
             "不要画作品类型词，不要画品牌名。对白不要做成正脸口型特写。"
         )
-    scene = visual if len(visual) >= 4 else "湖面、茶汤和清亮日光，素面茶罐与茶杯"
+    if kind == "graphic":
+        scene = visual if len(visual) >= 4 else "浅色纸面上的主体物件，构图清楚"
+        return (
+            f"{frame}，平面海报或连环画画面。"
+            f"画面内容：{scene}。"
+            "主体要能认出来。分镜写了茶杯就要画出能看出是茶杯的器物，不要只画圆环或色块。"
+            "纸面保持干净素面，没有笔迹、墨痕、印章或浅淡痕迹。"
+            "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标或字幕。"
+            "确认过的字只由后期叠上，不要画进图里。不要画作品类型词。"
+        )
+    scene = visual if len(visual) >= 4 else "桌面上一件主体物件，自然光，纸面素净"
     return (
         f"{frame}，写实商业摄影。"
         f"画面内容：{scene}。"
         "青绿、米白、浅金色调，自然光，浅景深，产品质感清楚。"
+        "只画画面内容里写明的物件。画面内容没有写的包装盒、茶罐、吊牌、植物、文具不要加进来。"
         "包装盒、茶罐、标签、杯身、纸面和画面各处都保持空白，不要印字。"
         "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标、印章、题字或字幕。"
         "品牌名只由后期叠字呈现，不要画进照片。不要画作品类型词。"
@@ -156,8 +175,8 @@ def make_shot_still(
                     raise
                 result = _generate_with_size(model, prompt, target, size)
             try:
-                still_path = _normalize_still(Path(result["path"]), target, vertical)
-                inspect_still_for_packaging(still_path, vertical)
+                still_path = _normalize_still(Path(result["path"]), target, vertical, preview=preview)
+                inspect_still_for_packaging(still_path, vertical, preview=preview)
                 break
             except RuntimeError as exc:
                 last_reason = str(exc)
@@ -200,18 +219,20 @@ def make_shot_still(
         raise RuntimeError(message) from exc
 
 
-def inspect_still_for_packaging(path: Path, vertical: bool) -> None:
+def inspect_still_for_packaging(path: Path, vertical: bool, preview: bool = False) -> None:
     from PIL import Image
 
     if not path.exists() or path.stat().st_size < 1000:
         raise RuntimeError("出图文件不完整，没有进入包装")
     with Image.open(path) as image:
         width, height = image.size
+    if preview and not preview_size_ok(width, height):
+        raise RuntimeError("试看画面超过 1280×720，没有进入包装")
     if vertical and width >= height:
         raise RuntimeError("出图是横画面，竖屏镜头没有进入包装，需要重出")
     if (not vertical) and height >= width:
         raise RuntimeError("出图是竖画面，横屏镜头没有进入包装，需要重出")
-    if still_is_sideways(path):
+    if vertical and still_is_sideways(path):
         raise RuntimeError("画面没有正立，不能靠旋转横图凑成画幅，需要重出")
 
 
@@ -233,13 +254,15 @@ def still_is_sideways(path: Path) -> bool:
     return bool(_trusted_upright_faces(rotated_faces) or _upright_after_turn(rotated_faces))
 
 
-def _normalize_still(source: Path, target: Path, vertical: bool) -> Path:
+def _normalize_still(source: Path, target: Path, vertical: bool, preview: bool = False) -> Path:
     from PIL import Image
 
     if not source.exists() or source.stat().st_size < 1000:
         raise RuntimeError("出图文件不完整，没有做成画面")
     with Image.open(source) as image:
         width, height = image.size
+        if preview and not preview_size_ok(width, height):
+            raise RuntimeError("试看画面超过 1280×720，没有做成画面")
         if vertical and width >= height:
             raise RuntimeError("出图是横画面，竖屏镜头没有做成，需要重出")
         if (not vertical) and height >= width:
