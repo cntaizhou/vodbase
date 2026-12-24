@@ -23,9 +23,22 @@
       </div>
 
       <div v-else-if="tab === 'structure'">
-        <h2>结构</h2>
-        <p class="muted">结构由编剧环节写出，确认剧本前可以回改。</p>
+        <h2>结构与编剧方法</h2>
+        <p class="muted">结构由编剧环节写出，确认剧本前可以回改。选用编剧技能和参考模板后，写入这部作品的能力组合，下次写策划和稿时会按选用的方法执行。</p>
         <pre class="plain">{{ ws.payload.value.plan || "还没有写出结构。可以回到主工作台用陈景天或一键生成先写策划。" }}</pre>
+        <h3>选用编剧技能</h3>
+        <div class="row">
+          <label v-for="item in skills" :key="item.id" class="row" style="margin: 0; width: auto" :title="item.can">
+            <input type="checkbox" style="width: auto" :checked="pickedSkills.includes(item.id)" @change="toggleSkill(item.id)" />
+            <span>{{ item.name }}</span>
+          </label>
+        </div>
+        <label>参考模板或结构要求</label>
+        <input v-model="templatesText" placeholder="例如：三幕结构，开头 3 秒给钩子" />
+        <div class="row" style="margin-top: 10px">
+          <button type="button" :disabled="saving" @click="saveSkills">{{ saving ? "保存中…" : "保存编剧方法" }}</button>
+        </div>
+        <p v-if="skillNote" class="muted">{{ skillNote }}</p>
       </div>
 
       <div v-else-if="tab === 'script'">
@@ -55,7 +68,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref, watch } from "vue";
+import { api } from "../../api/client";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
@@ -69,4 +83,56 @@ const tabs = [
   { id: "visual", name: "视觉设定" },
 ];
 const tab = ref("script");
+const skills = ref<{ id: string; name: string; can: string }[]>([]);
+const pickedSkills = ref<string[]>([]);
+const templatesText = ref("");
+const saving = ref(false);
+const skillNote = ref("");
+
+async function loadSkills() {
+  const data = await api<{ writer_skills: { id: string; name: string; can: string }[] }>("/api/workspace/capabilities");
+  skills.value = data.writer_skills || [];
+  const options = (ws.workspace.value?.combo.options || {}) as Record<string, any>;
+  pickedSkills.value = [...(options.writer_skills || [])];
+  templatesText.value = (options.writer_templates || []).join("，");
+}
+
+function toggleSkill(id: string) {
+  pickedSkills.value = pickedSkills.value.includes(id)
+    ? pickedSkills.value.filter((item) => item !== id)
+    : [...pickedSkills.value, id];
+}
+
+async function saveSkills() {
+  saving.value = true;
+  skillNote.value = "";
+  try {
+    const current = ws.workspace.value?.combo;
+    const options = { ...(current?.options || {}) } as Record<string, any>;
+    options.writer_skills = [...pickedSkills.value];
+    options.writer_templates = templatesText.value
+      .replace(/，/g, ",")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    await ws.saveCombo(current?.enabled || [], "custom", current?.flow_name || "", options);
+    skillNote.value = "编剧方法已保存到这部作品的能力组合。";
+  } catch (err) {
+    skillNote.value = err instanceof Error ? err.message : "编剧方法没有保存";
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(async () => {
+  await loadSkills();
+});
+watch(
+  () => ws.workspace.value?.combo.options,
+  () => {
+    const options = (ws.workspace.value?.combo.options || {}) as Record<string, any>;
+    if (options.writer_skills) pickedSkills.value = [...options.writer_skills];
+    if (options.writer_templates) templatesText.value = options.writer_templates.join("，");
+  },
+);
 </script>

@@ -4,6 +4,28 @@
       <h2>分镜和试看</h2>
       <button v-if="ws.payload.value.script_confirmed && ws.characterReady.value && !ws.payload.value.storyboard?.length" @click="ws.makeStoryboard" :disabled="ws.busy.value">写出分镜</button>
       <p v-else-if="!ws.payload.value.script_confirmed" class="muted">确认剧本后才能写分镜。</p>
+      <div v-if="ws.payload.value.storyboard?.length" class="card" style="padding: 12px">
+        <h3>分镜列表</h3>
+        <table>
+          <thead>
+            <tr><th>镜头</th><th>画面描述</th><th>时长</th><th>状态</th><th>校对结果</th></tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="shot in ws.payload.value.storyboard"
+              :key="'row-' + shot.id"
+              :style="shot.id === current?.id ? 'background:#e7efe9;cursor:pointer' : 'cursor:pointer'"
+              @click="ws.selectedShot.value = shot.id"
+            >
+              <td>{{ shot.id }}</td>
+              <td>{{ shot.visual }}</td>
+              <td>{{ shot.duration }} 秒</td>
+              <td>{{ ws.shotStatus(shot.id) }}</td>
+              <td>{{ reviewFor(shot.id) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div v-if="ws.payload.value.storyboard?.length" class="storyboard-board">
         <aside class="board-col">
           <h3>角色与资产</h3>
@@ -46,6 +68,10 @@
           <h3>试看与校对</h3>
           <video v-if="ws.files.value.preview" :src="ws.files.value.preview" controls></video>
           <p class="muted">{{ currentReview }}</p>
+          <div v-if="currentReviewDetail?.remaining?.length" class="muted">
+            <strong>剩下的问题原文：</strong>
+            <div v-for="(issue, index) in currentReviewDetail.remaining" :key="'rm-' + index">{{ issue.detail || issue }}</div>
+          </div>
           <button @click="ws.makePreview" :disabled="ws.busy.value">做出试看</button>
           <div class="row" v-if="ws.files.value.preview">
             <button @click="ws.confirmPreview" :disabled="ws.payload.value.preview_confirmed">确认预览</button>
@@ -99,8 +125,17 @@ const current = computed(() => {
   const shots = (ws.payload.value.storyboard || []) as Record<string, any>[];
   return shots.find((item) => item.id === ws.selectedShot.value) || shots[0];
 });
+const currentReviewDetail = computed(() => ws.visionShots.value.find((item) => item.shot_id === current.value?.id));
 const currentReview = computed(() => {
-  const shot = ws.visionShots.value.find((item) => item.shot_id === current.value?.id);
+  const shot = currentReviewDetail.value;
   return shot?.note || ws.payload.value.vision_note || "看图校对结果会显示在这里。";
 });
+
+function reviewFor(shotId: string) {
+  const shot = ws.visionShots.value.find((item) => item.shot_id === shotId);
+  if (!shot) return "待校对";
+  if (shot.ok) return shot.note || "看图校对通过";
+  const count = shot.remaining?.length || 0;
+  return count ? `${shot.note || "还有问题"}（${count} 项）` : shot.note || "还有剩下的问题";
+}
 </script>

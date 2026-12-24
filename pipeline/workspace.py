@@ -120,10 +120,58 @@ def _flows_path() -> Path:
     return folder / "我的流程.json"
 
 
+DEFAULT_OPTIONS: dict[str, Any] = {
+    "writer_skills": [],
+    "writer_templates": [],
+    "character_mode": "auto",
+    "style_template_id": "",
+    "director_preset": "",
+    "director_borrow": "",
+    "director_borrow_dims": [],
+    "light_preset": "",
+    "aesthetic_preset": "",
+    "picture_route": "auto",
+    "voice_name": "",
+    "subtitle_style": "默认",
+    "jianying": False,
+    "previs": False,
+    "platform_exports": [],
+    "languages": [],
+}
+
+
+def _sanitize_options(raw: Any) -> dict[str, Any]:
+    source = raw if isinstance(raw, dict) else {}
+    options: dict[str, Any] = {}
+    for key, default in DEFAULT_OPTIONS.items():
+        value = source.get(key, default)
+        if isinstance(default, list):
+            if isinstance(value, str):
+                value = [item.strip() for item in value.replace("，", ",").split(",") if item.strip()]
+            options[key] = [str(item) for item in (value or []) if str(item).strip()] if isinstance(value, list) else []
+        elif isinstance(default, bool):
+            options[key] = bool(value)
+        elif key == "character_mode":
+            options[key] = str(value) if str(value) in {"auto", "3d", "2d", "skip"} else "auto"
+        else:
+            options[key] = str(value or "")
+    if options["character_mode"] == "auto":
+        options["character_mode"] = ""
+    return options
+
+
 def load_flows() -> list[dict[str, Any]]:
     data = _read_json(_flows_path(), {"items": []})
     items = data.get("items") if isinstance(data, dict) else data
-    return items if isinstance(items, list) else []
+    if not isinstance(items, list):
+        return []
+    result = []
+    for item in items:
+        row = dict(item)
+        row["options"] = _sanitize_options(row.get("options"))
+        row["disabled"] = [str(x) for x in (row.get("disabled") or []) if str(x).strip()]
+        result.append(row)
+    return result
 
 
 def save_flow(body: dict[str, Any]) -> dict[str, Any]:
@@ -134,8 +182,11 @@ def save_flow(body: dict[str, Any]) -> dict[str, Any]:
         "id": flow_id,
         "name": str(body.get("name") or "未命名流程").strip() or "未命名流程",
         "kind": str(body.get("kind") or ""),
+        "aspect": str(body.get("aspect") or ""),
         "mode": "custom",
         "enabled": enabled,
+        "options": _sanitize_options(body.get("options")),
+        "disabled": [str(x) for x in (body.get("disabled") or []) if str(x).strip()],
         "updated_at": now(),
         "locked": sorted(LOCKED_CAPABILITIES),
     }
@@ -197,10 +248,18 @@ def load_combo(pid: str) -> dict[str, Any]:
     data["enabled"] = _sanitize_enabled(raw_enabled)
     data.setdefault("user_selected", [item for item in raw_enabled if item not in LOCKED_CAPABILITIES])
     data.setdefault("system_added", [item for item in data["enabled"] if item not in raw_enabled])
+    data["options"] = _sanitize_options(data.get("options"))
+    data.setdefault("disabled", [])
+    data.setdefault("unavailable", [])
     data["locked"] = sorted(LOCKED_CAPABILITIES)
     data["qc_locked"] = True
     data["confirm_locked"] = True
     return data
+
+
+def _available_capability_ids() -> dict[str, dict[str, Any]]:
+    data = scan_capabilities()
+    return {str(item.get("id")): item for item in (data.get("items") or [])}
 
 
 def save_combo(pid: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -218,11 +277,20 @@ def save_combo(pid: str, body: dict[str, Any]) -> dict[str, Any]:
             user_selected.append(item)
     enabled = _sanitize_enabled(raw_list)
     system_added = [item for item in LOCKED_CAPABILITIES if item not in user_selected]
+    known = _available_capability_ids()
+    disabled = [str(x) for x in (body.get("disabled") or current.get("disabled") or []) if str(x).strip()]
+    unavailable = [item for item in enabled if item not in known]
+    options = _sanitize_options(body.get("options") if body.get("options") is not None else current.get("options"))
+    if mode == "oneclick":
+        options = _sanitize_options({})
     combo = {
         "mode": mode,
         "enabled": enabled,
         "user_selected": user_selected,
         "system_added": sorted(system_added),
+        "disabled": disabled,
+        "unavailable": unavailable,
+        "options": options,
         "flow_id": str(body.get("flow_id") or current.get("flow_id") or ""),
         "flow_name": str(body.get("flow_name") or current.get("flow_name") or ""),
         "updated_at": now(),
@@ -248,6 +316,34 @@ def combo_brief(pid: str) -> str:
         return "、".join(names.get(item, item) for item in items)
 
     must_on = "、".join(names.get(item, item) for item in sorted(LOCKED_CAPABILITIES))
+    options = combo.get("options") or {}
+    option_bits = []
+    if options.get("writer_skills"):
+        option_bits.append("编剧技能 " + "、".join(options["writer_skills"]))
+    if options.get("writer_templates"):
+        option_bits.append("参考模板 " + "、".join(options["writer_templates"]))
+    if options.get("character_mode"):
+        mode_text = {"3d": "角色三维", "2d": "二维定妆", "skip": "跳过定妆"}.get(options["character_mode"], options["character_mode"])
+        option_bits.append(f"定妆 {mode_text}")
+    if options.get("style_template_id"):
+        option_bits.append("风格模板 " + options["style_template_id"])
+    if options.get("director_preset"):
+        option_bits.append("导演预设 " + options["director_preset"])
+    if options.get("light_preset"):
+        option_bits.append("布光 " + options["light_preset"])
+    if options.get("aesthetic_preset"):
+        option_bits.append("美学 " + options["aesthetic_preset"])
+    if options.get("subtitle_style"):
+        option_bits.append("字幕样式 " + options["subtitle_style"])
+    if options.get("jianying"):
+        option_bits.append("同时导出剪映草稿")
+    if options.get("previs"):
+        option_bits.append("先写预演")
+    if options.get("languages"):
+        option_bits.append("多语言 " + "、".join(options["languages"]))
+    if options.get("platform_exports"):
+        option_bits.append("平台规格 " + "、".join(options["platform_exports"]))
+    extra = f"细项：{'；'.join(option_bits)}。" if option_bits else ""
     if str(combo.get("mode")) == "custom":
         chosen = [item for item in combo.get("user_selected") or [] if item not in LOCKED_CAPABILITIES]
         added = [
@@ -258,9 +354,65 @@ def combo_brief(pid: str) -> str:
         flow = f"「{combo.get('flow_name')}」" if combo.get("flow_name") else ""
         return (
             f"按自定义组合{flow}执行：你选了 {show(chosen) or '系统默认'}；"
-            f"系统补齐 {show(added) or '无'}；必开且不能关：{must_on}、各确认点。"
+            f"系统补齐 {show(added) or '无'}；{extra}必开且不能关：{must_on}、各确认点。"
         )
     return f"按一键生成默认组合执行：由系统按调度规则选择能力；必开且不能关：{must_on}、各确认点。"
+
+
+def combo_options(pid: str) -> dict[str, Any]:
+    return _sanitize_options(load_combo(pid).get("options"))
+
+
+def apply_combo_to_payload(pid: str) -> dict[str, Any]:
+    """把自定义组合里的细项写进作品，不跳过任何确认点。"""
+    row = proj._payload(pid)
+    payload = dict(row.get("payload") or {})
+    kind = str(row.get("kind") or "promo")
+    options = combo_options(pid)
+    payload["combo_options"] = options
+    changed = False
+    for key in ("director_preset", "director_borrow", "light_preset", "aesthetic_preset"):
+        value = str(options.get(key) or "")
+        if value and not payload.get(key) and not payload.get("storyboard"):
+            payload[key] = value
+            changed = True
+    dims = options.get("director_borrow_dims") or []
+    if dims and not payload.get("director_borrow_dims") and not payload.get("storyboard"):
+        payload["director_borrow_dims"] = list(dims)[:2]
+        changed = True
+    template_id = str(options.get("style_template_id") or "")
+    if template_id and not payload.get("storyboard"):
+        try:
+            from pipeline.style_templates import get_template
+
+            item = get_template(template_id)
+            payload["style_template_id"] = template_id
+            payload["style_template_title"] = item.get("titleZh") or item.get("title") or template_id
+            prompt = item.get("promptZh") or item.get("prompt") or ""
+            if prompt:
+                payload["style_prompt"] = prompt
+                changed = True
+        except Exception:  # noqa: BLE001
+            payload["style_template_note"] = f"风格模板 {template_id} 没有找到，沿用原有风格。"
+    if options.get("subtitle_style"):
+        payload["subtitle_style"] = str(options["subtitle_style"])
+    if options.get("voice_name"):
+        payload["voice_name"] = str(options["voice_name"])
+    if options.get("platform_exports"):
+        payload["platform_wanted"] = list(options["platform_exports"])
+    if options.get("languages"):
+        payload["languages_wanted"] = list(options["languages"])
+    if changed and not payload.get("storyboard"):
+        from pipeline.director_presets import apply_lock_to_payload, write_visual_bible
+
+        apply_lock_to_payload(payload, kind, payload)
+        write_visual_bible(_folder(pid), payload, kind)
+    updated = proj._persist(row, payload, str(row.get("step") or "input"), str(row.get("status") or "起草"))
+    if options and any(options.values()):
+        reason = f"组合细项：{json.dumps(options, ensure_ascii=False)}"
+        log_op(project_id=pid, action="按组合写入细项", reason=reason[:400], target="能力库")
+        _append_schedule(pid, "按组合写入细项", reason[:200], "能力库")
+    return updated
 
 
 def load_canvas(pid: str) -> dict[str, Any]:
@@ -423,61 +575,105 @@ def previs_info(pid: str) -> dict[str, Any]:
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
     exe = blender_executable()
+    saved = _read_json(_folder(pid) / "预演.json", {})
+    saved_shots = saved.get("shots") if isinstance(saved, dict) else []
+    saved_map = {str(item.get("id")): item for item in saved_shots or [] if isinstance(item, dict)}
     shots = []
     for shot in payload.get("storyboard") or []:
+        shot_id = str(shot.get("id") or "")
+        saved_shot = saved_map.get(shot_id) or {}
         shots.append(
             {
-                "id": str(shot.get("id") or ""),
+                "id": shot_id,
                 "duration": shot.get("duration") or 0,
                 "visual": str(shot.get("visual") or ""),
                 "camera": str(shot.get("camera") or ""),
                 "blocking": str(shot.get("blocking") or shot.get("director_note") or "站位与走位沿用分镜描述。"),
+                "frame": saved_shot.get("frame") or shot.get("previs_frame") or "",
             }
         )
-    saved = _read_json(_folder(pid) / "预演.json", {})
+    stamp = str(view.get("updated_at") or "").replace(" ", "").replace(":", "")
+    account = str(view.get("account") or current_account())
+    media = f"/media/projects/{account}/{pid}"
+    for shot in shots:
+        if shot.get("frame"):
+            shot["frame_url"] = f"{media}/{shot['frame']}?t={stamp}"
+    blender_frames = saved.get("blender_frames") if isinstance(saved, dict) else []
+    frames_urls = [f"{media}/{rel}?t={stamp}" for rel in (blender_frames or [])]
     return {
         "available": bool(exe),
         "blender": str(exe) if exe else "",
-        "note": "" if exe else "没有检测到 Blender，预演台只读展示分镜和定妆参考；实际制作改用二维定妆和连戏锁。",
+        "note": "" if exe else "没有检测到 Blender，预演台用平面白模帧展示分镜、走位和机位；实际制作改用二维定妆、连戏锁和分镜试看。",
         "fallback": "没有 Blender 或三维失败时，改用二维定妆、连戏锁和分镜试看，不中断作品。",
         "shots": shots,
         "saved": bool(isinstance(saved, dict) and saved.get("shots")),
         "file": "预演.json",
+        "blender_frames": frames_urls,
     }
 
 
 def write_previs(pid: str) -> dict[str, Any]:
-    info = previs_info(pid)
-    folder = _folder(pid)
-    path_json = folder / "预演.json"
-    _save_previous(path_json)
-    record = {
-        "updated_at": now(),
-        "available": info["available"],
-        "blender": info["blender"],
-        "note": info["note"],
-        "fallback": info["fallback"],
-        "shots": info["shots"],
-    }
-    _write_json(path_json, record)
-    lines = ["# 预演", "", f"更新时间：{record['updated_at']}", ""]
-    lines.append(f"- 本机 Blender：{'可用' if info['available'] else '未检测到'}")
-    if info["note"]:
-        lines.append(f"- 说明：{info['note']}")
-    lines.append(f"- 备用做法：{info['fallback']}")
-    lines.append("")
-    for shot in info["shots"]:
-        lines.append(f"## {shot['id']} · {shot['duration']} 秒")
-        lines.append(f"- 画面：{shot['visual']}")
-        if shot["camera"]:
-            lines.append(f"- 运镜：{shot['camera']}")
-        lines.append(f"- 走位：{shot['blocking']}")
-        lines.append("")
-    (folder / "预演.md").write_text("\n".join(lines), encoding="utf-8")
-    log_op(project_id=pid, action="写入预演", reason=f"预演 {len(info['shots'])} 个镜头", target="预演台")
-    _append_schedule(pid, "写入预演", f"预演 {len(info['shots'])} 个镜头", "预演台")
-    write_handoff_index(pid)
+    from pipeline.previs import build_previs
+
+    build_previs(pid)
     return workspace_view(pid, "previs")
+
+
+def save_assets(pid: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    from pipeline.studio_extra import save_assets as _save
+
+    result = _save(pid, items)
+    write_handoff_index(pid)
+    return result
+
+
+def update_timeline(pid: str, shots: list[dict[str, Any]], cues: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    from pipeline.studio_extra import update_timeline as _update
+
+    _update(pid, shots, cues)
+    write_handoff_index(pid)
+    return workspace_view(pid, "timeline")
+
+
+def canvas_assist_apply(pid: str, nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[str, Any]:
+    canvas = load_canvas(pid)
+    merged_nodes = list(canvas.get("nodes") or [])
+    existing_ids = {str(node.get("id")) for node in merged_nodes if isinstance(node, dict)}
+    for node in nodes or []:
+        if isinstance(node, dict) and str(node.get("id")) not in existing_ids:
+            merged_nodes.append(node)
+    merged_edges = list(canvas.get("edges") or [])
+    for edge in edges or []:
+        if isinstance(edge, dict):
+            merged_edges.append(edge)
+    return save_canvas(pid, {"nodes": merged_nodes, "edges": merged_edges})
+
+
+def canvas_assist(pid: str, text: str) -> dict[str, Any]:
+    from pipeline.studio_extra import canvas_assist as _assist
+
+    return _assist(pid, text)
+
+
+def export_platforms(pid: str, platforms: list[str] | None = None) -> dict[str, Any]:
+    from pipeline.studio_extra import export_platforms as _export
+
+    result = _export(pid, platforms)
+    write_handoff_index(pid)
+    return result
+
+
+def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
+    from pipeline.studio_extra import translate_subtitles as _translate
+
+    saved = _translate(pid, languages)
+    write_handoff_index(pid)
+    return workspace_view(pid, "voice")
+
+
+def apply_combo_to_project(pid: str) -> dict[str, Any]:
+    apply_combo_to_payload(pid)
+    return workspace_view(pid)
 
 
 def upload_character_look(pid: str, image: str) -> dict[str, Any]:
@@ -527,8 +723,14 @@ def apply_director_to_shot(pid: str, shot_id: str) -> dict[str, Any]:
         source = str(base.get("nameZh") or "作品类型基线")
     shot["director_note"] = visible or "按当前作品类型基线"
     shot["director_source"] = source or "作品类型基线"
+    shot["director_primary"] = str(lock.get("primary_name") or lock.get("primary") or source or "作品类型基线")
+    shot["director_lighting"] = str(lock.get("light_name") or "按基线")
+    shot["director_aesthetic"] = str(lock.get("aesthetic_name") or "按基线")
+    shot["director_camera"] = str((lock.get("camera") or {}).get("motion") or shot.get("camera") or "按分镜运镜")
+    shot["director_updated_at"] = now()
     proj.replace_storyboard(pid, shots)
-    log_op(project_id=pid, action="用导演预设润色本镜", reason=f"镜头 {shot_id} 写入导演预设", target="导演拍摄台")
+    log_op(project_id=pid, action="用导演预设润色本镜", reason=f"镜头 {shot_id} 写入导演预设、布光 {shot['director_lighting']}、美学 {shot['director_aesthetic']}", target="导演拍摄台")
+    _append_schedule(pid, "用导演预设润色本镜", f"镜头 {shot_id}：{shot['director_primary']} / {shot['director_lighting']} / {shot['director_aesthetic']}", "导演拍摄台")
     return proj.project_view(pid)
 
 
@@ -765,11 +967,40 @@ def start_oneclick(pid: str) -> dict[str, Any]:
 
 def start_custom(pid: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
     body = body or {}
+    flow: dict[str, Any] | None = None
     if body.get("flow_id"):
         flow = next((item for item in load_flows() if str(item.get("id")) == str(body.get("flow_id"))), None)
         if flow:
-            body = {**flow, **body, "enabled": body.get("enabled") or flow.get("enabled")}
+            merged = dict(flow)
+            merged.update({k: v for k, v in body.items() if v not in (None, "", [])})
+            merged["enabled"] = body.get("enabled") or flow.get("enabled")
+            if not body.get("options"):
+                merged["options"] = flow.get("options") or {}
+            merged["flow_name"] = body.get("flow_name") or flow.get("name") or ""
+            body = merged
     combo = save_combo(pid, {**body, "mode": "custom"})
+    # 不可用的能力不假装启用，写进记录并说明系统会改用备用做法。
+    unavailable = list(combo.get("unavailable") or [])
+    if unavailable:
+        log_op(project_id=pid, action="组合里有不可用能力", reason=f"{', '.join(unavailable)} 改用备用做法", target="能力库")
+    row = proj._payload(pid)
+    if combo.get("options") and combo.get("options", {}).get("character_mode") == "skip":
+        payload_now = row.get("payload") or {}
+        payload_now["character"] = {"needed": False, "mode": "skip", "ready_for_shots": True, "skip_note": "按自定义组合跳过角色定妆。"}
+        row = proj._persist(row, payload_now, row.get("step") or "script", row.get("status") or "待确认剧本")
+    if flow:
+        kind = str(body.get("kind") or "").strip()
+        if kind and kind != str(row.get("kind") or ""):
+            payload_now = row.get("payload") or {}
+            payload_now["kind"] = kind
+            row = proj._persist(row, payload_now, row.get("step") or "script", row.get("status") or "待确认剧本")
+        aspect = str(body.get("aspect") or "").strip()
+        if aspect and aspect != str((row.get("payload") or {}).get("aspect") or ""):
+            payload_now = row.get("payload") or {}
+            payload_now["aspect"] = aspect
+            row = proj._persist(row, payload_now, row.get("step") or "script", row.get("status") or "待确认剧本")
+    if combo.get("options"):
+        apply_combo_to_payload(pid)
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
     if not payload.get("script"):
@@ -827,6 +1058,48 @@ def capability_library() -> dict[str, Any]:
         "reserved": reserved,
         "locked": sorted(LOCKED_CAPABILITIES),
         "flows": load_flows(),
+        "writer_skills": [
+            {"id": item["id"], "name": item.get("name") or item["id"], "can": item.get("can") or ""}
+            for item in enriched
+            if item.get("kind") == "技能" and str(item.get("id", "")).split("/")[0] in {"drama-skills", "screenwriting-skills"}
+        ],
         "qc_locked": True,
         "confirm_locked": True,
+    }
+
+
+def workspace_options() -> dict[str, Any]:
+    from pipeline.character3d import blender_executable
+    from pipeline.director_presets import public_index
+    from pipeline.style_templates import list_templates
+    from pipeline.studio_extra import LANG_NAMES, PLATFORM_SIZES
+    from pipeline.voice import list_voices
+
+    presets = public_index()
+    templates: list[dict[str, Any]] = []
+    try:
+        data = list_templates(page=1, page_size=60)
+        templates = [
+            {"id": item.get("id"), "titleZh": item.get("titleZh") or item.get("title") or item.get("id"), "topic": item.get("topic"), "kind": item.get("kind")}
+            for item in data.get("items") or []
+        ]
+    except Exception:  # noqa: BLE001
+        templates = []
+    voices = [{"name": item.get("name")} for item in list_voices()]
+    return {
+        "directors": presets.get("directors") or [],
+        "lights": presets.get("lights") or [],
+        "aesthetics": presets.get("aesthetics") or [],
+        "dims": presets.get("dims") or [],
+        "templates": templates,
+        "voices": voices,
+        "languages": LANG_NAMES,
+        "platforms": list(PLATFORM_SIZES.keys()),
+        "blender": bool(blender_executable()),
+        "subtitle_styles": ["默认", "大号", "小号", "顶部"],
+        "picture_routes": [
+            {"id": "auto", "name": "按系统规则自动"},
+            {"id": "hyperframes", "name": "先出静帧再包装（HyperFrames）"},
+            {"id": "still", "name": "只出静帧，不做画面包装"},
+        ],
     }

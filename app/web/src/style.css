@@ -69,7 +69,13 @@ input, textarea, select {
 video { width: 100%; background: #000; border-radius: 10px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; vertical-align: top; }
-.topbar { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.topbar { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
+.status-pill {
+  display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+  background: #efeae0; color: #4b524b; font-size: 12px;
+}
+.status-pill.ok { background: #e7efe9; color: #2d6a4f; }
+.status-pill.wait { background: #f7ecc9; color: #8a6b00; }
 .plain { white-space: pre-wrap; font: inherit; margin: 0; }
 .cue-list { display: grid; gap: 12px; margin-top: 12px; }
 .cue-row { border: 1px solid #ece6da; border-radius: 10px; padding: 10px; }

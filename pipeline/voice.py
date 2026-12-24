@@ -69,8 +69,9 @@ def _find_weights() -> dict[str, Path] | None:
     return None
 
 
-def find_voice() -> dict[str, str] | None:
+def list_voices() -> list[dict[str, str]]:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    result: list[dict[str, str]] = []
     meta = VOICE_DIR / "default.json"
     if meta.exists():
         data = json.loads(meta.read_text(encoding="utf-8"))
@@ -79,13 +80,25 @@ def find_voice() -> dict[str, str] | None:
             wav = VOICE_DIR / wav
         prompt = str(data.get("prompt_text") or "").strip()
         if wav.exists() and wav.stat().st_size > 1000 and prompt:
-            return {"wav": str(wav.resolve()), "prompt_text": prompt, "name": str(data.get("name") or "默认音色")}
+            result.append({"wav": str(wav.resolve()), "prompt_text": prompt, "name": str(data.get("name") or "默认音色")})
     for wav in sorted(VOICE_DIR.glob("*.wav")) + sorted(VOICE_DIR.glob("*.mp3")):
         sidecar = wav.with_suffix(".txt")
         prompt = sidecar.read_text(encoding="utf-8").strip() if sidecar.exists() else ""
-        if wav.stat().st_size > 1000 and prompt:
-            return {"wav": str(wav.resolve()), "prompt_text": prompt, "name": wav.stem}
-    return None
+        if wav.stat().st_size > 1000 and prompt and all(item["name"] != wav.stem for item in result):
+            result.append({"wav": str(wav.resolve()), "prompt_text": prompt, "name": wav.stem})
+    return result
+
+
+def find_voice(name: str = "") -> dict[str, str] | None:
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    voices = list_voices()
+    if not voices:
+        return None
+    if name:
+        picked = next((item for item in voices if str(item.get("name") or "") == name), None)
+        if picked:
+            return picked
+    return voices[0]
 
 
 def save_voice(wav: Path, prompt_text: str, name: str = "默认音色") -> None:
@@ -132,8 +145,8 @@ def ensure_api() -> None:
     raise RuntimeError("本机配音服务没有启动成功。请查看运行记录后再试。")
 
 
-def synthesize(text: str, dest: Path) -> dict[str, Any]:
-    voice = find_voice()
+def synthesize(text: str, dest: Path, voice_name: str = "") -> dict[str, Any]:
+    voice = find_voice(voice_name)
     if not voice:
         raise RuntimeError(NO_VOICE)
     ensure_api()
@@ -163,12 +176,12 @@ def synthesize(text: str, dest: Path) -> dict[str, Any]:
     return {"path": str(dest), "seconds": media_duration(dest), "voice": voice["name"], "engine": "GPT-SoVITS"}
 
 
-def preview_line(text: str, dest: Path) -> dict[str, Any]:
+def preview_line(text: str, dest: Path, voice_name: str = "") -> dict[str, Any]:
     status = gpt_ready()
     if not status["ready"]:
         raise RuntimeError(status["reason"] or NO_VOICE)
     line = (text or "").strip() or "这是一段试听。"
-    return synthesize(line, dest)
+    return synthesize(line, dest, voice_name)
 
 
 def _ffmpeg() -> str:
@@ -337,7 +350,7 @@ def remix_existing_voice(shots: list[dict[str, Any]], folder: Path) -> dict[str,
     return {"engine": "GPT-SoVITS", "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice()}
 
 
-def dub_shots(shots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
+def dub_shots(shots: list[dict[str, Any]], folder: Path, voice_name: str = "") -> dict[str, Any]:
     status = gpt_ready()
     if not status["ready"]:
         raise RuntimeError(status["reason"] or NO_VOICE)
@@ -351,7 +364,7 @@ def dub_shots(shots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
         dest = voice_dir / f"{shot_id}.wav"
         duration = _shot_seconds(shot)
         if spoken:
-            info = synthesize(spoken, dest)
+            info = synthesize(spoken, dest, voice_name)
             spoken_seconds = float(info.get("seconds") or duration)
             spoken_wavs[shot_id] = dest
             files.append({"id": shot_id, "text": spoken, "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": spoken_seconds})

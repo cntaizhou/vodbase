@@ -273,6 +273,8 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         f"目标时长约 {payload['duration']} 秒。风格：{payload['style']}。\n"
         f"请写出中文策划。{plan_need}"
     )
+    if payload.get("style_prompt"):
+        plan_prompt += f"\n风格模板参考：{str(payload['style_prompt'])[:600]}"
     from pipeline.director_presets import lock_visible_text
 
     visible = lock_visible_text(payload.get("director_lock"))
@@ -330,6 +332,17 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         payload.get("idea") or "",
         brand_from_payload(payload, str(row.get("name") or "")),
     )
+    from pipeline.workspace import combo_options as _combo_options
+
+    try:
+        options = _combo_options(pid)
+    except Exception:  # noqa: BLE001
+        options = {}
+    if options.get("writer_skills") or options.get("writer_templates"):
+        payload["combo_writer_used"] = {
+            "skills": options.get("writer_skills") or [],
+            "templates": options.get("writer_templates") or [],
+        }
     payload["script_model"] = {"provider": script["provider"], "model": script["model"], "tier": script["tier"], "fallback_note": script.get("fallback_note")}
     payload["script_confirmed"] = False
     payload["preview_confirmed"] = False
@@ -502,6 +515,8 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     visible = lock_visible_text(payload.get("director_lock"))
     if visible:
         prompt += f"全片风格锁定，看得见的结果：{visible}。"
+    if payload.get("style_prompt"):
+        prompt += f"风格模板只作风格参考：{str(payload['style_prompt'])[:500]}"
     try:
         result = call_writer(kind, "成片档", "正式分镜", prompt, pid)
         parsed = None
@@ -525,7 +540,13 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         item["dialogue"] = "" if is_silent(dialogue) else dialogue
         normalized.append(item)
     normalized = keep_confirmed_script(str(payload.get("script") or ""), normalized, str(row.get("kind") or ""))
-    assigned = [assign_route(shot, {"kind": row["kind"], "style": payload.get("style"), "idea": payload.get("idea")}) for shot in normalized]
+    route_project = {
+        "kind": row["kind"],
+        "style": payload.get("style"),
+        "idea": payload.get("idea"),
+        "combo_options": payload.get("combo_options") or {},
+    }
+    assigned = [assign_route(shot, route_project) for shot in normalized]
     payload["storyboard"] = assigned
     folder = _dir(pid)
     payload["storyboard"] = lock_shot_durations(payload, folder)
@@ -1180,7 +1201,13 @@ def preview_voice(pid: str) -> dict[str, Any]:
     shots = payload.get("storyboard") or []
     spoken = next((str(shot.get("dialogue") or "").strip() for shot in shots if str(shot.get("dialogue") or "").strip()), "这是一段试听。")
     dest = folder / "配音" / "试听.wav"
-    info = preview_line(spoken, dest)
+    try:
+        from pipeline.workspace import combo_options
+
+        voice_name = str(combo_options(pid).get("voice_name") or "")
+    except Exception:  # noqa: BLE001
+        voice_name = ""
+    info = preview_line(spoken, dest, voice_name)
     already_locked = bool(payload.get("voice_locked"))
     locked_name = str((payload.get("locked_voice") or {}).get("name") or "")
     preview_voice_name = str(info.get("voice") or "")
@@ -1233,7 +1260,13 @@ def formal_voice(pid: str) -> dict[str, Any]:
     folder = _dir(pid)
     shots = lock_shot_durations(payload, folder)
     payload["storyboard"] = shots
-    result = dub_shots(shots, folder)
+    try:
+        from pipeline.workspace import combo_options
+
+        voice_name = str(combo_options(pid).get("voice_name") or "")
+    except Exception:  # noqa: BLE001
+        voice_name = ""
+    result = dub_shots(shots, folder, voice_name)
     payload["storyboard"] = shots
     payload["voice_done"] = True
     payload["voice"] = {
@@ -1344,7 +1377,7 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     mux_voice(picture, voice, voiced)
     srt = folder / "字幕" / "中文.srt"
     captioned = folder / "画面字幕.mp4"
-    burn_captions(voiced, captioned, srt)
+    burn_captions(voiced, captioned, srt, style_name=str(payload.get("subtitle_style") or ""))
     final = folder / "final.mp4"
     normalize_loudness(captioned, final)
     if not final.exists() or final.stat().st_size < 1000:
@@ -1786,6 +1819,18 @@ def prepare_character_looks(pid: str, look_path: str = "", force_2d: bool = Fals
     if not payload.get("script_confirmed"):
         raise RuntimeError("剧本还没有确认，还不能做角色定妆")
     kind = str(row.get("kind") or "promo")
+    try:
+        from pipeline.workspace import combo_options
+
+        options = combo_options(pid)
+    except Exception:  # noqa: BLE001
+        options = {}
+    character_mode = str(options.get("character_mode") or "")
+    if character_mode == "skip":
+        payload["character"] = {"needed": False, "mode": "skip", "ready_for_shots": True, "skip_note": "按自定义组合跳过角色定妆。"}
+        return _persist(row, payload, row.get("step") or "storyboard", "已跳过角色定妆")
+    if character_mode == "2d":
+        force_2d = True
     if not needs_character_assets(kind, payload):
         payload["character"] = {"needed": False, "mode": "skip", "ready_for_shots": True}
         return _persist(row, payload, row.get("step") or "storyboard", row.get("status") or "已确认剧本")
@@ -1969,6 +2014,16 @@ def replace_storyboard(pid: str, shots: list[dict[str, Any]]) -> dict[str, Any]:
         md.append(f"## {shot.get('id')} · {shot.get('visual', '')}")
         md.append(f"- 时长：{shot.get('duration')} 秒")
         md.append(f"- 画面：{shot.get('visual')}")
+        if shot.get("camera"):
+            md.append(f"- 运镜：{shot.get('camera')}")
+        if shot.get("director_note"):
+            md.append(f"- 导演标注：{shot.get('director_note')}")
+        if shot.get("director_lighting") or shot.get("director_aesthetic"):
+            md.append(
+                f"- 布光/美学：{shot.get('director_lighting') or '按基线'} / {shot.get('director_aesthetic') or '按基线'}"
+            )
+        if shot.get("director_camera"):
+            md.append(f"- 镜头语言：{shot.get('director_camera')}")
         md.append("")
     _write(folder / "分镜.md", "\n".join(md))
     return _persist(row, payload, row.get("step") or "preview", row.get("status") or "待试看")

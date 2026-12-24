@@ -94,6 +94,8 @@ class ComboIn(BaseModel):
     enabled: list[str] = []
     flow_id: str = ""
     flow_name: str = ""
+    disabled: list[str] = []
+    options: dict[str, Any] | None = None
 
 
 class CanvasIn(BaseModel):
@@ -101,11 +103,40 @@ class CanvasIn(BaseModel):
     edges: list[dict[str, Any]] = []
 
 
+class CanvasAssistIn(BaseModel):
+    text: str = ""
+
+
+class CanvasApplyIn(BaseModel):
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+
+
+class AssetsIn(BaseModel):
+    items: list[dict[str, Any]] = []
+
+
+class TimelineIn(BaseModel):
+    shots: list[dict[str, Any]] = []
+    cues: list[CueIn] | None = None
+
+
+class PlatformIn(BaseModel):
+    platforms: list[str] = []
+
+
+class MultilangIn(BaseModel):
+    languages: list[str] = []
+
+
 class FlowIn(BaseModel):
     id: str = ""
     name: str = "未命名流程"
     kind: str = ""
+    aspect: str = ""
     enabled: list[str] = []
+    disabled: list[str] = []
+    options: dict[str, Any] | None = None
 
 
 class StationIn(BaseModel):
@@ -231,7 +262,7 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "社媒视频"}
+    return {"ok": "千幕", "phase": "主工作台与分工作台"}
 
 
 @app.get("/api/env")
@@ -345,6 +376,11 @@ def workspace_flows() -> dict[str, Any]:
     return {"items": ws.load_flows()}
 
 
+@app.get("/api/workspace/options")
+def workspace_options() -> dict[str, Any]:
+    return ws.workspace_options()
+
+
 @app.post("/api/workspace/flows")
 def workspace_save_flow(body: FlowIn) -> dict[str, Any]:
     return ws.save_flow(body.model_dump())
@@ -406,6 +442,86 @@ def project_canvas_rerun(pid: str, body: CanvasRerunIn) -> dict[str, Any]:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "选中的镜头没有重跑。")) from exc
+
+
+@app.post("/api/projects/{pid}/canvas/assist")
+def project_canvas_assist(pid: str, body: CanvasAssistIn) -> dict[str, Any]:
+    try:
+        return ws.canvas_assist(pid, body.text)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "画布提案没有生成。")) from exc
+
+
+@app.post("/api/projects/{pid}/canvas/assist/apply")
+def project_canvas_assist_apply(pid: str, body: CanvasApplyIn) -> dict[str, Any]:
+    try:
+        return ws.canvas_assist_apply(pid, body.nodes, body.edges)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.get("/api/projects/{pid}/assets")
+def project_assets(pid: str) -> dict[str, Any]:
+    try:
+        view = ws.workspace_view(pid, "assets")
+        return {"assets": view.get("assets") or [], "asset_prompts": (view.get("project") or {}).get("payload", {}).get("asset_prompts") or {}}
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/assets")
+def project_save_assets(pid: str, body: AssetsIn) -> dict[str, Any]:
+    try:
+        return ws.save_assets(pid, body.items)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "提示词资产没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/timeline")
+def project_timeline(pid: str, body: TimelineIn) -> dict[str, Any]:
+    try:
+        cues = [item.model_dump() for item in body.cues] if body.cues is not None else None
+        return ws.update_timeline(pid, body.shots, cues)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "时间线没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/multilang")
+def project_multilang(pid: str, body: MultilangIn) -> dict[str, Any]:
+    try:
+        return ws.translate_subtitles(pid, body.languages)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "多语言字幕没有译出。")) from exc
+
+
+@app.post("/api/projects/{pid}/platform-exports")
+def project_platform_exports(pid: str, body: PlatformIn) -> dict[str, Any]:
+    try:
+        return ws.export_platforms(pid, body.platforms)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "多平台规格没有导出。")) from exc
+
+
+@app.get("/api/status")
+def system_status() -> dict[str, Any]:
+    from app.disk import disk_status
+    from pipeline.cost import cost_limit_value
+
+    try:
+        env_info = check_env()
+    except Exception:  # noqa: BLE001
+        env_info = {}
+    return {"disk": disk_status(), "cost_limit": cost_limit_value(), "env": env_info, "phase": "主工作台与分工作台"}
 
 
 @app.get("/api/projects/{pid}/previs")

@@ -7,6 +7,7 @@
         <div>当前模式：{{ ws.workspace.value?.combo.mode === "custom" ? "自定义组合" : "一键生成" }}<span v-if="ws.workspace.value?.combo.flow_name"> · 我的流程「{{ ws.workspace.value?.combo.flow_name }}」</span></div>
         <div v-if="selectedNames.length" class="muted">用户勾选：{{ selectedNames.join("、") }}</div>
         <div class="muted">系统补齐：{{ systemNames.length ? systemNames.join("、") : "无" }}（看图校对、防翻车纪律和指挥接口不能关）</div>
+        <div v-if="unavailableNames.length" class="muted">组合里有不可用能力，系统改用备用做法：{{ unavailableNames.join("、") }}</div>
       </div>
       <div class="row" style="margin: 10px 0">
         <input v-model="query" placeholder="按名称或说明筛选能力" style="max-width: 280px" />
@@ -32,7 +33,7 @@
               <div class="muted">{{ item.can }}</div>
               <div class="muted">限制：{{ item.limits }}</div>
               <div class="muted">来源：{{ item.source }} · 许可证：{{ item.license }}</div>
-              <div class="muted">入口：{{ item.station }}{{ item.locked ? " · 不能关闭" : item.closable ? "" : " · 不能关闭" }}</div>
+              <div class="muted">入口：{{ item.station }}{{ item.locked || !item.closable ? " · 不能关闭" : "" }}</div>
               <div v-if="!item.available" class="muted">不可用原因：{{ item.unavailable_reason || item.status }}。系统会改用：{{ item.fallback || "备用做法" }}</div>
               <div v-else-if="item.fallback" class="muted">备用做法：{{ item.fallback }}</div>
             </span>
@@ -46,6 +47,92 @@
         <div class="muted">{{ item.note }}</div>
         <div class="muted">系统会改用：{{ item.fallback || "现有能力替代" }}</div>
       </div>
+      <details>
+        <summary>内部路由（默认收起）</summary>
+        <div v-for="item in items" :key="'r-' + item.id" class="muted">{{ item.id }} · {{ item.entry }}</div>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>自定义组合细项</h2>
+      <p class="muted">只对自定义组合生效。不选的项目沿用系统默认。看图校对、防翻车纪律和确认点始终开启。</p>
+      <label>编剧技能（可多选）</label>
+      <div class="row" style="margin-bottom: 6px">
+        <label v-for="item in skills" :key="item.id" class="row" style="margin: 0; width: auto">
+          <input type="checkbox" style="width: auto" :checked="options.writer_skills.includes(item.id)" @change="toggleList('writer_skills', item.id)" />
+          <span>{{ item.name }}</span>
+        </label>
+      </div>
+      <label>参考模板或结构要求（逗号分隔一句话即可）</label>
+      <input v-model="writerTemplatesText" placeholder="例如：三幕结构，开头 3 秒给钩子" />
+      <label>角色定妆方式</label>
+      <select v-model="options.character_mode">
+        <option value="">按作品类型自动决定</option>
+        <option value="3d">做三维角色（有 Blender 时）</option>
+        <option value="2d">只用二维定妆</option>
+        <option value="skip">跳过角色定妆</option>
+      </select>
+      <label>风格模板</label>
+      <select v-model="options.style_template_id">
+        <option value="">不指定风格模板</option>
+        <option v-for="item in templates" :key="item.id" :value="item.id">{{ item.titleZh }}（{{ item.topic || item.kind }}）</option>
+      </select>
+      <label>导演预设</label>
+      <select v-model="options.director_preset">
+        <option value="">按作品类型基线</option>
+        <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
+      <label>借用导演的第二维度</label>
+      <div class="row">
+        <select v-model="options.director_borrow" style="max-width: 260px">
+          <option value="">不借用</option>
+          <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+        </select>
+        <select v-model="borrowDim" style="max-width: 180px" :disabled="!options.director_borrow">
+          <option value="">不指定维度</option>
+          <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
+        </select>
+      </div>
+      <label>布光</label>
+      <select v-model="options.light_preset">
+        <option value="">按基线</option>
+        <option v-for="item in lights" :key="'l-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
+      <label>美学配方</label>
+      <select v-model="options.aesthetic_preset">
+        <option value="">按基线</option>
+        <option v-for="item in aesthetics" :key="'a-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+      </select>
+      <label>画面路线偏好</label>
+      <select v-model="options.picture_route">
+        <option v-for="item in pictureRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
+      </select>
+      <label>配音音色</label>
+      <select v-model="options.voice_name">
+        <option value="">默认音色</option>
+        <option v-for="item in voices" :key="item.name" :value="item.name">{{ item.name }}</option>
+      </select>
+      <label>字幕样式</label>
+      <select v-model="options.subtitle_style">
+        <option v-for="item in subtitleStyles" :key="item" :value="item">{{ item }}</option>
+      </select>
+      <label class="row" style="margin-top: 10px">
+        <input v-model="options.jianying" type="checkbox" style="width: auto" />
+        导出成片时同时导出剪映草稿
+      </label>
+      <label class="row" style="margin-top: 6px">
+        <input v-model="options.previs" type="checkbox" style="width: auto" />
+        写分镜后先做白模预演
+      </label>
+      <label>多语言字幕（逗号分隔语言代码，如 en,ja,ko）</label>
+      <input v-model="languagesText" placeholder="en,ja,ko" />
+      <label>平台规格导出（可多选）</label>
+      <div class="row" style="margin-bottom: 6px">
+        <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
+          <input type="checkbox" style="width: auto" :checked="options.platform_exports.includes(item)" @change="toggleList('platform_exports', item)" />
+          <span>{{ item }}</span>
+        </label>
+      </div>
       <label>流程名称</label>
       <input v-model="flowName" placeholder="例如：广告短片流程" />
       <div class="row" style="margin-top: 10px">
@@ -53,11 +140,8 @@
         <button class="secondary" @click="saveFlow">保存为我的流程</button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
-      <details>
-        <summary>内部路由（默认收起）</summary>
-        <div v-for="item in items" :key="'r-' + item.id" class="muted">{{ item.id }} · {{ item.entry }}</div>
-      </details>
     </section>
+
     <section class="card">
       <h2>我的流程</h2>
       <p v-if="!flows.length" class="muted">还没有保存流程。</p>
@@ -73,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../../api/client";
 import { useWorkspace } from "../../workspace/context";
 
@@ -95,9 +179,15 @@ type CapItem = {
   locked: boolean;
   closable: boolean;
 };
-
 type ReservedItem = { id: string; name: string; status: string; note: string; fallback?: string };
-type FlowItem = { id: string; name: string; enabled: string[] };
+type FlowItem = {
+  id: string;
+  name: string;
+  enabled: string[];
+  options?: Record<string, any>;
+  kind?: string;
+  aspect?: string;
+};
 
 const ws = useWorkspace();
 const items = ref<CapItem[]>([]);
@@ -109,6 +199,39 @@ const flowName = ref("");
 const note = ref("");
 const query = ref("");
 const filterStation = ref("");
+
+const skills = ref<{ id: string; name: string; can: string }[]>([]);
+const templates = ref<{ id: string; titleZh: string; topic?: string; kind?: string }[]>([]);
+const directors = ref<{ id: string; nameZh: string }[]>([]);
+const lights = ref<{ id: string; nameZh: string }[]>([]);
+const aesthetics = ref<{ id: string; nameZh: string }[]>([]);
+const dims = ref<string[]>([]);
+const voices = ref<{ name: string }[]>([]);
+const platforms = ref<string[]>([]);
+const subtitleStyles = ref<string[]>(["默认"]);
+const pictureRoutes = ref<{ id: string; name: string }[]>([]);
+const borrowDim = ref("");
+const writerTemplatesText = ref("");
+const languagesText = ref("");
+
+const options = reactive({
+  writer_skills: [] as string[],
+  writer_templates: [] as string[],
+  character_mode: "",
+  style_template_id: "",
+  director_preset: "",
+  director_borrow: "",
+  director_borrow_dims: [] as string[],
+  light_preset: "",
+  aesthetic_preset: "",
+  picture_route: "auto",
+  voice_name: "",
+  subtitle_style: "默认",
+  jianying: false,
+  previs: false,
+  platform_exports: [] as string[],
+  languages: [] as string[],
+});
 
 const stationNames = computed(() => {
   const names: string[] = [];
@@ -130,16 +253,60 @@ const groups = computed(() => {
   return Array.from(map.entries()).map(([station, list]) => ({ station, items: list }));
 });
 const nameById = computed(() => Object.fromEntries(items.value.map((item) => [item.id, item.name])));
-const selectedNames = computed(() =>
-  (ws.workspace.value?.combo.user_selected || []).map((id) => nameById.value[id] || id),
-);
-const systemNames = computed(() =>
-  (ws.workspace.value?.combo.system_added || []).map((id) => nameById.value[id] || id),
-);
+const selectedNames = computed(() => (ws.workspace.value?.combo.user_selected || []).map((id) => nameById.value[id] || id));
+const systemNames = computed(() => (ws.workspace.value?.combo.system_added || []).map((id) => nameById.value[id] || id));
+const unavailableNames = computed(() => {
+  const list = ws.workspace.value?.combo.unavailable || [];
+  return list.map((id) => nameById.value[id] || id);
+});
 
 function toggle(id: string) {
   if (locked.value.includes(id)) return;
   enabled.value = enabled.value.includes(id) ? enabled.value.filter((item) => item !== id) : [...enabled.value, id];
+}
+
+function toggleList(key: "writer_skills" | "platform_exports", value: string) {
+  const list = options[key];
+  options[key] = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
+function syncOptions(raw?: Record<string, any>) {
+  const source = raw || {};
+  options.writer_skills = [...(source.writer_skills || [])];
+  options.writer_templates = [...(source.writer_templates || [])];
+  options.character_mode = source.character_mode || "";
+  options.style_template_id = source.style_template_id || "";
+  options.director_preset = source.director_preset || "";
+  options.director_borrow = source.director_borrow || "";
+  options.director_borrow_dims = [...(source.director_borrow_dims || [])];
+  options.light_preset = source.light_preset || "";
+  options.aesthetic_preset = source.aesthetic_preset || "";
+  options.picture_route = source.picture_route || "auto";
+  options.voice_name = source.voice_name || "";
+  options.subtitle_style = source.subtitle_style || "默认";
+  options.jianying = Boolean(source.jianying);
+  options.previs = Boolean(source.previs);
+  options.platform_exports = [...(source.platform_exports || [])];
+  options.languages = [...(source.languages || [])];
+  borrowDim.value = options.director_borrow_dims[0] || "";
+  writerTemplatesText.value = options.writer_templates.join("，");
+  languagesText.value = options.languages.join(",");
+}
+
+function collectOptions() {
+  options.writer_templates = writerTemplatesText.value
+    .replace(/，/g, ",")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  options.director_borrow_dims = options.director_borrow && borrowDim.value ? [borrowDim.value] : [];
+  if (!options.director_borrow) options.director_borrow = "";
+  options.languages = languagesText.value
+    .replace(/，/g, ",")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return { ...options, writer_skills: [...options.writer_skills], writer_templates: [...options.writer_templates], director_borrow_dims: [...options.director_borrow_dims], platform_exports: [...options.platform_exports], languages: [...options.languages] };
 }
 
 async function reload() {
@@ -148,23 +315,57 @@ async function reload() {
     reserved: ReservedItem[];
     locked: string[];
     flows: FlowItem[];
+    writer_skills: { id: string; name: string; can: string }[];
   }>("/api/workspace/capabilities");
   items.value = data.items || [];
   reserved.value = data.reserved || [];
   locked.value = data.locked || [];
   flows.value = data.flows || [];
+  skills.value = data.writer_skills || [];
   enabled.value = [...(ws.workspace.value?.combo?.enabled || locked.value)];
+  syncOptions(ws.workspace.value?.combo?.options || {});
+}
+
+async function loadOptions() {
+  const data = await api<{
+    templates: { id: string; titleZh: string; topic?: string; kind?: string }[];
+    directors: { id: string; nameZh: string }[];
+    lights: { id: string; nameZh: string }[];
+    aesthetics: { id: string; nameZh: string }[];
+    dims: string[];
+    voices: { name: string }[];
+    languages: Record<string, string>;
+    platforms: string[];
+    subtitle_styles: string[];
+    picture_routes: { id: string; name: string }[];
+  }>("/api/workspace/options");
+  templates.value = data.templates || [];
+  directors.value = data.directors || [];
+  lights.value = data.lights || [];
+  aesthetics.value = data.aesthetics || [];
+  dims.value = data.dims || [];
+  voices.value = data.voices || [];
+  platforms.value = data.platforms || [];
+  subtitleStyles.value = data.subtitle_styles || ["默认"];
+  pictureRoutes.value = data.picture_routes || [{ id: "auto", name: "按系统规则自动" }];
 }
 
 async function saveProjectCombo() {
-  await ws.saveCombo(enabled.value, "custom", flowName.value);
+  await ws.saveCombo(enabled.value, "custom", flowName.value, collectOptions());
   note.value = "组合已交给调度器。确认点和质检仍然开着。";
+  syncOptions(ws.workspace.value?.combo?.options || {});
 }
 
 async function saveFlow() {
   await api("/api/workspace/flows", {
     method: "POST",
-    body: JSON.stringify({ name: flowName.value || "未命名流程", enabled: enabled.value }),
+    body: JSON.stringify({
+      name: flowName.value || "未命名流程",
+      enabled: enabled.value,
+      options: collectOptions(),
+      kind: String(ws.project.value?.kind || ""),
+      aspect: String(ws.payload.value?.aspect || ""),
+    }),
   });
   note.value = "已保存为我的流程。";
   await reload();
@@ -172,8 +373,9 @@ async function saveFlow() {
 
 async function useFlow(item: FlowItem) {
   enabled.value = [...item.enabled];
-  await ws.saveCombo(item.enabled, "custom", item.name);
+  await ws.saveCombo(item.enabled, "custom", item.name, item.options || {});
   note.value = "已按我的流程交给这部作品。";
+  syncOptions(ws.workspace.value?.combo?.options || item.options || {});
 }
 
 async function removeFlow(id: string) {
@@ -183,6 +385,8 @@ async function removeFlow(id: string) {
 }
 
 onMounted(() => {
-  void reload();
+  void Promise.all([reload(), loadOptions()]).then(() => {
+    syncOptions(ws.workspace.value?.combo?.options || {});
+  });
 });
 </script>

@@ -13,7 +13,22 @@
     </div>
     <div class="row" style="margin-top: 10px">
       <input v-model="rerunText" placeholder="整组重跑时写要改的地方；不填就按当前提示词重跑" style="max-width: 420px" />
+      <button class="secondary" type="button" :disabled="busy" @click="selectAllShots">选中全部镜头</button>
       <button class="secondary" type="button" :disabled="busy" @click="rerunSelected">重跑选中的镜头（{{ picked.length }}）</button>
+    </div>
+    <div class="row" style="margin-top: 10px">
+      <input v-model="assistText" placeholder="画布助手：例如把剧本、角色、风格模板和导出连到分镜" style="max-width: 420px" />
+      <button class="secondary" type="button" :disabled="busy || !assistText.trim()" @click="askAssist">生成提案</button>
+      <button v-if="proposal" class="secondary" type="button" @click="proposal = null">放弃提案</button>
+    </div>
+    <div v-if="proposal" class="cue-row" style="margin-top: 8px">
+      <strong>提案（先看后应用）</strong>
+      <div class="muted">{{ proposal.summary }}</div>
+      <div v-for="node in proposal.nodes" :key="'pn-' + String(node.id)" class="muted">新增节点：{{ (node.data as any)?.label || node.id }}</div>
+      <div v-for="edge in proposal.edges" :key="'pe-' + String(edge.id)" class="muted">新增连线：{{ edge.source }} → {{ edge.target }}</div>
+      <div class="row" style="margin-top: 8px">
+        <button type="button" :disabled="busy" @click="applyProposal">应用到画布</button>
+      </div>
     </div>
     <p v-if="highlightId" class="muted">已定位到 {{ highlightId }}。点镜头节点可以选中，选中的镜头可以整组重跑。</p>
     <p v-if="note" class="muted">{{ note }}</p>
@@ -57,6 +72,8 @@ const busy = ref(false);
 const note = ref("");
 const rerunText = ref("");
 const picked = ref<string[]>([]);
+const assistText = ref("");
+const proposal = ref<{ summary: string; nodes: any[]; edges: any[] } | null>(null);
 const nodeTypes: any = { qianmu: markRaw(CanvasNode) };
 const nodeKinds = [
   { id: "script", name: "剧本节点" },
@@ -64,8 +81,13 @@ const nodeKinds = [
   { id: "scene", name: "场景节点" },
   { id: "prop", name: "道具节点" },
   { id: "shot", name: "镜头节点" },
+  { id: "preview", name: "试看图节点" },
+  { id: "video", name: "视频片段节点" },
   { id: "voice", name: "配音节点" },
   { id: "subtitle", name: "字幕节点" },
+  { id: "style", name: "风格模板节点" },
+  { id: "director", name: "导演预设节点" },
+  { id: "export", name: "导出任务节点" },
 ];
 const highlightId = computed(() => {
   const shot = String(route.query.shot || "").trim();
@@ -176,6 +198,38 @@ async function rerunSelected() {
     await load();
   } catch (err) {
     note.value = err instanceof Error ? err.message : "选中的镜头没有重跑";
+  } finally {
+    busy.value = false;
+  }
+}
+
+function selectAllShots() {
+  picked.value = nodes.value.map((node) => String(node.id)).filter((id) => id.startsWith("shot-"));
+  syncClasses();
+}
+
+async function askAssist() {
+  busy.value = true;
+  note.value = "";
+  try {
+    proposal.value = await ws.canvasAssist(assistText.value);
+  } catch (err) {
+    note.value = err instanceof Error ? err.message : "画布提案没有生成";
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function applyProposal() {
+  if (!proposal.value) return;
+  busy.value = true;
+  try {
+    await ws.canvasAssistApply(proposal.value.nodes, proposal.value.edges);
+    note.value = "提案已应用并保存到画布。";
+    proposal.value = null;
+    await load();
+  } catch (err) {
+    note.value = err instanceof Error ? err.message : "提案没有应用到画布";
   } finally {
     busy.value = false;
   }

@@ -284,11 +284,21 @@ def _caption_size_for(width: int, height: int) -> int:
     return 36
 
 
-def burn_captions(src: Path, dest: Path, srt: Path) -> None:
+CAPTION_STYLES = {
+    "默认": {"scale": 1.0, "position": "bottom"},
+    "大号": {"scale": 1.18, "position": "bottom"},
+    "小号": {"scale": 0.88, "position": "bottom"},
+    "顶部": {"scale": 1.0, "position": "top"},
+}
+
+
+def burn_captions(src: Path, dest: Path, srt: Path, style_name: str = "") -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
     width, height = _video_wh(src)
-    size = _caption_size_for(width, height)
+    style_spec = CAPTION_STYLES.get(style_name or "默认", CAPTION_STYLES["默认"])
+    size = max(12, int(_caption_size_for(width, height) * float(style_spec["scale"])))
+    caption_position = str(style_spec["position"])
     if skill_script("caption.py") and srt.exists():
         try:
             args = [
@@ -303,7 +313,7 @@ def burn_captions(src: Path, dest: Path, srt: Path) -> None:
                 "--font-size",
                 str(size),
                 "--position",
-                "bottom",
+                caption_position,
                 "--max-lines",
                 "2",
                 "--wrap",
@@ -321,8 +331,10 @@ def burn_captions(src: Path, dest: Path, srt: Path) -> None:
             pass
     srt_arg = srt.resolve().as_posix().replace(":", "\\:")
     font_arg = font.resolve().as_posix().replace(":", "\\:") if font.exists() else ""
-    fallback_size = 18 if height > width else 28
-    style = f"Fontsize={fallback_size},PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=48"
+    fallback_size = max(12, int((18 if height > width else 28) * float(style_spec["scale"])))
+    margin_v = 48 if caption_position == "bottom" else 60
+    alignment = 2 if caption_position == "bottom" else 8
+    style = f"Fontsize={fallback_size},PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,MarginV={margin_v},Alignment={alignment}"
     if font_arg:
         vf = f"subtitles='{srt_arg}':force_style='FontName=Source Han Sans CN,{style}':fontsdir='{font.parent.resolve().as_posix().replace(':', '\\\\:')}'"
     else:

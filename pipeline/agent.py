@@ -459,6 +459,21 @@ def _dispatch(
 
         return ws.combo_brief(project_id), project_id
 
+    if "流程" in compact and any(word in compact for word in ("用我的流程", "按我的流程", "按这个流程", "用流程", "按流程", "套用流程")):
+        from pipeline import workspace as ws
+
+        flows = ws.load_flows()
+        if not flows:
+            return "还没有保存过我的流程。进入作品的「能力库与我的流程」勾选能力后保存，再来对我说用哪个流程。", project_id
+        picked = next((item for item in flows if str(item.get("name") or "") and str(item.get("name")) in text), None)
+        if not picked:
+            names = "、".join(f"「{item.get('name')}」" for item in flows)
+            return f"请点名要用哪套我的流程：{names}。", project_id
+        if not project_id:
+            return f"可以先用「新建作品」或开始创作，在创建时选择我的流程「{picked.get('name')}」开始。", project_id
+        ws.start_custom(project_id, {"flow_id": str(picked.get("id"))})
+        return ws.combo_brief(project_id), project_id
+
     asking_template = any(word in compact for word in ("模板", "风格库", "有没有某种风格"))
     asking_preset = any(word in compact for word in ("导演预设", "风格预设", "布光", "机位", "美学配方", "防翻车", "有没有某种拍法"))
     starting_work = any(word in compact for word in ("做一条", "做一部", "做个", "新建", "开始做"))
@@ -752,6 +767,28 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
                 proj.build_storyboard(pid)
                 log_op(project_id=pid, action="写出分镜", reason="剧本确认后按规则写分镜", target="分镜")
                 continue
+            if not payload.get("previs_runtime_done"):
+                try:
+                    from pipeline.workspace import combo_options
+
+                    options = combo_options(pid)
+                except Exception:  # noqa: BLE001
+                    options = {}
+                if options.get("previs"):
+                    try:
+                        from pipeline.previs import build_previs
+
+                        build_previs(pid)
+                        log_op(project_id=pid, action="生成白模预演", reason="按自定义组合写分镜后生成白模预演", target="预演台")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    row_after = proj._payload(pid)
+                    payload_after = row_after.get("payload") or {}
+                    payload_after["previs_runtime_done"] = True
+                    proj._persist(row_after, payload_after, row_after.get("step") or "preview", row_after.get("status") or "待试看")
+                    payload = proj.project_view(pid).get("payload") or {}
+                    view = proj.project_view(pid)
+                    continue
             if not payload.get("preview_file"):
                 proj.render_shots(pid, True)
                 log_op(project_id=pid, action="做出试看", reason="分镜完成后做试看并看图校对", target="预览")

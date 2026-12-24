@@ -29,7 +29,17 @@ export type WorkspaceView = {
   assets: { id: string; kind: string; name: string; url: string; station: string }[];
   thumbs: Record<string, string>;
   canvas: { nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] };
-  combo: { mode: string; enabled: string[]; user_selected?: string[]; system_added?: string[]; flow_id?: string; flow_name?: string };
+  combo: {
+    mode: string;
+    enabled: string[];
+    user_selected?: string[];
+    system_added?: string[];
+    disabled?: string[];
+    unavailable?: string[];
+    options?: Record<string, any>;
+    flow_id?: string;
+    flow_name?: string;
+  };
   flows: { id: string; name: string; enabled: string[] }[];
   capabilities: { items: { id: string; name: string; can: string; status: string; limits?: string }[] };
   reserved: { id: string; name: string; status: string; note: string }[];
@@ -242,6 +252,10 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     if (!keepScript || !cueDirty.value) {
       syncCues();
     }
+    if (!keepScript) {
+      const comboOptions = (payload.value.combo_options || {}) as Record<string, any>;
+      if (comboOptions.jianying) exportJianying.value = true;
+    }
     if (!selectedShot.value && payload.value.storyboard?.[0]?.id) {
       selectedShot.value = String(payload.value.storyboard[0].id);
     }
@@ -383,12 +397,58 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     return result;
   }
 
-  async function saveCombo(enabled: string[], mode = "custom", flowName = "") {
+  async function saveCombo(
+    enabled: string[],
+    mode = "custom",
+    flowName = "",
+    options: Record<string, unknown> = {},
+    disabled: string[] = [],
+  ) {
     workspace.value = await api<WorkspaceView>(`/api/projects/${projectId.value}/custom-combo`, {
       method: "POST",
-      body: JSON.stringify({ mode, enabled, flow_name: flowName }),
+      body: JSON.stringify({ mode, enabled, flow_name: flowName, options, disabled }),
     });
     project.value = workspace.value.project;
+  }
+
+  async function updateTimeline(shots: { id: string; duration: number }[]) {
+    await run(`/api/projects/${projectId.value}/timeline`, { shots });
+  }
+
+  async function saveAssets(items: Record<string, unknown>[]) {
+    return api(`/api/projects/${projectId.value}/assets`, {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+  }
+
+  async function translateSubtitles(languages: string[]) {
+    workspace.value = await api<WorkspaceView>(`/api/projects/${projectId.value}/multilang`, {
+      method: "POST",
+      body: JSON.stringify({ languages }),
+    });
+    project.value = workspace.value.project;
+  }
+
+  async function exportPlatforms(platforms: string[]) {
+    return api(`/api/projects/${projectId.value}/platform-exports`, {
+      method: "POST",
+      body: JSON.stringify({ platforms }),
+    });
+  }
+
+  async function canvasAssist(text: string) {
+    return api<{ summary: string; nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] }>(
+      `/api/projects/${projectId.value}/canvas/assist`,
+      { method: "POST", body: JSON.stringify({ text }) },
+    );
+  }
+
+  async function canvasAssistApply(nodes: Record<string, unknown>[], edges: Record<string, unknown>[]) {
+    return api(`/api/projects/${projectId.value}/canvas/assist/apply`, {
+      method: "POST",
+      body: JSON.stringify({ nodes, edges }),
+    });
   }
 
   onMounted(async () => {
@@ -509,6 +569,12 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     uploadLook,
     applyDirectorToShot,
     rerunCanvas,
+    updateTimeline,
+    saveAssets,
+    translateSubtitles,
+    exportPlatforms,
+    canvasAssist,
+    canvasAssistApply,
   };
 }
 

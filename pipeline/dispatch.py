@@ -44,6 +44,11 @@ def assign_route(shot: dict[str, Any], project: dict[str, Any]) -> dict[str, Any
             reason = f"这一期画面先出静帧再包装。原调度指向 {route}，本镜头改由已接通路线做出画面"
         route = PHASE1_PICTURE_ROUTE
         backup = "Cinetic" if work == "promo" else "首帧加缓慢推拉"
+        combo_route = str((project.get("combo_options") or {}).get("picture_route") or "")
+        if combo_route == "hyperframes":
+            reason += "。按自定义组合优先走 HyperFrames 静帧包装路线"
+        elif combo_route == "still":
+            reason += "。按自定义组合走先出静帧再包装"
 
     shot = dict(shot)
     shot["route"] = route

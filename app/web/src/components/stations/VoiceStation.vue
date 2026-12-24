@@ -35,13 +35,80 @@
       </div>
       <p v-if="ws.payload.value.proofread_done" class="muted">字幕已确认校对。{{ ws.payload.value.proofread_changed ? "校对后字幕和校对前不一致。" : "校对前后字幕一致。" }}</p>
       <button v-if="ws.payload.value.proofread_done" @click="ws.assembleFilm" :disabled="ws.busy.value || ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut">{{ ws.files.value.film ? "重新烧进成片" : "确认后烧进成片" }}</button>
-      <p class="muted">多语言译制还在预留位置。本台可单独用来做配音和字幕校对。</p>
+      <p class="muted">本台可单独用来做配音、字幕校对和多语言字幕翻译。</p>
+    </section>
+    <section class="card">
+      <h2>多语言字幕</h2>
+      <p class="muted">把校对后的字幕翻译成所选语言，另写单独的 SRT 字幕文件，不覆盖中文字幕。外语配音和克隆音色后面再接。</p>
+      <div class="row" style="margin-bottom: 8px">
+        <label v-for="(name, code) in languages" :key="code" class="row" style="margin: 0; width: auto">
+          <input type="checkbox" style="width: auto" :checked="picked.includes(String(code))" @change="toggle(String(code))" />
+          <span>{{ name }}（{{ code }}）</span>
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" :disabled="translating || !picked.length || !ws.payload.value.subtitles_ready" @click="translate">
+          {{ translating ? "翻译中…" : "翻译选中的语言" }}
+        </button>
+        <span v-if="!ws.payload.value.subtitles_ready" class="muted">先做出字幕时间轴并校对，再翻译。</span>
+      </div>
+      <p v-if="langNote" class="muted">{{ langNote }}</p>
+      <div v-if="savedLangs.length">
+        <h3>已译字幕</h3>
+        <div v-for="item in savedLangs" :key="item.code" class="muted">
+          {{ item.name }}（{{ item.code }}） · {{ item.count }} 条 · {{ item.file }} · {{ item.updated_at }}
+        </div>
+      </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { api } from "../../api/client";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
+const languages = ref<Record<string, string>>({});
+const picked = ref<string[]>([]);
+const translating = ref(false);
+const langNote = ref("");
+
+const savedLangs = computed<{ code: string; name: string; count: number; file: string; updated_at: string }[]>(() => {
+  const data = (ws.payload.value.multilang || {}) as Record<string, any>;
+  return Object.entries(data).map(([code, info]) => {
+    const row = (info || {}) as Record<string, any>;
+    return {
+      code,
+      name: String(row.name || code),
+      count: Number(row.count || 0),
+      file: String(row.file || ""),
+      updated_at: String(row.updated_at || ""),
+    };
+  });
+});
+
+function toggle(code: string) {
+  picked.value = picked.value.includes(code) ? picked.value.filter((item) => item !== code) : [...picked.value, code];
+}
+
+async function translate() {
+  translating.value = true;
+  langNote.value = "";
+  try {
+    await ws.translateSubtitles(picked.value);
+    langNote.value = "翻译完成，已写入单独的字幕文件。";
+  } catch (err) {
+    langNote.value = err instanceof Error ? err.message : "多语言字幕没有译出";
+  } finally {
+    translating.value = false;
+  }
+}
+
+onMounted(async () => {
+  const options = await api<{ languages: Record<string, string> }>("/api/workspace/options");
+  languages.value = options.languages || {};
+  const wanted = (ws.payload.value.languages_wanted || []) as string[];
+  if (wanted.length) picked.value = wanted.filter((code) => code in languages.value);
+});
 </script>
