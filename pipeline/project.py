@@ -823,6 +823,15 @@ def _apply_vision_review(pid: str, payload: dict[str, Any], preview: bool, row: 
         if not result.get("ok"):
             raise RuntimeError("这个镜头没有重新包装完成")
 
+    from pipeline.vision_review import vision_applies
+
+    if not vision_applies(kind):
+        payload["vision_note"] = "这类作品这一期不做看图校对。"
+        payload["vision_skipped"] = True
+        return {
+            "vision_note": payload["vision_note"],
+            "vision_skipped": True,
+        }
     summary = review_project(
         pid,
         payload,

@@ -18,6 +18,15 @@ from writer.engine import extract_json
 MAX_ROUNDS = 2
 BLOCKED_VISION = {"deepseek-v4-pro"}
 NO_VISION_NOTE = "没有做画面内容校对。当前没有能看图的模型。"
+VISION_KINDS = {"promo", "drama", "graphic"}
+
+
+def vision_applies(kind: str) -> bool:
+    return str(kind or "") in VISION_KINDS
+
+
+def judge_ok(judged_ok: bool, issues: list[Any], local: list[Any]) -> bool:
+    return bool(judged_ok) and not issues and not local
 
 
 def _folder(pid: str) -> Path:
@@ -131,7 +140,7 @@ def _ask_vision(model: dict[str, Any], prompt: str, images: list[Path], project_
             ok=True,
         )
         parsed = extract_json(result.get("text") or "") or {}
-        parsed["raw"] = (result.get("text") or "")[:500]
+        parsed["raw"] = result.get("text") or ""
         parsed["model"] = model["id"]
         parsed["provider"] = model["provider"]
         return parsed
@@ -147,6 +156,49 @@ def _ask_vision(model: dict[str, Any], prompt: str, images: list[Path], project_
             detail=str(exc)[:240],
         )
         raise
+
+
+def describe_images(
+    model: dict[str, Any],
+    prompt: str,
+    images: list[Path],
+    project_id: str,
+    stage: str,
+    tier: str,
+) -> str:
+    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+    for path in images:
+        content.append({"type": "image_url", "image_url": {"url": _encode_image(path), "detail": "low"}})
+    result = chat(
+        model["provider"],
+        model,
+        [
+            {"role": "system", "content": "你是千幕看图助手。只根据画面和给定文字说明看见了什么，不要编造。用中文回答。"},
+            {"role": "user", "content": content},
+        ],
+        timeout=180,
+    )
+    log_usage(
+        project_id=project_id,
+        provider=model["provider"],
+        model=model["id"],
+        capability="看图",
+        tier=tier,
+        stage=stage,
+        key_mask=result.get("key_mask"),
+        elapsed_ms=result.get("elapsed_ms"),
+        ok=True,
+    )
+    return str(result.get("text") or "").strip() or "我看过附图了。"
+
+
+def fit_test_frame(path: Path, dest: Path | None = None) -> Path:
+    target = dest or path
+    with Image.open(path) as image:
+        rgb = image.convert("RGB")
+        rgb.thumbnail((1280, 720))
+        rgb.save(target, "PNG")
+    return target
 
 
 def _frames_for_shot(pid: str, shot: dict[str, Any], preview: bool) -> list[Path]:
@@ -306,7 +358,7 @@ def review_shot(
             return record
         issues = _keep_real_issues(list(local) + list(judged.get("issues") or []))
         score = float(judged.get("score") or (90 if judged.get("ok") else 40))
-        ok = (bool(judged.get("ok")) or not issues) and not local
+        ok = judge_ok(bool(judged.get("ok")), issues, local)
         last_ok = ok
         last_score = score
         remaining = issues

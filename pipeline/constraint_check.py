@@ -436,13 +436,84 @@ def run_check() -> dict[str, Any]:
             )
         )
     from models.store import pick_vision_models
-    from pipeline.vision_review import BLOCKED_VISION, MAX_ROUNDS, pick_vision_model
+    from pipeline.agent import prepare_attachments
+    from pipeline.project import _apply_vision_review
+    from pipeline.vision_review import BLOCKED_VISION, MAX_ROUNDS, judge_ok, pick_vision_model, vision_applies
 
     preview_vision = pick_vision_model(True)
     final_vision = pick_vision_model(False)
     blocked = [m["id"] for m in pick_vision_models("试看档") + pick_vision_models("成片档") if m["id"] in BLOCKED_VISION]
     results.append(_ok("看图不用 deepseek-v4-pro", not blocked and (not preview_vision or preview_vision["id"] != "deepseek-v4-pro") and (not final_vision or final_vision["id"] != "deepseek-v4-pro"), f"试看 {preview_vision and preview_vision['id']} 成片 {final_vision and final_vision['id']}"))
     results.append(_ok("同一镜头最多修正复核 2 轮", MAX_ROUNDS == 2, str(MAX_ROUNDS)))
+    results.append(
+        _ok(
+            "看图判定不合格就不能当通过",
+            judge_ok(True, [], [])
+            and not judge_ok(True, [{"kind": "content", "detail": "缺纸面"}], [])
+            and not judge_ok(False, [], [])
+            and not judge_ok(True, [], [{"kind": "black", "detail": "黑帧"}]),
+            "ok 必须同时满足模型通过、没有问题、本机检查通过",
+        )
+    )
+    prepared = prepare_attachments(
+        [
+            {"name": "参考.png", "image": "data:image/png;base64,AAAA", "text": ""},
+            {"name": "剧本片段.md", "text": "湖畔茶广告必须出现素面纸。", "image": ""},
+            {"name": "小说.txt", "text": "雨夜里，店员把一杯热茶放到窗边。", "image": ""},
+        ]
+    )
+    results.append(
+        _ok(
+            "附图和剧本小说附件会真正带上内容",
+            len(prepared["images"]) == 1
+            and prepared["images"][0]["image"].startswith("data:image")
+            and any("素面纸" in item["text"] for item in prepared["texts"])
+            and any("窗边" in item["text"] for item in prepared["texts"]),
+            json.dumps({"images": len(prepared["images"]), "texts": [item["name"] for item in prepared["texts"]]}, ensure_ascii=False),
+        )
+    )
+    chat_src = (ROOT / "app" / "web" / "src" / "components" / "AgentChat.vue").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "对话附图会送出图片数据",
+            "toDataURL" in chat_src and "image" in chat_src and "用户附了一张图片" not in chat_src and "1280" in chat_src and "720" in chat_src,
+            "前端把图片压到 720p 及以下再发给陈景天",
+        )
+    )
+    agent_src = (ROOT / "pipeline" / "agent.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "陈景天会读附件正文并把附图交给看图",
+            "prepare_attachments" in agent_src and "describe_images" in agent_src and "附图内容" in agent_src,
+            "对话处理会读附件正文并调用看图",
+        )
+    )
+    results.append(
+        _ok(
+            "海报和连环画也会走看图校对",
+            vision_applies("graphic") and vision_applies("promo") and vision_applies("drama") and not vision_applies("audio"),
+            "graphic / promo / drama 会校对",
+        )
+    )
+    apply_src = (ROOT / "pipeline" / "project.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "出图后按作品类型决定是否看图",
+            "vision_applies(kind)" in apply_src and _apply_vision_review.__name__ == "_apply_vision_review",
+            "预览、正式生成和重做都会进入看图校对",
+        )
+    )
+    shot3 = json.loads((_project("a9f2b69abf") / "校对记录-正式.json").read_text(encoding="utf-8"))
+    shot3_item = next(item for item in shot3.get("shots") or [] if str(item.get("shot_id")) == "3")
+    results.append(
+        _ok(
+            "正式镜头3仍记下剩余问题且没有当成通过",
+            shot3_item.get("ok") is False
+            and bool(shot3_item.get("remaining"))
+            and "素净无字纸面" in str(shot3_item.get("note") or ""),
+            str(shot3_item.get("note") or ""),
+        )
+    )
 
     failed = [item for item in results if not item["ok"]]
     return {

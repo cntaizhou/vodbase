@@ -100,6 +100,7 @@ class DeliverIn(BaseModel):
 class ChatAttach(BaseModel):
     name: str = ""
     text: str = ""
+    image: str = ""
 
 
 class ChatIn(BaseModel):

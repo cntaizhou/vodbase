@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from pathlib import Path
 from typing import Any
 
 from app.db import (
@@ -40,6 +41,62 @@ KIND_WORDS = (
     ("广告", "promo", "产品广告"),
     ("产品广告", "promo", "产品广告"),
 )
+
+
+def prepare_attachments(attachments: list[dict[str, Any]] | None) -> dict[str, Any]:
+    texts: list[dict[str, str]] = []
+    images: list[dict[str, str]] = []
+    for item in attachments or []:
+        name = str(item.get("name") or "附件")
+        image = str(item.get("image") or "").strip()
+        text = str(item.get("text") or "").strip()
+        if image.startswith("data:image"):
+            images.append({"name": name, "image": image})
+        if text:
+            texts.append({"name": name, "text": text[:8000]})
+        elif not image:
+            texts.append({"name": name, "text": ""})
+    return {"texts": texts, "images": images, "names": [str(item.get("name") or "附件") for item in attachments or []]}
+
+
+def _see_attached_images(images: list[dict[str, str]], question: str) -> str:
+    from pipeline.vision_review import describe_images, pick_vision_model
+
+    model = pick_vision_model(True)
+    if not model:
+        return "没有能看图的模型，附图里的画面我这会儿看不到。"
+    paths = []
+    from app.paths import RUNTIME
+    from PIL import Image
+
+    folder = RUNTIME / "tmp" / "chat-images"
+    folder.mkdir(parents=True, exist_ok=True)
+    for index, item in enumerate(images):
+        raw = item["image"].split(",", 1)[-1]
+        import base64
+        import io
+
+        dest = folder / f"attach-{index}.jpg"
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(raw))) as image:
+                rgb = image.convert("RGB")
+                rgb.thumbnail((1280, 720))
+                rgb.save(dest, "JPEG", quality=85)
+        except Exception:
+            return "附图没有读出来，请再附一次。"
+        paths.append(dest)
+    try:
+        return describe_images(
+            model,
+            "请看用户附上的图片，用中文说明画面里有什么、和用户这句话的关系。不要编造没看见的内容。\n用户说："
+            + (question or "请看这些图"),
+            paths,
+            "_chat",
+            "对话看图",
+            "试看档",
+        )
+    except Exception:
+        return "附图这会儿没有看成，请稍后再附一次。"
 
 
 def _say_model(project_id: str, prompt: str, history: list[dict[str, Any]]) -> str:
@@ -238,21 +295,27 @@ def _last_ops_reply(pid: str) -> str:
 
 def handle_message(text: str, project_id: str | None = None, attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     scan_capabilities()
-    text = (text or "").strip()
-    if attachments:
-        extra = []
-        for item in attachments:
-            extra.append(str(item.get("name") or "附件"))
+    spoken = (text or "").strip()
+    prepared = prepare_attachments(attachments)
+    context = spoken
+    if prepared["texts"]:
+        chunks = [spoken] if spoken else []
+        for item in prepared["texts"]:
             if item.get("text"):
-                text = (text + "\n" + str(item.get("text"))).strip()
-        if extra:
-            text = text or ("收到附件：" + "、".join(extra))
-    if not text:
+                chunks.append(f"附件《{item['name']}》：\n{item['text']}")
+        context = "\n".join(chunks).strip()
+    if prepared["images"]:
+        seen = _see_attached_images(prepared["images"], context)
+        context = (context + "\n附图内容：" + seen).strip()
+    if prepared["names"] and not context:
+        context = "收到附件：" + "、".join(prepared["names"])
+    if not context:
         raise RuntimeError("请先说要做什么。")
-    _append(project_id, "user", text)
-    _habit(text)
+    route_text = spoken or "请看我附上的内容。"
+    _append(project_id, "user", context)
+    _habit(route_text)
     try:
-        reply, new_id = _dispatch(text, project_id)
+        reply, new_id = _dispatch(route_text, project_id, prepared, context)
     except Exception as exc:  # noqa: BLE001
         reply = user_message(exc, "这一步没有做成。我看过原因后，你再说一次要怎么改。")
         new_id = project_id
@@ -268,7 +331,13 @@ def handle_message(text: str, project_id: str | None = None, attachments: list[d
     return load_chat(target_id)
 
 
-def _dispatch(text: str, project_id: str | None) -> tuple[str, str | None]:
+def _dispatch(
+    text: str,
+    project_id: str | None,
+    prepared: dict[str, Any] | None = None,
+    context: str | None = None,
+) -> tuple[str, str | None]:
+    spoken = context or text
     compact = text.replace(" ", "")
     if compact in {"停", "停止", "叫停", "先停"} or compact.startswith("停"):
         if not project_id:
@@ -305,7 +374,7 @@ def _dispatch(text: str, project_id: str | None) -> tuple[str, str | None]:
         return "确认点不能跳过。剧本、预览和成片还是要你确认。费用上限也还有效。" + extra, project_id
 
     if not project_id:
-        return _start_or_continue(text)
+        return _start_or_continue(spoken, prepared)
 
     view = proj.project_view(project_id)
     payload = view.get("payload") or {}
@@ -337,14 +406,14 @@ def _dispatch(text: str, project_id: str | None) -> tuple[str, str | None]:
     if payload.get("script") and any(word in compact for word in ("改", "修改", "换成", "不要")):
         if is_running(project_id):
             return "这部作品正在制作，先等当前步骤做完，或者说停。", project_id
-        new_script = _rewrite_script(project_id, text, payload)
+        new_script = _rewrite_script(project_id, spoken, payload)
         proj.save_script(project_id, new_script)
         log_op(project_id=project_id, action="修改剧本", reason=text[:80], target="剧本")
         return "我已按你的话改了剧本，并留下上一版。回改后要重新确认剧本。", project_id
 
     if not payload.get("script"):
         draft = load_conversation(project_id).get("draft") or {}
-        draft["idea"] = ((draft.get("idea") or "") + "\n" + text).strip()
+        draft["idea"] = ((draft.get("idea") or "") + "\n" + spoken).strip()
         _save_draft(project_id, draft)
         if draft.get("idea") and (draft.get("kind") or view.get("kind")):
             proj.write_plan_and_script(project_id)
@@ -353,13 +422,13 @@ def _dispatch(text: str, project_id: str | None) -> tuple[str, str | None]:
         return "我记下了。还差作品类型或想法的话，请再补一句。", project_id
 
     try:
-        reply = _say_model(project_id, text, load_conversation(project_id).get("messages") or [])
+        reply = _say_model(project_id, spoken, load_conversation(project_id).get("messages") or [])
         return reply or _progress_reply(project_id), project_id
     except Exception:
         return _progress_reply(project_id), project_id
 
 
-def _start_or_continue(text: str) -> tuple[str, str | None]:
+def _start_or_continue(text: str, prepared: dict[str, Any] | None = None) -> tuple[str, str | None]:
     if "继续" in text:
         projects = proj.all_projects()
         if not projects:
@@ -369,6 +438,14 @@ def _start_or_continue(text: str) -> tuple[str, str | None]:
     kind, subtype = _kind_from_text(text)
     duration = _duration_from_text(text, kind)
     idea = text
+    novel = ""
+    for item in (prepared or {}).get("texts") or []:
+        body = str(item.get("text") or "")
+        name = str(item.get("name") or "")
+        if any(word in name for word in ("小说", "剧本", "脚本")) or len(body) > 80:
+            novel = (novel + "\n" + body).strip()
+    if novel and novel not in idea:
+        idea = (idea + "\n" + novel).strip()
     if not any(word in text for word in ("做", "拍", "写", "广告", "短剧", "想法")) and len(text) < 4:
         return "我是陈景天。你可以说要做宣传广告或微短剧，并写下想法。", None
     created = proj.create_project(
@@ -377,6 +454,7 @@ def _start_or_continue(text: str) -> tuple[str, str | None]:
             "kind": kind,
             "subtype": subtype,
             "idea": idea,
+            "novel": novel,
             "duration": duration,
             "aspect": "9:16" if kind == "drama" else "16:9",
         }

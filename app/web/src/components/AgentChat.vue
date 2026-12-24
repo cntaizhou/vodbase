@@ -52,20 +52,35 @@ const waiting = ref("");
 const visionNote = ref("");
 const ops = ref<NonNullable<ChatState["ops"]>>([]);
 const projectId = ref(props.projectId || "");
-const attachments = ref<{ name: string; text: string }[]>([]);
+const attachments = ref<{ name: string; text: string; image?: string }[]>([]);
 let timer: number | undefined;
+
+async function readImage(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / bitmap.width, 720 / bitmap.height);
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx?.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
 
 async function onFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files || []);
-  const next: { name: string; text: string }[] = [];
+  const next: { name: string; text: string; image?: string }[] = [];
   for (const file of files) {
     if (file.type.startsWith("image/")) {
-      next.push({ name: file.name, text: "用户附了一张图片，请结合当前作品看。" });
+      const image = await readImage(file);
+      next.push({ name: file.name, text: "", image });
       continue;
     }
     const text = await file.text();
-    next.push({ name: file.name, text: text.slice(0, 4000) });
+    next.push({ name: file.name, text: text.slice(0, 8000) });
   }
   attachments.value = next;
 }
