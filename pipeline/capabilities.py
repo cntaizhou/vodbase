@@ -13,25 +13,37 @@ _SNAPSHOT: dict[str, Any] = {}
 _FINGERPRINT = ""
 
 
+def _skill_name(text: str, path: Path) -> str:
+    name = ""
+    lines = text.splitlines()
+    body = lines
+    if lines and lines[0].strip() == "---":
+        end = next((index for index, line in enumerate(lines[1:], 1) if line.strip() == "---"), 0)
+        front = lines[1:end] if end else []
+        body = lines[end + 1 :] if end else lines[1:]
+        for line in front:
+            if line.lower().startswith("name:"):
+                name = line.split(":", 1)[1].strip().strip("\"'")
+                break
+    if not name or set(name) <= {"-"}:
+        name = next((line.strip("# ").strip() for line in body if line.strip() and set(line.strip()) > {"-"}), "")
+    if not name or set(name) <= {"-"}:
+        name = path.parent.name
+    return name[:40]
+
+
 def _skill_items() -> list[dict[str, Any]]:
     items = []
     if not SKILLS.exists():
         return items
     for path in sorted(SKILLS.rglob("SKILL.md")):
         text = path.read_text(encoding="utf-8", errors="ignore")
-        lines = text.splitlines()
-        if lines and lines[0].strip() == "---":
-            end = next((index for index, line in enumerate(lines[1:], 1) if line.strip() == "---"), 0)
-            lines = lines[end + 1 :] if end else lines[1:]
-        first = next(
-            (line.strip("# ").strip() for line in lines if line.strip() and line.strip() != "---"),
-            path.parent.name,
-        )
+        first = _skill_name(text, path)
         incomplete = len(text.strip()) < 40
         items.append(
             {
                 "id": str(path.parent.relative_to(SKILLS)).replace("\\", "/"),
-                "name": first[:40],
+                "name": first,
                 "kind": "技能",
                 "can": first[:80],
                 "fit": "按技能说明用于对应制作环节",
@@ -55,7 +67,7 @@ def builtin_items() -> list[dict[str, Any]]:
             "name": "编剧",
             "kind": "功能",
             "can": "根据想法或小说写出策划和剧本",
-            "fit": "宣传广告和微短剧",
+            "fit": "宣传广告、微短剧、海报和连环画",
             "limits": "确认剧本前不能往后正式生成",
             "depends": "文本推理模型",
             "input": "想法或小说",
@@ -189,8 +201,15 @@ def scan_capabilities(force: bool = False) -> dict[str, Any]:
 
 
 def capability_brief(limit: int = 24) -> str:
-    data = scan_capabilities()
+    data = scan_capabilities(force=True)
     lines = ["千幕能力清单："]
-    for item in data["items"][:limit]:
-        lines.append(f"- {item['name']}：{item['can']}。限制：{item['limits']}。状态：{item['status']}。")
+    shown = 0
+    for item in data["items"]:
+        name = str(item.get("name") or "").strip()
+        if not name or set(name) <= {"-"}:
+            continue
+        lines.append(f"- {name}：{item['can']}。限制：{item['limits']}。状态：{item['status']}。")
+        shown += 1
+        if shown >= limit:
+            break
     return "\n".join(lines)

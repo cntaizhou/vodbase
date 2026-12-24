@@ -229,6 +229,35 @@ def bump_habit(account: str, pattern: str, note: str = "") -> dict[str, Any]:
     return dict(row) if row else {}
 
 
+def _production_habit(pattern: str) -> bool:
+    compact = "".join((pattern or "").split())
+    skip = {
+        "能做什么",
+        "有哪些功能",
+        "能力清单",
+        "会什么",
+        "就按这个做",
+        "按这个做",
+        "开始做",
+        "开始生成",
+        "往下做",
+        "继续做完",
+        "确认",
+        "确认剧本",
+        "确认预览",
+        "确认成片",
+        "确认校对",
+        "停",
+        "停止",
+        "继续",
+        "习惯",
+    }
+    need = ("纸面", "素面", "素净", "不要", "保持", "画面", "旁白", "字幕", "不要出字", "横屏", "竖屏", "不要加", "必须", "别出字", "空白纸")
+    if compact in skip or compact.startswith("确认") or "能做什么" in compact or "就按这个做" in compact or "按这个做" in compact:
+        return False
+    return any(word in compact for word in need)
+
+
 def list_habits(account: str = ACCOUNT) -> list[dict[str, Any]]:
     conn = connect()
     rows = conn.execute(
@@ -236,7 +265,7 @@ def list_habits(account: str = ACCOUNT) -> list[dict[str, Any]]:
         (account,),
     ).fetchall()
     conn.close()
-    return [dict(row) for row in rows]
+    return [dict(row) for row in rows if _production_habit(str(row["pattern"] or ""))]
 
 
 def save_habit(habit_id: int, note: str, account: str = ACCOUNT) -> dict[str, Any] | None:

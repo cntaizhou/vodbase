@@ -514,6 +514,120 @@ def run_check() -> dict[str, Any]:
             str(shot3_item.get("note") or ""),
         )
     )
+    from pipeline.agent import _kind_from_text, is_production_habit
+    from pipeline.capabilities import scan_capabilities
+    from pipeline.project import project_view
+    from pipeline.vision_review import _local_issues
+    from models.client import _anthropic_content, _google_parts
+    from app.db import list_habits
+
+    results.append(
+        _ok(
+            "海报和连环画不会落到宣传广告",
+            _kind_from_text("做一张海报，浅色纸面中间一只茶杯") == ("graphic", "海报")
+            and _kind_from_text("做一页连环画")[0] == "graphic"
+            and _kind_from_text("做一条宣传广告")[0] == "promo",
+            str(_kind_from_text("做一张海报，浅色纸面中间一只茶杯")),
+        )
+    )
+    create_src = (ROOT / "app" / "web" / "src" / "views" / "CreateView.vue").read_text(encoding="utf-8")
+    types_src = (ROOT / "app" / "server.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "创建页可以进入海报和连环画",
+            'typeId.value === "graphic"' in create_src and '"id": "graphic"' in types_src and '"phase1": True' in types_src,
+            "创建页和作品类型都允许平面作品",
+        )
+    )
+    from pipeline.vision_review import fit_test_frame
+
+    check_dir = Path(tempfile.mkdtemp(prefix="qianmu-vision-"))
+    shot2_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "2" / "still.png", check_dir / "shot2-720.png")
+    graphic_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "1" / "still.png", check_dir / "graphic-720.png")
+    paper_issues = _local_issues(
+        shot2_720,
+        {"visual": "热气在纸面上逐笔舒展，纸面质感清晰"},
+        False,
+        False,
+        {"script": "纸面保持素净无字"},
+        "promo",
+    )
+    results.append(
+        _ok(
+            "纸面有痕迹时本机检查不能当成通过",
+            bool(paper_issues) and not judge_ok(True, [], paper_issues) and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
+            "；".join(str(item.get("detail") or "") for item in paper_issues),
+        )
+    )
+    cup_issues = _local_issues(
+        graphic_720,
+        {"visual": "横版海报，浅色纸面，中间一只深色茶杯，没有字。"},
+        False,
+        False,
+        {},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "分镜要茶杯时圆环不能当成通过",
+            bool(cup_issues) and not judge_ok(True, [], cup_issues) and any("茶杯" in str(item.get("detail") or "") for item in cup_issues),
+            "；".join(str(item.get("detail") or "") for item in cup_issues),
+        )
+    )
+    graphic_view = project_view("8d569dc3a8")
+    graphic_review = (graphic_view.get("payload") or {}).get("vision_review") or {}
+    graphic_shot2 = next((item for item in graphic_review.get("shots") or [] if str(item.get("shot_id")) == "2"), {})
+    remaining_text = "；".join(str(item.get("detail") or item) for item in (graphic_shot2.get("remaining") or []))
+    results.append(
+        _ok(
+            "平面作品剩下问题原文写进作品记录",
+            bool(graphic_review) and graphic_shot2.get("ok") is False and "茶杯" in remaining_text,
+            remaining_text or str(graphic_shot2.get("note") or ""),
+        )
+    )
+    habits = [str(item.get("pattern") or "") for item in list_habits()]
+    results.append(
+        _ok(
+            "习惯不把能做什么和就按这个做记下来",
+            not is_production_habit("能做什么")
+            and not is_production_habit("就按这个做")
+            and is_production_habit("纸面保持素面")
+            and "能做什么" not in habits
+            and "就按这个做" not in habits,
+            "、".join(habits) or "没有列出指令习惯",
+        )
+    )
+    names = [str(item.get("name") or "") for item in scan_capabilities(force=True).get("items") or []]
+    results.append(
+        _ok(
+            "能力清单技能名不会是 ---",
+            bool(names) and all(name.strip() and name.strip("-") and name.strip() != "---" for name in names),
+            f"{len(names)} 项",
+        )
+    )
+    sample = [
+        {"type": "text", "text": "请看这张图"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+    ]
+    anthropic_parts = _anthropic_content(sample)
+    google_parts = _google_parts(sample)
+    results.append(
+        _ok(
+            "Anthropic 和 Google 对话会保留附图",
+            isinstance(anthropic_parts, list)
+            and any(item.get("type") == "image" for item in anthropic_parts)
+            and any("inline_data" in item for item in google_parts),
+            "附图会转成对应接口的图片字段",
+        )
+    )
+    vision_src = (ROOT / "pipeline" / "vision_review.py").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "剩下问题按实际看过的图分开记",
+            "包装画面" in vision_src and "只根据这一张图判断" in vision_src and "自动修正还没有做成" in vision_src,
+            "静帧和包装画面分开校对，提前结束写实际轮数",
+        )
+    )
 
     failed = [item for item in results if not item["ok"]]
     return {

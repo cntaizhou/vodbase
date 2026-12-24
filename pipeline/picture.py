@@ -88,6 +88,16 @@ def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", asp
             "确认过的字只由后期叠上，不要画进照片。"
             "不要画作品类型词，不要画品牌名。对白不要做成正脸口型特写。"
         )
+    if kind == "graphic":
+        scene = visual if len(visual) >= 4 else "浅色纸面上的主体物件，构图清楚"
+        return (
+            f"{frame}，平面海报或连环画画面。"
+            f"画面内容：{scene}。"
+            "主体要能认出来。分镜写了茶杯就要画出能看出是茶杯的器物，不要只画圆环或色块。"
+            "纸面保持干净素面，没有笔迹、墨痕、印章或浅淡痕迹。"
+            "画面里禁止出现任何文字、汉字、字母、数字、商标、logo、水印、角标或字幕。"
+            "确认过的字只由后期叠上，不要画进图里。不要画作品类型词。"
+        )
     scene = visual if len(visual) >= 4 else "桌面上一件主体物件，自然光，纸面素净"
     return (
         f"{frame}，写实商业摄影。"

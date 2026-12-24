@@ -5,7 +5,10 @@
       <h2>看图校对</h2>
       <p class="muted">{{ payload.vision_note || "校对记录可以查看，不要求你处理。" }}</p>
       <div v-for="shot in visionShots" :key="'shot-' + shot.shot_id" class="muted">
-        镜头 {{ shot.shot_id }}：{{ shot.note || (shot.ok ? "看图校对通过。" : "还有剩下的问题。") }}
+        <div>镜头 {{ shot.shot_id }}：{{ shot.note || (shot.ok ? "看图校对通过。" : "还有剩下的问题。") }}</div>
+        <div v-for="(issue, index) in shot.remaining || []" :key="shot.shot_id + '-' + index">
+          剩下的问题原文：{{ issue.detail || issue }}
+        </div>
       </div>
       <div v-for="item in visionReviews" :key="item.id" class="muted">
         {{ item.created_at }} · 镜头 {{ item.shot_id || "全部" }} · {{ item.summary }}
@@ -269,7 +272,15 @@ const reviewNotes = computed(() => (payload.value.review_notes || []) as NoteIte
 const pendingReviewNotes = computed(() => reviewNotes.value.filter((item) => item.shot_id && !item.applied));
 const clientNotes = computed(() => (payload.value.client_notes || []) as NoteItem[]);
 const visionReviews = computed(() => project.value?.vision_reviews || []);
-const visionShots = computed(() => (payload.value.vision_review?.shots || []) as { shot_id: string; ok?: boolean; note?: string }[]);
+const visionShots = computed(
+  () =>
+    (payload.value.vision_review?.shots || []) as {
+      shot_id: string;
+      ok?: boolean;
+      note?: string;
+      remaining?: { detail?: string }[];
+    }[],
+);
 
 function syncCues() {
   cueDraft.value = (subtitleCues.value as { start: number; end: number; text: string }[]).map((cue) => ({

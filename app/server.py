@@ -141,7 +141,7 @@ def types() -> dict[str, Any]:
             {"id": "drama", "name": "剧情影像", "children": ["电影", "电视剧", "微短剧"], "phase1": True},
             {"id": "promo", "name": "宣传广告", "children": ["商业广告", "产品广告", "企业宣传", "文旅宣传"], "phase1": True},
             {"id": "anime", "name": "动画动漫", "children": ["动漫", "动画电影", "动画电视剧", "卡通"], "phase1": False},
-            {"id": "graphic", "name": "平面作品", "children": ["海报", "连环画"], "phase1": False},
+            {"id": "graphic", "name": "平面作品", "children": ["海报", "连环画"], "phase1": True},
             {"id": "three", "name": "立体内容", "children": ["3D 角色", "场景", "产品展示"], "phase1": False},
             {"id": "audio", "name": "声音与译制", "children": ["配音", "字幕", "多语言"], "phase1": False},
         ]

@@ -35,12 +35,49 @@ WORKBENCH = "_workbench"
 THREADS: dict[str, threading.Thread] = {}
 
 KIND_WORDS = (
+    ("连环画", "graphic", "连环画"),
+    ("海报", "graphic", "海报"),
+    ("平面作品", "graphic", "海报"),
     ("微短剧", "drama", "微短剧"),
     ("短剧", "drama", "微短剧"),
     ("宣传广告", "promo", "产品广告"),
-    ("广告", "promo", "产品广告"),
     ("产品广告", "promo", "产品广告"),
+    ("广告", "promo", "产品广告"),
 )
+
+HABIT_SKIP = {
+    "能做什么",
+    "有哪些功能",
+    "能力清单",
+    "会什么",
+    "就按这个做",
+    "按这个做",
+    "开始做",
+    "开始生成",
+    "往下做",
+    "继续做完",
+    "确认",
+    "确认剧本",
+    "确认预览",
+    "确认成片",
+    "确认校对",
+    "停",
+    "停止",
+    "继续",
+    "习惯",
+}
+HABIT_NEED = ("纸面", "素面", "素净", "不要", "保持", "画面", "旁白", "字幕", "不要出字", "横屏", "竖屏", "不要加", "必须", "别出字", "空白纸")
+
+
+def is_production_habit(text: str) -> bool:
+    compact = re.sub(r"\s+", "", text or "")
+    if len(compact) < 2:
+        return False
+    if compact in HABIT_SKIP or compact.startswith("确认") or compact.startswith("能做什么"):
+        return False
+    if any(word in compact for word in ("就按这个做", "按这个做", "能做什么")):
+        return False
+    return any(word in compact for word in HABIT_NEED)
 
 
 def prepare_attachments(attachments: list[dict[str, Any]] | None) -> dict[str, Any]:
@@ -211,7 +248,7 @@ def _save_draft(project_id: str | None, draft: dict[str, Any]) -> None:
 
 def _habit(text: str) -> None:
     compact = re.sub(r"\s+", "", text)[:40]
-    if len(compact) < 2:
+    if not is_production_habit(compact):
         return
     bump_habit(ACCOUNT, compact, text[:80])
 
@@ -446,8 +483,8 @@ def _start_or_continue(text: str, prepared: dict[str, Any] | None = None) -> tup
             novel = (novel + "\n" + body).strip()
     if novel and novel not in idea:
         idea = (idea + "\n" + novel).strip()
-    if not any(word in text for word in ("做", "拍", "写", "广告", "短剧", "想法")) and len(text) < 4:
-        return "我是陈景天。你可以说要做宣传广告或微短剧，并写下想法。", None
+    if not any(word in text for word in ("做", "拍", "写", "广告", "短剧", "海报", "连环画", "平面", "想法")) and len(text) < 4:
+        return "我是陈景天。你可以说要做宣传广告、微短剧、海报或连环画，并写下想法。", None
     created = proj.create_project(
         {
             "name": "",
@@ -505,7 +542,8 @@ def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
 
 
 def _rewrite_script(pid: str, text: str, payload: dict[str, Any]) -> str:
-    kind = "promo" if (proj.project_view(pid).get("kind") == "promo") else "drama"
+    work = str(proj.project_view(pid).get("kind") or "promo")
+    kind = work if work in {"promo", "drama", "graphic"} else "drama"
     prompt = (
         "按用户这一次的修改要求改写下面剧本。只输出改写后的完整中文稿，不要解释。\n"
         f"修改要求：{text}\n原稿：\n{payload.get('script') or ''}"

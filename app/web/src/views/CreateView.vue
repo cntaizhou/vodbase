@@ -12,7 +12,7 @@
       <select v-model="subtype">
         <option v-for="item in current?.children || []" :key="item" :value="item">{{ item }}</option>
       </select>
-      <p v-if="!canEnter" class="muted">这一类作品放到后面再做。这一期先做宣传广告和微短剧一集。</p>
+      <p v-if="!canEnter" class="muted">这一类作品放到后面再做。这一期先做宣传广告、微短剧一集、海报和连环画。</p>
       <label>作品名称</label>
       <input v-model="name" placeholder="例如：湖畔茶广告" />
       <label>想法</label>
@@ -20,8 +20,8 @@
       <label>小说原文（可选）</label>
       <textarea v-model="novel" rows="4" placeholder="也可以粘贴小说片段"></textarea>
       <label>时长（秒，可选）</label>
-      <input v-model="duration" type="number" min="6" placeholder="不填则宣传广告默认 18 秒，微短剧默认 60 秒" />
-      <p class="muted">没填时长时，宣传广告默认 18 秒，微短剧默认 60 秒。宣传广告默认横屏，微短剧默认竖屏。</p>
+      <input v-model="duration" type="number" min="6" placeholder="不填则宣传广告默认 18 秒，微短剧默认 60 秒，海报和连环画默认 8 秒" />
+      <p class="muted">没填时长时，宣传广告默认 18 秒，微短剧默认 60 秒，海报和连环画默认 8 秒。宣传广告、海报和连环画默认横屏，微短剧默认竖屏。</p>
       <p v-if="error" class="muted">{{ error }}</p>
       <div class="row">
         <button @click="submit" :disabled="!canEnter || busy">{{ busy ? "正在写出策划和稿" : "写出策划和稿" }}</button>
@@ -51,7 +51,7 @@ const busy = ref(false);
 
 const current = computed(() => types.value.find((item) => item.id === typeId.value));
 const canEnter = computed(() => {
-  if (typeId.value === "promo") return true;
+  if (typeId.value === "promo" || typeId.value === "graphic") return true;
   return typeId.value === "drama" && subtype.value === "微短剧";
 });
 
@@ -76,13 +76,13 @@ async function submit() {
       method: "POST",
       body: JSON.stringify({
         name: name.value,
-        kind: typeId.value === "drama" ? "drama" : "promo",
+        kind: typeId.value === "drama" ? "drama" : typeId.value === "graphic" ? "graphic" : "promo",
         subtype: subtype.value,
         idea: idea.value,
         novel: novel.value,
         duration: duration.value ? Number(duration.value) : null,
         aspect: typeId.value === "drama" ? "9:16" : "16:9",
-        style: typeId.value === "drama" ? "写实剧情" : "商业文字动效",
+        style: typeId.value === "drama" ? "写实剧情" : typeId.value === "graphic" ? "平面构图" : "商业文字动效",
       }),
     });
     await api(`/api/projects/${created.id}/write`, { method: "POST" });

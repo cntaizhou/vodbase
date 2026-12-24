@@ -8,7 +8,7 @@ from typing import Any
 from PIL import Image, ImageStat
 
 from app.db import log_usage, log_vision_review
-from app.paths import PROJECTS
+from app.paths import PROJECTS, RUNTIME
 from models.client import ModelCallError, chat
 from models.store import pick_vision_models, provider_keys
 from pipeline.delivery import extract_frame, media_seconds, write_json
@@ -56,15 +56,19 @@ def _clip_path(pid: str, shot_id: str, preview: bool) -> Path | None:
     return None
 
 
+def _vision_copy(path: Path) -> Path:
+    folder = RUNTIME / "tmp" / "vision-frames"
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / f"{path.stem}-{abs(hash(str(path.resolve()))) % 10**8}.png"
+    return fit_test_frame(path, dest)
+
+
 def _encode_image(path: Path) -> str:
     import base64
 
-    raw = path.read_bytes()
-    suffix = path.suffix.lower()
-    mime = "image/jpeg" if suffix in {".jpg", ".jpeg"} else "image/png"
-    if suffix == ".webp":
-        mime = "image/webp"
-    return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
+    prepared = _vision_copy(path)
+    raw = prepared.read_bytes()
+    return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
 
 
 def _mean_luma(path: Path) -> float:
@@ -74,7 +78,132 @@ def _mean_luma(path: Path) -> float:
         return float(stat.mean[0])
 
 
-def _local_issues(path: Path, shot: dict[str, Any], vertical: bool, black_shot: bool) -> list[dict[str, str]]:
+def _shot_text(shot: dict[str, Any], payload: dict[str, Any] | None = None) -> str:
+    payload = payload or {}
+    return " ".join(
+        [
+            str(shot.get("visual") or ""),
+            str(shot.get("dialogue") or ""),
+            str(shot.get("subtitle") or ""),
+            str(payload.get("script") or ""),
+            str(payload.get("idea") or ""),
+        ]
+    )
+
+
+def _needs_plain_paper(shot: dict[str, Any], payload: dict[str, Any] | None = None) -> bool:
+    text = _shot_text(shot, payload)
+    return any(word in text for word in ("纸面", "信纸", "白纸", "素面", "素净", "一张纸", "几张纸"))
+
+
+def _wants_teacup(shot: dict[str, Any]) -> bool:
+    visual = str(shot.get("visual") or "")
+    return any(word in visual for word in ("茶杯", "杯子", "一杯茶", "热茶"))
+
+
+def _thumb_rgb(path: Path):
+    import numpy as np
+
+    with Image.open(path) as image:
+        rgb = image.convert("RGB")
+        rgb.thumbnail((1280, 720))
+        return np.array(rgb)
+
+
+def _coarse_color_count(path: Path) -> int:
+    import numpy as np
+
+    arr = _thumb_rgb(path)
+    coarse = (arr // 24).reshape(-1, 3)
+    sample = coarse[::8]
+    return len({(int(item[0]), int(item[1]), int(item[2])) for item in sample})
+
+
+def _paper_trace_report(path: Path, graphic: bool = False) -> dict[str, Any]:
+    import cv2
+    import numpy as np
+
+    rgb = _thumb_rgb(path)
+    height, width = rgb.shape[:2]
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    value, sat = hsv[:, :, 2], hsv[:, :, 1]
+    mask = ((value > 175) & (sat < 55)).astype(np.uint8) * 255
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    sheets: list[dict[str, Any]] = []
+    for index in range(1, count):
+        area = int(stats[index, cv2.CC_STAT_AREA])
+        x, y, box_w, box_h = [int(stats[index, key]) for key in range(4)]
+        frac = area / float(height * width)
+        touches = int(x <= 2) + int(y <= 2) + int(x + box_w >= width - 3) + int(y + box_h >= height - 3)
+        if graphic:
+            if frac < 0.35:
+                continue
+        else:
+            if frac < 0.015 or frac > 0.28:
+                continue
+            if touches >= 3:
+                continue
+            if (y + box_h / 2) < height * 0.45:
+                continue
+        if box_w < 40 or box_h < 30:
+            continue
+        roi_gray = gray[y : y + box_h, x : x + box_w]
+        roi_mask = labels[y : y + box_h, x : x + box_w] == index
+        if not roi_mask.any():
+            continue
+        blur = cv2.GaussianBlur(roi_gray.astype(np.float32), (0, 0), 12)
+        median = float(np.median(roi_gray[roi_mask]))
+        flat = roi_gray.astype(np.float32) / (blur + 1) * median
+        dark = (flat < median - 7) & roi_mask
+        stroke_map = dark.astype(np.uint8) * 255
+        stroke_n, _, stroke_stats, _ = cv2.connectedComponentsWithStats(stroke_map, 8)
+        stroke = 0
+        comps = 0
+        for stroke_i in range(1, stroke_n):
+            stroke_area = int(stroke_stats[stroke_i, cv2.CC_STAT_AREA])
+            stroke_w = int(stroke_stats[stroke_i, cv2.CC_STAT_WIDTH])
+            stroke_h = int(stroke_stats[stroke_i, cv2.CC_STAT_HEIGHT])
+            if stroke_area < 5 or stroke_area > min(700, area * 0.03):
+                continue
+            if stroke_w > box_w * 0.5 or stroke_h > box_h * 0.5:
+                continue
+            stroke += stroke_area
+            comps += 1
+        roi = roi_gray.copy()
+        roi[~roi_mask] = int(median)
+        circles = cv2.HoughCircles(
+            cv2.GaussianBlur(roi, (9, 9), 2),
+            cv2.HOUGH_GRADIENT,
+            1.2,
+            20,
+            param1=70,
+            param2=16,
+            minRadius=10,
+            maxRadius=max(11, min(70, min(box_w, box_h) // 2)),
+        )
+        circle_n = 0 if circles is None else int(len(circles[0]))
+        sheets.append(
+            {
+                "area": area,
+                "stroke": stroke,
+                "comps": comps,
+                "circles": circle_n,
+            }
+        )
+    traced = [item for item in sheets if item["stroke"] >= 800 or item["comps"] >= 20 or item["circles"] >= 1]
+    return {"sheets": len(sheets), "traced": len(traced), "details": traced[:3]}
+
+
+def _local_issues(
+    path: Path,
+    shot: dict[str, Any],
+    vertical: bool,
+    black_shot: bool,
+    payload: dict[str, Any] | None = None,
+    kind: str = "",
+) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     try:
         inspect_still_for_packaging(path, vertical=vertical)
@@ -85,6 +214,14 @@ def _local_issues(path: Path, shot: dict[str, Any], vertical: bool, black_shot: 
     visual = str(shot.get("visual") or "")
     if any(word in visual for word in ("信纸", "信封", "白纸")) and "字" in visual and "叠" not in visual:
         issues.append({"kind": "text", "detail": "纸面应保持素面，确认过的字只由后期叠上", "fix": "remake"})
+    if _wants_teacup(shot) and _coarse_color_count(path) <= 8:
+        issues.append({"kind": "content", "detail": "画面几乎只是简单图形，看不出分镜要求的茶杯", "fix": "remake", "source": "静帧"})
+    if _needs_plain_paper(shot, payload):
+        report = _paper_trace_report(path, graphic=str(kind or "") == "graphic")
+        if report["traced"]:
+            issues.append({"kind": "text", "detail": "纸面有字迹或浅淡痕迹，没有保持素面", "fix": "remake", "source": "静帧"})
+        elif not report["sheets"] and str(kind or "") != "graphic":
+            issues.append({"kind": "content", "detail": "这张静帧里没有看到素净纸面", "fix": "remake", "source": "静帧"})
     return issues
 
 
@@ -201,27 +338,50 @@ def fit_test_frame(path: Path, dest: Path | None = None) -> Path:
     return target
 
 
-def _frames_for_shot(pid: str, shot: dict[str, Any], preview: bool) -> list[Path]:
+def _packaged_frames(pid: str, shot: dict[str, Any], preview: bool) -> list[Path]:
     shot_id = str(shot.get("id") or "")
     frames: list[Path] = []
-    still = _still_path(pid, shot_id)
+    clip = _clip_path(pid, shot_id, preview)
+    if not clip:
+        return frames
+    seconds = max(0.2, media_seconds(clip) or float(shot.get("duration") or 1))
+    stamps = [0.05, max(0.05, seconds / 2), max(0.05, seconds - 0.08)]
+    out_dir = _shot_dir(pid, shot_id) / "校对帧"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for index, stamp in enumerate(stamps):
+        dest = out_dir / f"{'preview' if preview else 'final'}-{index}.png"
+        try:
+            extract_frame(clip, dest, stamp)
+            if dest.exists():
+                frames.append(dest)
+        except Exception:
+            continue
+    return frames
+
+
+def _frames_for_shot(pid: str, shot: dict[str, Any], preview: bool) -> list[Path]:
+    frames: list[Path] = []
+    still = _still_path(pid, str(shot.get("id") or ""))
     if still:
         frames.append(still)
-    clip = _clip_path(pid, shot_id, preview)
-    if clip:
-        seconds = max(0.2, media_seconds(clip) or float(shot.get("duration") or 1))
-        stamps = [0.05, max(0.05, seconds / 2), max(0.05, seconds - 0.08)]
-        out_dir = _shot_dir(pid, shot_id) / "校对帧"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        for index, stamp in enumerate(stamps):
-            dest = out_dir / f"{'preview' if preview else 'final'}-{index}.png"
-            try:
-                extract_frame(clip, dest, stamp)
-                if dest.exists():
-                    frames.append(dest)
-            except Exception:
-                continue
+    frames.extend(_packaged_frames(pid, shot, preview))
     return frames
+
+
+def _tag_issues(issues: list[dict[str, Any]], source: str) -> list[dict[str, Any]]:
+    tagged = []
+    for item in issues:
+        row = dict(item)
+        row["source"] = str(row.get("source") or source)
+        detail = str(row.get("detail") or "")
+        if detail and not detail.startswith(source):
+            row["detail"] = f"{source}：{detail}"
+        tagged.append(row)
+    return tagged
+
+
+def _issue_text(item: dict[str, Any]) -> str:
+    return str(item.get("detail") or item)
 
 
 def _crop_reframe(path: Path, vertical: bool) -> None:
@@ -296,13 +456,14 @@ def review_shot(
         log_vision_review(project_id=pid, shot_id=shot_id, stage=stage, round_no=0, ok=False, skipped=False, model="", summary=record["note"])
         return record
 
-    local = _local_issues(still, shot, vertical, black_shot)
+    local = _local_issues(still, shot, vertical, black_shot, payload, kind)
     if not model:
         record["skipped"] = True
         record["ok"] = not local
         record["note"] = NO_VISION_NOTE
         if local:
             record["note"] += " 本机检查仍发现：" + "；".join(item["detail"] for item in local)
+            record["remaining"] = _tag_issues(local, "静帧")
         log_vision_review(
             project_id=pid,
             shot_id=shot_id,
@@ -317,36 +478,49 @@ def review_shot(
         _write_record(pid, record)
         return record
 
-    prompt = (
+    still_prompt = (
         f"作品类型：{kind}。镜头：{shot_id}。时长：{shot.get('duration')} 秒。\n"
         f"分镜画面：{shot.get('visual') or ''}\n"
         f"分镜对白或旁白：{shot.get('dialogue') or shot.get('subtitle') or ''}\n"
         f"剧本摘录：{(payload.get('script') or '')[:800]}\n"
         f"视觉设定：{(payload.get('visual_bible') or payload.get('plan') or '')[:500]}\n"
-        "第一张图是未包装静帧，后面是镜头片段抽帧。请主要检查静帧里的画面内容："
+        "这张图是未包装静帧。只根据这一张图判断画面内容："
         "人物和物体位置大小构图、是否和角色设定一致、场景时间和动作是否符合剧本、"
-        "有没有多余肢体、文字乱码、黑帧。竖屏必须正立。信纸和白纸保持素面。\n"
-        "后期包装叠上的确认字、字幕、宣传边框和装饰，不算画面内容错误，也不要因此要求重出图。"
-        "只有静帧上模型自己画出的字、乱码或纸面不素，才算内容错误。"
+        "有没有多余肢体、文字乱码、黑帧。竖屏必须正立。信纸和白纸保持素面。"
+        "纸上浅淡字迹、铅笔线、印章、圆环痕迹或印刷底纹，都算纸面不素。"
+        "分镜要茶杯时，画面必须能看出茶杯，不能只是圆环或色块。\n"
+        "不要把别的图里才有的物件写进这张静帧的问题。没看见的不要写。\n"
         "静帧做不到的热气写字动画，不要当成必须重出图的理由。\n"
         "输出 JSON：ok(true/false), score(0到100), issues([{kind, detail, fix}]). "
         "kind 只能是 composition、content、text、limbs、garbled、black、continuity。"
         "fix 只能是 crop、overlay、remake、none。"
-        "位置构图不对但内容正确用 crop。确认字的位置错误用 overlay。内容本身不对用 remake。"
+        "位置构图不对但内容正确用 crop。内容本身不对用 remake。"
+    )
+    pack_prompt = (
+        f"作品类型：{kind}。镜头：{shot_id}。\n"
+        f"分镜画面：{shot.get('visual') or ''}\n"
+        "下面这些图是包装后的镜头画面，不是未包装静帧。"
+        "后期叠上的确认字、字幕、宣传边框和装饰，不算画面内容错误。"
+        "如果包装画面里多出分镜没有的物件，或纸面不素，要写明这是包装画面里看到的。"
+        "不要把未包装静帧里没有的问题写成静帧问题。没看见的不要写。\n"
+        "输出 JSON：ok(true/false), score(0到100), issues([{kind, detail, fix}]). "
+        "kind 只能是 composition、content、text、limbs、garbled、black、continuity。"
+        "fix 只能是 crop、overlay、remake、none。"
+        "确认字的位置错误用 overlay。内容本身不对用 remake。"
     )
     last_ok = False
-    last_score = 0.0
     remaining: list[dict[str, Any]] = list(local)
+    fixes_done = 0
     for round_no in range(0, MAX_ROUNDS + 1):
-        frames = _frames_for_shot(pid, shot, preview)
         still = _still_path(pid, shot_id)
         if not still:
             break
+        local = _local_issues(still, shot, vertical, black_shot, payload, kind)
         judged = None
         last_error = ""
         for _attempt in range(2):
             try:
-                judged = _ask_vision(model, prompt, frames[:4], pid, f"看图校对-{stage}", "试看档" if preview else "成片档")
+                judged = _ask_vision(model, still_prompt, [still], pid, f"看图校对-{stage}", "试看档" if preview else "成片档")
                 break
             except Exception as exc:  # noqa: BLE001
                 last_error = str(exc)
@@ -356,14 +530,40 @@ def review_shot(
             log_vision_review(project_id=pid, shot_id=shot_id, stage=stage, round_no=round_no, ok=False, skipped=False, model=model["id"], summary=record["note"])
             _write_record(pid, record)
             return record
-        issues = _keep_real_issues(list(local) + list(judged.get("issues") or []))
+        still_issues = _tag_issues(_keep_real_issues(list(local) + list(judged.get("issues") or [])), "静帧")
+        pack_issues: list[dict[str, Any]] = []
+        pack_frames = _packaged_frames(pid, shot, preview)
+        pack_ok = True
+        if pack_frames:
+            packed = None
+            for _attempt in range(2):
+                try:
+                    packed = _ask_vision(model, pack_prompt, pack_frames[:3], pid, f"看图校对包装-{stage}", "试看档" if preview else "成片档")
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_error = str(exc)
+            if packed is None:
+                pack_issues = [{"kind": "content", "detail": f"包装画面：看图校对没有完成：{last_error}", "fix": "none", "source": "包装画面"}]
+                pack_ok = False
+            else:
+                pack_issues = _tag_issues(_keep_real_issues(list(packed.get("issues") or [])), "包装画面")
+                pack_ok = judge_ok(bool(packed.get("ok")), pack_issues, [])
+        issues = still_issues + pack_issues
         score = float(judged.get("score") or (90 if judged.get("ok") else 40))
-        ok = judge_ok(bool(judged.get("ok")), issues, local)
+        ok = judge_ok(bool(judged.get("ok")), still_issues, local) and pack_ok and not pack_issues
         last_ok = ok
-        last_score = score
         remaining = issues
         _save_best(pid, shot_id, still, score if ok else score - 5)
-        round_info = {"round": round_no, "ok": ok, "score": score, "issues": issues, "model": model["id"]}
+        round_info = {
+            "round": round_no,
+            "ok": ok,
+            "score": score,
+            "issues": issues,
+            "still_issues": still_issues,
+            "pack_issues": pack_issues,
+            "fixes_done": fixes_done,
+            "model": model["id"],
+        }
         record["rounds"].append(round_info)
         log_vision_review(
             project_id=pid,
@@ -386,9 +586,10 @@ def review_shot(
         fix = "remake"
         kinds = {str(item.get("kind") or "") for item in issues}
         fixes = {str(item.get("fix") or "") for item in issues}
+        sources = {str(item.get("source") or "") for item in issues}
         if "crop" in fixes or kinds <= {"composition"}:
             fix = "crop"
-        elif "overlay" in fixes or kinds <= {"text"}:
+        elif sources <= {"包装画面"} and ("overlay" in fixes or kinds <= {"text"}):
             fix = "overlay"
         try:
             if fix == "crop":
@@ -401,10 +602,10 @@ def review_shot(
                 rerender(pid, shot, preview)
             else:
                 remake(pid, shot, preview)
+            fixes_done += 1
         except Exception as exc:  # noqa: BLE001
-            remaining.append({"kind": "content", "detail": f"自动修正没有完成：{exc}", "fix": "none"})
+            remaining.append({"kind": "content", "detail": f"自动修正没有完成：{exc}", "fix": "none", "source": "静帧"})
             break
-        local = _local_issues(_still_path(pid, shot_id) or still, shot, vertical, black_shot)
 
     _restore_best(pid, shot_id)
     try:
@@ -412,9 +613,15 @@ def review_shot(
     except Exception:
         pass
     record["ok"] = last_ok
-    record["note"] = "同一镜头已经自动修正和复核 2 轮，仍有问题，已保留较好的一版。"
+    record["fixes_done"] = fixes_done
+    if fixes_done >= MAX_ROUNDS:
+        record["note"] = "同一镜头已经自动修正和复核 2 轮，仍有问题，已保留较好的一版。"
+    elif fixes_done == 0:
+        record["note"] = "自动修正还没有做成，仍有问题，已保留较好的一版。"
+    else:
+        record["note"] = f"自动修正做了 {fixes_done} 轮后停下，仍有问题，已保留较好的一版。"
     if remaining:
-        record["note"] += " 剩下的问题：" + "；".join(str(item.get("detail") or item) for item in remaining[:4])
+        record["note"] += " 剩下的问题：" + "；".join(_issue_text(item) for item in remaining[:6])
     record["remaining"] = remaining
     _write_record(pid, record)
     return record
