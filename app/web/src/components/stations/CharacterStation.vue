@@ -1,0 +1,40 @@
+<template>
+  <section class="card">
+    <h2>角色定妆</h2>
+    <p class="muted">先锁定角色外形。能做三维时，先看头部渲染图，再看全身渲染图。这些图只作后面生图和生视频的参考，不单独成为一条画面路线。</p>
+    <p v-if="!ws.payload.value.script_confirmed" class="muted">确认剧本后才能做角色定妆。</p>
+    <p v-if="ws.payload.value.character?.fallback_note" class="muted">{{ ws.payload.value.character.fallback_note }}</p>
+    <button v-if="ws.payload.value.script_confirmed && !ws.payload.value.character?.look_file" @click="ws.makeLooks" :disabled="ws.busy.value">做出角色定妆</button>
+    <div v-if="ws.files.value.character_look" style="margin-top: 10px">
+      <div class="muted">定妆图</div>
+      <img :src="ws.files.value.character_look" alt="角色定妆" style="max-width: 240px; background: #f4f1ea" />
+    </div>
+    <div v-if="ws.files.value.character_head && !ws.payload.value.character?.head_confirmed" style="margin-top: 10px">
+      <div class="muted">请先确认头部渲染图</div>
+      <img :src="ws.files.value.character_head" alt="头部渲染" style="max-width: 240px; background: #f4f1ea" />
+      <div class="row" style="margin-top: 8px">
+        <button @click="ws.confirmHead" :disabled="ws.busy.value">确认头部</button>
+      </div>
+    </div>
+    <div v-if="ws.payload.value.character?.head_confirmed && ws.files.value.character_body && !ws.payload.value.character?.body_confirmed" style="margin-top: 10px">
+      <div class="muted">请再确认全身渲染图</div>
+      <img :src="ws.files.value.character_body" alt="全身渲染" style="max-width: 240px; background: #f4f1ea" />
+      <div class="row" style="margin-top: 8px">
+        <button @click="ws.confirmBody" :disabled="ws.busy.value">确认全身</button>
+      </div>
+    </div>
+    <div v-if="ws.characterRenders.value.length" class="row" style="margin-top: 10px; flex-wrap: wrap">
+      <div v-for="item in ws.characterRenders.value" :key="item.url" style="margin: 6px">
+        <div class="muted">{{ item.name }}</div>
+        <img :src="item.url" :alt="item.name" style="max-width: 140px; background: #f4f1ea" />
+      </div>
+    </div>
+    <p v-if="ws.payload.value.script_confirmed && !ws.characterNeeded.value" class="muted">这部作品当前不需要固定角色，可以单独打开本台查看。</p>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { useWorkspace } from "../../workspace/context";
+
+const ws = useWorkspace();
+</script>

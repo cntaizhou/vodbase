@@ -1,5 +1,8 @@
 <template>
   <main class="page" v-if="project">
+    <div class="row" style="margin-bottom: 10px">
+      <router-link class="btn secondary" :to="'/project/' + String(route.params.id) + '/studio/home'">打开主工作台</router-link>
+    </div>
     <AgentChat :project-id="String(route.params.id)" @updated="() => load(true)" />
     <section class="card" v-if="payload.vision_note || visionReviews.length">
       <h2>看图校对</h2>

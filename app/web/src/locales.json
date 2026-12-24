@@ -1,7 +1,7 @@
 {
   "zh-CN": {
     "brand": "千幕",
-    "phase": "可选剪映草稿导出 · 本机运行",
+    "phase": "主工作台与分工作台 · 本机运行",
     "nav.workbench": "工作台",
     "nav.templates": "风格模板库",
     "nav.models": "模型管理",
@@ -163,7 +163,7 @@
   },
   "en": {
     "brand": "Qianmu",
-    "phase": "Optional Jianying draft export · Local",
+    "phase": "Main & station workbench · Local",
     "nav.workbench": "Workbench",
     "nav.templates": "Style templates",
     "nav.models": "Models",

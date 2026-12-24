@@ -25,6 +25,7 @@ from pipeline.agent import handle_message, load_chat, stop_project
 from pipeline.capabilities import scan_capabilities
 from pipeline.command import CommandAuthError, CommandDenied, command_say, command_status
 from pipeline.runtime import claim_run, release_run
+from pipeline import workspace as ws
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -86,6 +87,29 @@ class CueIn(BaseModel):
 class ProofreadIn(BaseModel):
     cues: list[CueIn]
     confirmed: bool = False
+
+
+class ComboIn(BaseModel):
+    mode: str = "custom"
+    enabled: list[str] = []
+    flow_id: str = ""
+    flow_name: str = ""
+
+
+class CanvasIn(BaseModel):
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+
+
+class FlowIn(BaseModel):
+    id: str = ""
+    name: str = "未命名流程"
+    kind: str = ""
+    enabled: list[str] = []
+
+
+class StationIn(BaseModel):
+    station: str = "home"
 
 
 class NoteIn(BaseModel):
@@ -291,6 +315,110 @@ def read_project(pid: str) -> dict[str, Any]:
         return proj.project_view(pid)
     except KeyError as exc:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.get("/api/workspace/stations")
+def workspace_stations() -> dict[str, Any]:
+    return {"stations": ws.STATIONS, "reserved": ws.RESERVED_ROUTES}
+
+
+@app.get("/api/workspace/capabilities")
+def workspace_capabilities() -> dict[str, Any]:
+    return ws.capability_library()
+
+
+@app.get("/api/workspace/flows")
+def workspace_flows() -> dict[str, Any]:
+    return {"items": ws.load_flows()}
+
+
+@app.post("/api/workspace/flows")
+def workspace_save_flow(body: FlowIn) -> dict[str, Any]:
+    return ws.save_flow(body.model_dump())
+
+
+@app.delete("/api/workspace/flows/{flow_id}")
+def workspace_delete_flow(flow_id: str) -> dict[str, Any]:
+    ws.delete_flow(flow_id)
+    return {"ok": True}
+
+
+@app.get("/api/projects/{pid}/workspace")
+def project_workspace(pid: str, station: str = "home") -> dict[str, Any]:
+    try:
+        return ws.workspace_view(pid, station)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/workspace/send-next")
+def project_send_next(pid: str, body: StationIn) -> dict[str, Any]:
+    try:
+        return ws.send_next(pid, body.station)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "这一步没有送出。")) from exc
+
+
+@app.get("/api/projects/{pid}/canvas")
+def project_canvas(pid: str) -> dict[str, Any]:
+    try:
+        return ws.load_canvas(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/canvas")
+def project_save_canvas(pid: str, body: CanvasIn) -> dict[str, Any]:
+    try:
+        return ws.save_canvas(pid, body.model_dump())
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/canvas/seed")
+def project_seed_canvas(pid: str) -> dict[str, Any]:
+    try:
+        return ws.seed_canvas_from_storyboard(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.get("/api/projects/{pid}/combo")
+def project_combo(pid: str) -> dict[str, Any]:
+    try:
+        return ws.load_combo(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/combo")
+def project_save_combo(pid: str, body: ComboIn) -> dict[str, Any]:
+    try:
+        return ws.save_combo(pid, body.model_dump())
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/one-click")
+def project_one_click(pid: str) -> dict[str, Any]:
+    try:
+        return ws.start_oneclick(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "一键生成没有接上，请再试一次。")) from exc
+
+
+@app.post("/api/projects/{pid}/custom-combo")
+def project_custom_combo(pid: str, body: ComboIn) -> dict[str, Any]:
+    try:
+        return ws.start_custom(pid, body.model_dump())
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "自定义组合没有接上，请再试一次。")) from exc
 
 
 def _run(fn, pid: str, *args):

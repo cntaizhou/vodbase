@@ -5,6 +5,11 @@
       <div class="banner">{{ envText }}</div>
       <h1>{{ t("workbench.title") }}</h1>
       <p class="muted">{{ t("workbench.lead") }}</p>
+      <div class="row" style="margin-bottom: 14px">
+        <button @click="goMode('oneclick')">一键生成</button>
+        <button class="secondary" @click="goMode('custom')">自定义组合</button>
+        <span class="muted">默认一键生成。需要自己挑技能和模板时再用自定义组合；确认点和质检两种都不能关。</span>
+      </div>
       <div class="grid six">
         <button v-for="item in types" :key="item.id" class="card" @click="go(item)">
           {{ kindName(item.id, item.name) }}
@@ -34,7 +39,10 @@
           <strong>{{ item.name }}</strong>
           <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.updated_at }}</div>
         </div>
-        <router-link class="btn" :to="'/project/' + item.id">{{ t("workbench.continue") }}</router-link>
+        <div class="row">
+          <router-link class="btn" :to="'/project/' + item.id + '/studio/home'">{{ t("workbench.continue") }}</router-link>
+          <router-link class="btn secondary" :to="'/project/' + item.id">旧版长页</router-link>
+        </div>
       </div>
     </section>
   </main>
@@ -65,6 +73,10 @@ function go(item: TypeItem) {
 
 function goKind(kind: string) {
   router.push({ path: "/create", query: { kind } });
+}
+
+function goMode(mode: string) {
+  router.push({ path: "/create", query: { kind: "promo", mode } });
 }
 
 function onChatProject(id: string) {

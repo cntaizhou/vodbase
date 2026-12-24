@@ -158,7 +158,21 @@ async function submit() {
       }),
     });
     await api(`/api/projects/${created.id}/write`, { method: "POST" });
-    router.push("/project/" + created.id);
+    const mode = String(route.query.mode || "");
+    if (mode === "oneclick") {
+      await api(`/api/projects/${created.id}/one-click`, { method: "POST" });
+      router.push(`/project/${created.id}/studio/home`);
+      return;
+    }
+    if (mode === "custom") {
+      await api(`/api/projects/${created.id}/custom-combo`, {
+        method: "POST",
+        body: JSON.stringify({ mode: "custom", enabled: [] }),
+      });
+      router.push(`/project/${created.id}/studio/capabilities`);
+      return;
+    }
+    router.push(`/project/${created.id}/studio/home`);
   } catch (err) {
     error.value = err instanceof Error ? err.message : t("create.fail");
   } finally {

@@ -2,7 +2,7 @@
 
 千幕是在本机运行的 AI 文化产业系统平台。仓库目录仍叫 `vodbase`。
 
-当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设和防翻车纪律都已做过。这一期做可选剪映草稿导出。不做登录、公网、宣发和海外发布。
+当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设和防翻车纪律都已做过，可选剪映草稿导出也已接入。这一期搭「主工作台 + 分工作台」架构：步骤进度条、功能工具区、分台三栏、画布台、能力库与我的流程，以及一键生成和自定义组合入口。不做登录、公网、宣发和海外发布。
 
 ## 启动
 
@@ -107,10 +107,26 @@ Windows 也可以运行开发目录里的 `vodbase.bat`。本机命令行不填 
 | awesome-muse-prompts | 提交 `cbd4c44` | MIT | 风格提示词模板。清洗后的数据在 `templates/style/`。许可原文在 `third_party/awesome-muse-prompts/`。不带入封面图和结果视频 |
 | pyJianYingDraft | https://github.com/GuanYixuan/pyJianYingDraft | Apache-2.0 | 可选剪映草稿导出。固定版本 0.3.1，见 `requirements-jianying.txt`。许可原文在 `third_party/pyJianYingDraft/` |
 | Blender | https://github.com/blender/blender | GPL | 后台 `blender -b` 建模和渲染。优先用开发目录 `runtime/blender/` 便携版 |
+| Vue Flow（@vue-flow/core、background、controls） | https://github.com/bcakmakoglu/vue-flow | MIT | 画布台的节点与连线依赖，npm 包引入。未把整仓复制进项目，不带入演示素材 |
+| PRINTFILM | https://github.com/yi1108/printfilm | MIT | 仅布局参考（步骤进度条、分镜三栏和底部缩略图的思路），未复制代码，不使用其名称、图标和演示素材 |
+| Toonflow-app | https://github.com/HBAI-Ltd/Toonflow-app | MIT（只按现行 MIT 版理解） | 仅功能借鉴（画布、预演台、资产引用思路），未复制代码，不使用其 3D 素材 |
+| AICON / ai-moive-studio | https://github.com/869413421/ai-moive-studio | Apache-2.0 | 仅功能借鉴（步骤感和节点编排思路），未复制代码 |
+| LocalMiniDrama | https://github.com/xuanyustudio/LocalMiniDrama | MIT | 仅功能借鉴（列表与画布同源、整组重跑思路），未复制代码 |
+| Jellyfish | https://github.com/Forget-C/Jellyfish | Apache-2.0 | 仅功能借鉴（拆场、候选对比和改前方案确认思路），未复制代码 |
+| omniailab-ai-director | https://github.com/tomatoparkdao/omniailab-ai-director | MIT（与「禁止复制」声明冲突） | 只借鉴类别结构，导演、布光、美学和防翻车纪律全部用千幕自己的话重写，不复制原文 |
+| 火宝短剧 huobao-drama | https://github.com/chatfire-AI/huobao-drama | CC BY-NC-SA 4.0 | 禁止商用，排除出产品，不做功能来源 |
 
 GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本机实际取用的代码若来自当前维护仓库，会在开发日志写明来源和版本。
 
 现在不接入：Postiz、social-auto-upload、script-to-shootable-storyboard、trimesh。
+
+## 主工作台与分工作台
+
+- 打开作品进入主工作台：顶部步骤进度条，左侧功能工具区，中间当前分工作台，右侧常驻陈景天。路径是 `/project/作品编号/studio/分台名`，旧版长页仍可从入口打开。
+- 分工作台：主工作台、编剧台、数字资产台、三维资产台、分镜台、导演拍摄台、画布台、画面生成台、配音字幕台、剪辑时间线台、导出台、能力库与我的流程。每台有「回到主工作台」和「送入下一步」。
+- 一键生成和自定义组合并排：默认一键生成走原来的自动调度；进入能力库才展开勾选，可保存为「我的流程」，按账号隔离。确认点、看图校对和防翻车纪律在两种模式下都不能关。
+- 画布用 Vue Flow：节点绑定能力和镜头，连线表示引用，保存到作品目录 `画布.json`，与分镜同源。
+- 各台读写同一部作品的交接文件：`策划.md`、`剧本.md`、`视觉设定.md`、`分镜.md`、`分镜.json`、`图片提示词.md`、`视频提示词.md`、`镜头任务.json`、`画布.json`、`能力组合.json`、`剪辑单.md`。交接索引写在 `交接.json` 和 `交接.md`。修改前保留上一版。
 
 ## 风格模板库
 
