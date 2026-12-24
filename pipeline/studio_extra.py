@@ -361,3 +361,287 @@ def canvas_assist(pid: str, text: str) -> dict[str, Any]:
             edges.append({"id": f"edge-{node['id']}-{target}", "source": node["id"], "target": target})
     summary = "提议加 " + "、".join(node["data"]["label"] for node in found) + ("，并连到已有镜头节点。" if edges else "。")
     return {"summary": summary, "nodes": found, "edges": edges, "require_confirm": True, "note": "先看提案，点应用后才写进画布。"}
+
+
+AUDIO_EXT = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".flac"}
+SHOWCASE_SCRIPT = Path(__file__).resolve().parent / "blender" / "showcase_blockout.py"
+
+
+def _audio_dir(pid: str, kind: str) -> Path:
+    folder = proj._dir(pid)
+    return folder / ("配乐" if kind == "bgm" else "音效")
+
+
+def list_audio_assets(pid: str) -> list[dict[str, Any]]:
+    from pipeline.assemble import media_duration
+
+    folder = proj._dir(pid)
+    items: list[dict[str, Any]] = []
+    for kind, sub in (("bgm", "配乐"), ("sfx", "音效")):
+        for path in sorted((folder / sub).glob("*")):
+            if path.is_file() and path.suffix.lower() in AUDIO_EXT:
+                try:
+                    seconds = round(media_duration(path), 2)
+                except Exception:  # noqa: BLE001
+                    seconds = 0.0
+                items.append({"kind": kind, "name": path.name, "folder": sub, "file": f"{sub}/{path.name}", "seconds": seconds})
+    return items
+
+
+def save_audio_asset(pid: str, kind: str, name: str, data: str) -> dict[str, Any]:
+    import base64
+
+    if kind not in {"bgm", "sfx"}:
+        raise RuntimeError("只支持配乐和音效两种音频")
+    raw = str(data or "").strip()
+    if not raw:
+        raise RuntimeError("请先选择音频文件")
+    if "," in raw and raw.lower().startswith("data:"):
+        raw = raw.split(",", 1)[1]
+    try:
+        content = base64.b64decode(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("音频数据读不出来") from exc
+    if len(content) < 200:
+        raise RuntimeError("音频内容不完整")
+    safe_name = Path(str(name or "音频.wav")).name
+    ext = Path(safe_name).suffix.lower()
+    if ext not in AUDIO_EXT:
+        raise RuntimeError("音频格式不支持，请用 wav、mp3、m4a、ogg、aac 或 flac")
+    folder = _audio_dir(pid, kind)
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / safe_name
+    target.write_bytes(content)
+    rel = f"{folder.name}/{safe_name}"
+    if kind == "sfx":
+        row = proj._payload(pid)
+        payload = row.get("payload") or {}
+        entries = [dict(item) for item in (payload.get("sfx") or []) if isinstance(item, dict)]
+        if not any(str(item.get("file")) == rel for item in entries):
+            entries.append({"file": rel, "start": 0.0})
+        payload["sfx"] = entries
+        proj._persist(row, payload, row.get("step") or "timeline", row.get("status") or "已添加音效")
+    log_op(project_id=pid, action="加入音频素材", reason=f"{'配乐' if kind == 'bgm' else '音效'}：{safe_name}", target="剪辑时间线台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "加入音频素材", f"{'配乐' if kind == 'bgm' else '音效'}：{safe_name}", "剪辑时间线台")
+    return {"assets": list_audio_assets(pid), "sfx": (proj._payload(pid).get("payload") or {}).get("sfx") or []}
+
+
+def delete_audio_asset(pid: str, kind: str, name: str) -> dict[str, Any]:
+    if kind not in {"bgm", "sfx"}:
+        raise RuntimeError("只支持配乐和音效两种音频")
+    safe_name = Path(str(name or "")).name
+    if not safe_name:
+        raise RuntimeError("没有指定要删的音频")
+    folder = _audio_dir(pid, kind)
+    target = folder / safe_name
+    if target.exists():
+        target.unlink()
+    if kind == "sfx":
+        row = proj._payload(pid)
+        payload = row.get("payload") or {}
+        rel = f"{folder.name}/{safe_name}"
+        payload["sfx"] = [item for item in (payload.get("sfx") or []) if isinstance(item, dict) and str(item.get("file")) != rel]
+        proj._persist(row, payload, row.get("step") or "timeline", row.get("status") or "已删除音效")
+    log_op(project_id=pid, action="删除音频素材", reason=f"{'配乐' if kind == 'bgm' else '音效'}：{safe_name}", target="剪辑时间线台")
+    return {"assets": list_audio_assets(pid), "sfx": (proj._payload(pid).get("payload") or {}).get("sfx") or []}
+
+
+def save_sfx_cues(pid: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    row = proj._payload(pid)
+    payload = row.get("payload") or {}
+    merged: dict[str, float] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        rel = str(item.get("file") or item.get("path") or "")
+        if not rel:
+            continue
+        try:
+            merged[rel] = max(0.0, float(item.get("start") or 0))
+        except (TypeError, ValueError):
+            merged[rel] = 0.0
+    entries = []
+    for rel, start in merged.items():
+        if (proj._dir(pid) / rel).exists():
+            entries.append({"file": rel, "start": start})
+    payload["sfx"] = entries
+    proj._persist(row, payload, row.get("step") or "timeline", row.get("status") or "已保存音效时间")
+    log_op(project_id=pid, action="保存音效时间", reason=f"{len(entries)} 条音效", target="剪辑时间线台")
+    return {"sfx": entries}
+
+
+def dub_multilang(pid: str, languages: list[str]) -> dict[str, Any]:
+    from app.paths import ROOT
+    from pipeline.assemble import media_duration
+    from pipeline.subtitles import parse_srt, write_srt
+    from pipeline.voice import dub_cues
+
+    row = proj._payload(pid)
+    payload = row.get("payload") or {}
+    folder = proj._dir(pid)
+    master = folder / "画面配音.mp4"
+    if not master.exists():
+        final_name = str(payload.get("film_file") or "final.mp4")
+        master = folder / final_name
+    if not master.exists():
+        raise RuntimeError("还没有成片画面，先做出成片或确认校对后再生成外语配音版。")
+    translated = payload.get("multilang") or {}
+    langs = [str(item).strip() for item in languages if str(item).strip()]
+    if not langs:
+        raise RuntimeError("请先选择要配音的语言")
+    from pipeline.voice import TTS_LANGS
+
+    for lang in langs:
+        if lang not in translated or not (folder / str(translated[lang].get("file") or "")).exists():
+            raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} 的翻译字幕还没有生成，先在多语言字幕里翻译。")
+        if lang not in TTS_LANGS:
+            raise RuntimeError(
+                f"本机配音暂不支持 {LANG_NAMES.get(lang, lang)} 语音合成（当前只支持中文和英文）。该语言的翻译字幕已可用。"
+            )
+    try:
+        from pipeline.workspace import combo_options
+
+        voice_name = str(combo_options(pid).get("voice_name") or "")
+    except Exception:  # noqa: BLE001
+        voice_name = ""
+    total = media_duration(master)
+    out_dir = OUTPUTS / "local" / pid / "multilang"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved = dict(payload.get("multilang_dub") or {})
+    for lang in langs:
+        srt_src = folder / str(translated[lang].get("file"))
+        cues = parse_srt(srt_src.read_text(encoding="utf-8"))
+        dub = dub_cues(cues, folder, lang, total, voice_name)
+        mixed = folder / dub["mix"]
+        dest = out_dir / f"成片-{lang}.mp4"
+        proc = subprocess.run(
+            [
+                _ffmpeg(),
+                "-y",
+                "-i",
+                str(master),
+                "-i",
+                str(mixed),
+                "-map",
+                "0:v",
+                "-map",
+                "1:a",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-t",
+                f"{total:.3f}",
+                str(dest),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            timeout=300,
+        )
+        if proc.returncode != 0 or not dest.exists():
+            raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} 的配音合成没有完成")
+        caption_dest = out_dir / f"成片-{lang}.srt"
+        write_srt(cues, caption_dest)
+        saved[lang] = {
+            "name": LANG_NAMES.get(lang, lang),
+            "file": str(dest.relative_to(ROOT)).replace("\\", "/"),
+            "captions": str(caption_dest.relative_to(ROOT)).replace("\\", "/"),
+            "cues": len(cues),
+            "voice": (dub.get("voice") or {}).get("name") or "",
+            "updated_at": now(),
+        }
+    payload["multilang_dub"] = saved
+    proj._persist(row, payload, row.get("step") or "film", row.get("status") or "已生成外语配音版")
+    log_op(project_id=pid, action="生成外语配音版", reason="配音语言：" + "、".join(LANG_NAMES.get(x, x) for x in langs), target="配音字幕台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "生成外语配音版", "配音语言：" + "、".join(langs), "配音字幕台")
+    return {"multilang_dub": saved}
+
+
+def _flat_showcase(subtype: str, description: str, dest: Path, aspect: str = "16:9") -> None:
+    from PIL import Image, ImageDraw, ImageFont
+
+    from app.paths import FONTS
+
+    width, height = (640, 360) if aspect != "9:16" else (360, 640)
+    image = Image.new("RGB", (width, height), "#f4f1ea")
+    draw = ImageDraw.Draw(image)
+    font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    title_font = ImageFont.truetype(str(font_path), 20) if font_path.exists() else ImageFont.load_default()
+    body_font = ImageFont.truetype(str(font_path), 13) if font_path.exists() else ImageFont.load_default()
+    draw.rectangle([0, 0, width, 46], fill="#1f4d3a")
+    draw.text((16, 12), f"立体内容 · {subtype} · 三维示意（无 Blender 时的平面示意）", fill="#ffffff", font=title_font)
+    horizon = int(height * 0.66)
+    draw.rectangle([0, horizon, width, height], fill="#e7e2d6")
+    draw.line([(0, horizon), (width, horizon)], fill="#8c8578", width=2)
+    if subtype == "产品展示":
+        cx = width // 2
+        draw.rectangle([cx - 60, horizon - 30, cx + 60, horizon], fill="#c9c2b4", outline="#6b6458")
+        draw.ellipse([cx - 34, horizon - 110, cx + 34, horizon - 34], fill="#d8d1c2", outline="#6b6458")
+    else:
+        draw.rectangle([60, horizon - 130, width - 60, horizon], fill="#ded8cb", outline="#6b6458")
+        draw.rectangle([100, horizon - 180, 180, horizon], fill="#c9c2b4", outline="#6b6458")
+        draw.rectangle([width - 170, horizon - 90, width - 110, horizon], fill="#b9b2a3", outline="#6b6458")
+    y = 64
+    for index in range(0, min(len(description), 160), 22):
+        draw.text((16, y), description[index : index + 22], fill="#1a1a1a", font=body_font)
+        y += 20
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    image.save(dest)
+
+
+def build_three_showcase(pid: str) -> dict[str, Any]:
+    from pipeline.character3d import blender_executable
+
+    row = proj._payload(pid)
+    payload = row.get("payload") or {}
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("请先确认剧本，再做 3D 生成。确认点不能跳过。")
+    subtype = str(payload.get("subtype") or "3D 角色")
+    folder = proj._dir(pid)
+    out_dir = folder / "立体展示"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("视图-*.png"):
+        old.unlink()
+    exe = blender_executable()
+    note = ""
+    frames: list[str] = []
+    description = str(payload.get("script") or payload.get("idea") or "")[:400]
+    if exe and SHOWCASE_SCRIPT.exists():
+        cfg_path = out_dir / "展示参数.json"
+        cfg_path.write_text(
+            json.dumps({"subtype": subtype, "out": str(out_dir), "description": description}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        try:
+            subprocess.run([str(exe), "-b", "--python", str(SHOWCASE_SCRIPT), "--", str(cfg_path)], capture_output=True, timeout=180)
+        except Exception as exc:  # noqa: BLE001
+            note = f"Blender 渲染失败，已改用平面示意：{str(exc)[:80]}"
+        frames = [str(path.relative_to(folder)).replace("\\", "/") for path in sorted(out_dir.glob("视图-*.png"))]
+    if not frames:
+        if not note:
+            note = "没有检测到 Blender，立体内容的场景和产品展示先用平面示意；有 Blender 后可重新生成三维视图。"
+        for index in range(1, 4):
+            dest = out_dir / f"视图-{index}.png"
+            _flat_showcase(subtype, description, dest, str(payload.get("aspect") or "16:9"))
+            frames.append(str(dest.relative_to(folder)).replace("\\", "/"))
+    payload["three_showcase"] = {
+        "subtype": subtype,
+        "frames": frames,
+        "engine": "Blender" if exe and not note.startswith("Blender") else "平面示意",
+        "note": note,
+        "updated_at": now(),
+    }
+    proj._persist(row, payload, row.get("step") or "character", row.get("status") or "已生成 3D 展示")
+    log_op(project_id=pid, action="3D 生成", reason=f"{subtype}：生成 {len(frames)} 张视图", target="三维资产台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "3D 生成", f"{subtype}：{len(frames)} 张视图", "三维资产台")
+    return {"three_showcase": payload["three_showcase"]}

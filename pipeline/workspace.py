@@ -69,7 +69,7 @@ RESERVED_ROUTES = [
         "id": "reelcue",
         "name": "配乐音效",
         "status": "预留",
-        "note": "尚未接入。接入不顺时可跳过。",
+        "note": "ReelCue 原项目未接入；配乐音效已由千幕自带的上传混音替代，可在剪辑时间线台使用。",
     },
     {
         "id": "opencreator",
@@ -663,6 +663,48 @@ def export_platforms(pid: str, platforms: list[str] | None = None) -> dict[str, 
     return result
 
 
+def audio_assets(pid: str) -> dict[str, Any]:
+    from pipeline.studio_extra import list_audio_assets
+
+    proj.project_view(pid)
+    sfx = (proj.project_view(pid).get("payload") or {}).get("sfx") or []
+    return {"items": list_audio_assets(pid), "sfx": sfx}
+
+
+def save_audio_asset(pid: str, kind: str, name: str, data: str) -> dict[str, Any]:
+    from pipeline.studio_extra import save_audio_asset as _save
+
+    return _save(pid, kind, name, data)
+
+
+def delete_audio_asset(pid: str, kind: str, name: str) -> dict[str, Any]:
+    from pipeline.studio_extra import delete_audio_asset as _delete
+
+    return _delete(pid, kind, name)
+
+
+def save_sfx_cues(pid: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    from pipeline.studio_extra import save_sfx_cues as _save
+
+    return _save(pid, items)
+
+
+def dub_multilang(pid: str, languages: list[str]) -> dict[str, Any]:
+    from pipeline.studio_extra import dub_multilang as _dub
+
+    result = _dub(pid, languages)
+    write_handoff_index(pid)
+    return result
+
+
+def build_three_showcase(pid: str) -> dict[str, Any]:
+    from pipeline.studio_extra import build_three_showcase as _build
+
+    result = _build(pid)
+    write_handoff_index(pid)
+    return result
+
+
 def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
     from pipeline.studio_extra import translate_subtitles as _translate
 
@@ -893,6 +935,22 @@ def write_handoff_index(pid: str) -> dict[str, Any]:
     return index
 
 
+def _audio_assets_view(pid: str) -> dict[str, Any]:
+    from pipeline.studio_extra import list_audio_assets
+
+    view = proj.project_view(pid)
+    payload = view.get("payload") or {}
+    stamp = str(view.get("updated_at") or "").replace(" ", "").replace(":", "")
+    account = str(view.get("account") or current_account())
+    media = f"/media/projects/{account}/{pid}"
+    items = []
+    for item in list_audio_assets(pid):
+        row = dict(item)
+        row["url"] = f"{media}/{row['file']}?t={stamp}"
+        items.append(row)
+    return {"items": items, "sfx": payload.get("sfx") or []}
+
+
 def send_next(pid: str, station_id: str) -> dict[str, Any]:
     station = station_by_id(station_id)
     if station_id in {"storyboard", "assets", "generate"}:
@@ -925,6 +983,8 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
         "capabilities": scan_capabilities(),
         "reserved": RESERVED_ROUTES,
         "previs": previs_info(pid),
+        "three_showcase": payload.get("three_showcase") or {},
+        "audio_assets": _audio_assets_view(pid),
         "schedule": (_read_json(_folder(pid) / "调度记录.json", {"items": []}).get("items") or [])[:20],
         "disk": disk_status(),
         "cost_limit": cost_limit_value(),

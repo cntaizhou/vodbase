@@ -45,6 +45,35 @@
         <p v-if="note" class="muted">{{ note }}</p>
       </div>
     </section>
+    <section class="card">
+      <h2>配乐与音效</h2>
+      <p class="muted">配乐会循环并压低音量铺满成片；音效按设定时间放进成片。确认校对后重新烧进成片时会自动混入。可按音频格式 wav、mp3、m4a、ogg、aac、flac 上传。</p>
+      <div v-if="ws.payload.value.bgm_sfx?.mixed" class="banner">最近一次成片已混入：配乐 {{ (ws.payload.value.bgm_sfx.bgm || []).join("、") || "无" }}；音效 {{ ws.payload.value.bgm_sfx.sfx || 0 }} 条。</div>
+      <p v-else-if="ws.payload.value.bgm_sfx?.note" class="muted">{{ ws.payload.value.bgm_sfx.note }}</p>
+      <h3>配乐</h3>
+      <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'bgm')" />
+      <p v-if="!bgmAssets.length" class="muted">还没有配乐。</p>
+      <div v-for="item in bgmAssets" :key="'bgm-' + item.name" class="row" style="justify-content: space-between; margin: 6px 0">
+        <audio :src="item.url" controls style="max-width: 260px" />
+        <span class="muted">{{ item.name }} · {{ item.seconds }} 秒</span>
+        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">删掉</button>
+      </div>
+      <h3>音效</h3>
+      <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'sfx')" />
+      <p v-if="!sfxAssets.length" class="muted">还没有音效。</p>
+      <div v-for="item in sfxAssets" :key="'sfx-' + item.name" class="row" style="margin: 6px 0">
+        <span style="min-width: 160px">{{ item.name }}</span>
+        <audio :src="item.url" controls style="max-width: 220px" />
+        <span class="muted">放在第</span>
+        <input v-model.number="sfxStarts[item.file]" type="number" min="0" step="0.1" style="width: 90px" />
+        <span class="muted">秒</span>
+        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">删掉</button>
+      </div>
+      <div v-if="sfxAssets.length" class="row" style="margin-top: 8px">
+        <button type="button" :disabled="audioBusy" @click="saveSfx">保存音效时间</button>
+      </div>
+      <p v-if="audioNote" class="muted">{{ audioNote }}</p>
+    </section>
     <section class="card" v-if="ws.payload.value.needs_recut">
       <h2>重新粗剪</h2>
       <p class="muted">审阅后重做了镜头，要重新粗剪。时长或对白变了，还要重做字幕时间轴并再校对。没完成这些之前，不能确认成片。</p>
@@ -81,12 +110,86 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import CutView from "../../views/CutView.vue";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
 type DraftShot = { id: string; duration: number; visual: string };
+type AudioAsset = { kind: string; name: string; folder: string; file: string; seconds: number; url: string };
+
+const audioBusy = ref(false);
+const audioNote = ref("");
+const sfxStarts = reactive<Record<string, number>>({});
+
+const allAudio = computed<AudioAsset[]>(() => ws.workspace.value?.audio_assets?.items || []);
+const bgmAssets = computed(() => allAudio.value.filter((item) => item.kind === "bgm"));
+const sfxAssets = computed(() => allAudio.value.filter((item) => item.kind === "sfx"));
+
+watch(
+  () => ws.workspace.value?.audio_assets?.sfx,
+  (list) => {
+    for (const item of list || []) {
+      if (sfxStarts[item.file] === undefined) sfxStarts[item.file] = Number(item.start) || 0;
+    }
+  },
+  { immediate: true, deep: true },
+);
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("音频文件读不出来"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function onUpload(event: Event, kind: "bgm" | "sfx") {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  audioBusy.value = true;
+  audioNote.value = "";
+  try {
+    const dataUrl = await readAsDataUrl(file);
+    await ws.saveAudioAsset(kind, file.name, dataUrl);
+    audioNote.value = `${kind === "bgm" ? "配乐" : "音效"}「${file.name}」已加入。`;
+  } catch (err) {
+    audioNote.value = err instanceof Error ? err.message : "音频没有保存";
+  } finally {
+    audioBusy.value = false;
+    input.value = "";
+  }
+}
+
+async function remove(kind: string, name: string) {
+  audioBusy.value = true;
+  audioNote.value = "";
+  try {
+    await ws.deleteAudioAsset(kind, name);
+    audioNote.value = `已删掉「${name}」。`;
+  } catch (err) {
+    audioNote.value = err instanceof Error ? err.message : "音频没有删除";
+  } finally {
+    audioBusy.value = false;
+  }
+}
+
+async function saveSfx() {
+  audioBusy.value = true;
+  audioNote.value = "";
+  try {
+    const items = sfxAssets.value.map((item) => ({ file: item.file, start: Number(sfxStarts[item.file]) || 0 }));
+    await ws.saveSfxCues(items);
+    audioNote.value = "音效时间已保存。重新烧进成片时会按这些时间混入。";
+    await ws.loadWorkspace("timeline");
+  } catch (err) {
+    audioNote.value = err instanceof Error ? err.message : "音效时间没有保存";
+  } finally {
+    audioBusy.value = false;
+  }
+}
 const draft = ref<DraftShot[]>([]);
 const saving = ref(false);
 const note = ref("");

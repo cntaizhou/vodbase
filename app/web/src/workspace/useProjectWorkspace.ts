@@ -54,6 +54,8 @@ export type WorkspaceView = {
     blender_frames?: string[];
   };
   schedule?: { time: string; action: string; reason: string; station: string }[];
+  three_showcase?: { subtype?: string; frames?: string[]; engine?: string; note?: string; updated_at?: string };
+  audio_assets?: { items: { kind: string; name: string; folder: string; file: string; seconds: number; url: string }[]; sfx: { file: string; start: number }[] };
   confirm: Record<string, boolean>;
   qc_locked: boolean;
   confirm_locked: boolean;
@@ -456,6 +458,39 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     });
   }
 
+  async function dubMultilang(languages: string[]) {
+    await api<{ multilang_dub: Record<string, unknown> }>(`/api/projects/${projectId.value}/multilang-dub`, {
+      method: "POST",
+      body: JSON.stringify({ languages }),
+    });
+    await load(true);
+    await loadWorkspace("voice");
+  }
+
+  async function saveAudioAsset(kind: string, name: string, data: string) {
+    await api(`/api/projects/${projectId.value}/audio-assets`, {
+      method: "POST",
+      body: JSON.stringify({ kind, name, data }),
+    });
+    await load(true);
+    await loadWorkspace("timeline");
+  }
+
+  async function deleteAudioAsset(kind: string, name: string) {
+    await api(`/api/projects/${projectId.value}/audio-assets/${kind}/${encodeURIComponent(name)}`, { method: "DELETE" });
+    await load(true);
+    await loadWorkspace("timeline");
+  }
+
+  async function saveSfxCues(items: { file: string; start: number }[]) {
+    await api(`/api/projects/${projectId.value}/sfx-cues`, {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+    await load(true);
+    await loadWorkspace("timeline");
+  }
+
   onMounted(async () => {
     const settings = await api<{ watermark_text: string }>("/api/settings");
     watermark.value = settings.watermark_text || "";
@@ -581,6 +616,10 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     exportPlatforms,
     canvasAssist,
     canvasAssistApply,
+    dubMultilang,
+    saveAudioAsset,
+    deleteAudioAsset,
+    saveSfxCues,
   };
 }
 

@@ -12,9 +12,7 @@
       <select v-model="subtype">
         <option v-for="item in current?.children || []" :key="item" :value="item">{{ childName(item) }}</option>
       </select>
-      <p v-if="!canEnter" class="muted">
-        {{ typeId === "three" && subtype !== "3D 角色" ? "立体内容先接通 3D 角色；场景和产品展示后面再做。" : t("create.later") }}
-      </p>
+      <p v-if="!canEnter" class="muted">{{ t("create.later") }}</p>
       <label>{{ t("create.name") }}</label>
       <input v-model="name" :placeholder="t('create.namePh')" />
       <label>{{ t("create.idea") }}</label>
@@ -104,7 +102,7 @@ const current = computed(() => types.value.find((item) => item.id === typeId.val
 const canEnter = computed(() => {
   if (typeId.value === "promo" || typeId.value === "graphic" || typeId.value === "social" || typeId.value === "anime") return true;
   if (typeId.value === "drama") return true;
-  if (typeId.value === "three") return subtype.value === "3D 角色";
+  if (typeId.value === "three") return true;
   return false;
 });
 const aspectOptions = computed(() => (typeId.value === "social" ? ["9:16", "16:9", "4:3", "1:1", "3:4"] : ["16:9", "9:16"]));

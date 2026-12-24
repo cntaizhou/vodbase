@@ -52,7 +52,9 @@ def skill_docs() -> dict[str, str]:
 def needs_character_assets(kind: str, payload: dict[str, Any]) -> bool:
     if payload.get("existing_media"):
         return False
-    if kind in {"drama", "animation", "anime", "three"}:
+    if kind == "three":
+        return str(payload.get("subtype") or "3D 角色") == "3D 角色"
+    if kind in {"drama", "animation", "anime"}:
         return True
     text = " ".join(
         str(payload.get(key) or "")

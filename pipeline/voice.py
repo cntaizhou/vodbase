@@ -145,15 +145,24 @@ def ensure_api() -> None:
     raise RuntimeError("本机配音服务没有启动成功。请查看运行记录后再试。")
 
 
-def synthesize(text: str, dest: Path, voice_name: str = "") -> dict[str, Any]:
+# 当前本机环境验证过的配音语言：中文和英文。日文缺 pyopenjtalk，韩文和粤语语音前端未完全验证，先不列入。
+TTS_LANGS = {"zh", "en"}
+
+
+def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh") -> dict[str, Any]:
     voice = find_voice(voice_name)
     if not voice:
         raise RuntimeError(NO_VOICE)
     ensure_api()
     dest.parent.mkdir(parents=True, exist_ok=True)
+    lang = text_lang if text_lang in TTS_LANGS else "zh"
+    if text_lang and text_lang not in TTS_LANGS and text_lang != "zh":
+        raise RuntimeError(
+            f"本机配音暂不支持 {text_lang} 语音合成（当前只支持中文和英文）。可以先生成该语言的翻译字幕。"
+        )
     body = {
         "text": text,
-        "text_lang": "zh",
+        "text_lang": lang,
         "ref_audio_path": voice["wav"],
         "prompt_text": voice["prompt_text"],
         "prompt_lang": "zh",
@@ -375,3 +384,132 @@ def dub_shots(shots: list[dict[str, Any]], folder: Path, voice_name: str = "") -
     note = voice_dir / "说明.md"
     note.write_text("本机配音。音色来自已放入的参考人声。文字来自确认稿旁白或对白。画面时长按确认稿和分镜，不因配音拉长。\n", encoding="utf-8")
     return {"engine": "GPT-SoVITS", "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice()}
+
+
+def mix_cues_timeline(
+    cues: list[dict[str, Any]],
+    folder: Path,
+    wav_map: dict[int, Path],
+    lang: str,
+    total: float,
+) -> Path:
+    """按字幕时间轴把外语配音放到对应起点。每句放不下时加快语速，不截掉字，不拉长影片。"""
+    voice_dir = folder / "配音" / f"多语言-{lang}"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    total = max(0.4, float(total or 0))
+    bed = voice_dir / "底轨.wav"
+    _exact_silence(bed, total)
+    if not wav_map:
+        mixed = voice_dir / "旁白.wav"
+        _fit_mix_duration(bed, mixed, total)
+        return mixed
+    events: list[tuple[float, Path]] = []
+    for index, cue in enumerate(cues):
+        src = wav_map.get(index)
+        if not src:
+            continue
+        start = max(0.0, float(cue.get("start") or 0))
+        end = min(total, max(start + 0.15, float(cue.get("end") or start + 1)))
+        fitted = _fit_speech_to_limit(src, voice_dir / f"{index + 1:03d}-fit.wav", max(0.2, end - start))
+        events.append((start, fitted))
+    raw = voice_dir / "旁白-raw.wav"
+    command = [_ffmpeg(), "-y", "-i", str(bed)]
+    filters: list[str] = []
+    labels = ["[0:a]"]
+    for offset, (start, wav) in enumerate(events, start=1):
+        command.extend(["-i", str(wav)])
+        delay_ms = max(0, int(round(start * 1000)))
+        filters.append(f"[{offset}:a]adelay={delay_ms}:all=1[d{offset}]")
+        labels.append(f"[d{offset}]")
+    filters.append("".join(labels) + f"amix=inputs={1 + len(events)}:duration=first:dropout_transition=0:normalize=0[out]")
+    command.extend(["-filter_complex", ";".join(filters), "-map", "[out]", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", str(raw)])
+    subprocess.run(command, check=True, capture_output=True)
+    mixed = voice_dir / "旁白.wav"
+    _fit_mix_duration(raw, mixed, total)
+    return mixed
+
+
+def dub_cues(
+    cues: list[dict[str, Any]],
+    folder: Path,
+    lang: str,
+    total: float,
+    voice_name: str = "",
+) -> dict[str, Any]:
+    status = gpt_ready()
+    if not status["ready"]:
+        raise RuntimeError(status["reason"] or NO_VOICE)
+    voice_dir = folder / "配音" / f"多语言-{lang}"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    wav_map: dict[int, Path] = {}
+    files: list[dict[str, Any]] = []
+    for index, cue in enumerate(cues):
+        text = str(cue.get("text") or "").strip()
+        if not text:
+            continue
+        dest = voice_dir / f"{index + 1:03d}.wav"
+        synthesize(text, dest, voice_name, text_lang=lang)
+        wav_map[index] = dest
+        files.append({"index": index, "text": text, "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": media_duration(dest)})
+    mixed = mix_cues_timeline(cues, folder, wav_map, lang, total)
+    return {"engine": "GPT-SoVITS", "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "files": files, "voice": find_voice(voice_name), "lang": lang}
+
+
+def mix_bgm_sfx(video: Path, dest: Path, folder: Path, payload: dict[str, Any]) -> dict[str, Any]:
+    """把 配乐/ 下的背景音乐循环压低音量，按 payload['sfx'] 把音效放到对应时间，混进成片。"""
+    bgm_files = sorted(
+        path
+        for pattern in ("配乐/*.wav", "配乐/*.mp3", "配乐/*.m4a", "配乐/*.ogg", "配乐/*.aac", "配乐/*.flac")
+        for path in folder.glob(pattern)
+        if path.is_file() and path.stat().st_size > 500
+    )
+    sfx_items: list[tuple[Path, float]] = []
+    for raw in payload.get("sfx") or []:
+        if not isinstance(raw, dict):
+            continue
+        rel = str(raw.get("file") or raw.get("path") or "")
+        path = folder / rel
+        if path.exists() and path.is_file():
+            sfx_items.append((path, max(0.0, float(raw.get("start") or 0))))
+    if not bgm_files and not sfx_items:
+        return {"mixed": False}
+    total = media_duration(video)
+    if total <= 0:
+        return {"mixed": False}
+    command = [_ffmpeg(), "-y", "-i", str(video)]
+    filters: list[str] = []
+    labels = ["[0:a]"]
+    index = 1
+    for path in bgm_files:
+        command.extend(["-stream_loop", "-1", "-i", str(path)])
+        filters.append(f"[{index}:a]atrim=0:{total:.3f},volume=0.22,aresample=44100[b{index}]")
+        labels.append(f"[b{index}]")
+        index += 1
+    for path, start in sfx_items:
+        command.extend(["-i", str(path)])
+        delay_ms = max(0, int(round(start * 1000)))
+        filters.append(f"[{index}:a]adelay={delay_ms}:all=1,aresample=44100[s{index}]")
+        labels.append(f"[s{index}]")
+        index += 1
+    filters.append("".join(labels) + f"amix=inputs={len(labels)}:duration=first:dropout_transition=0:normalize=0[aout]")
+    command.extend(
+        [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "0:v",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-t",
+            f"{total:.3f}",
+            str(dest),
+        ]
+    )
+    subprocess.run(command, check=True, capture_output=True)
+    return {"mixed": True, "bgm": [path.name for path in bgm_files], "sfx": len(sfx_items)}

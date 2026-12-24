@@ -470,6 +470,49 @@ def _dispatch(
 
         return ws.combo_brief(project_id), project_id
 
+    if project_id and compact in {"确认画布提案", "应用画布提案", "确认应用画布提案", "确认画布"}:
+        from pipeline import workspace as ws
+
+        row_now = proj._payload(project_id)
+        payload_now = row_now.get("payload") or {}
+        proposal = payload_now.get("pending_canvas_proposal") or {}
+        if not proposal.get("nodes") and not proposal.get("edges"):
+            return "现在没有等你确认的画布提案。", project_id
+        ws.canvas_assist_apply(project_id, proposal.get("nodes") or [], proposal.get("edges") or [])
+        payload_now.pop("pending_canvas_proposal", None)
+        proj._persist(row_now, payload_now, row_now.get("step") or "preview", row_now.get("status") or "画布已更新")
+        log_op(project_id=project_id, action="应用画布提案", reason="用户在对话里确认画布提案", target="画布台")
+        ws._append_schedule(project_id, "应用画布提案", "对话确认应用", "画布台")
+        return "画布提案已应用并写入作品画布。可以到画布台查看。", project_id
+
+    if project_id and compact in {"取消画布提案", "放弃画布提案"}:
+        row_now = proj._payload(project_id)
+        payload_now = row_now.get("payload") or {}
+        if "pending_canvas_proposal" in payload_now:
+            payload_now.pop("pending_canvas_proposal", None)
+            proj._persist(row_now, payload_now, row_now.get("step") or "preview", row_now.get("status") or "已放弃画布提案")
+        return "已放弃画布提案。", project_id
+
+    if project_id and any(
+        word in compact for word in ("画布上", "画布中", "加节点", "加一个节点", "新建节点", "画布加", "连到分镜")
+    ):
+        from pipeline import workspace as ws
+
+        proposal = ws.canvas_assist(project_id, text)
+        row_now = proj._payload(project_id)
+        payload_now = row_now.get("payload") or {}
+        payload_now["pending_canvas_proposal"] = {
+            "summary": proposal.get("summary") or "",
+            "nodes": proposal.get("nodes") or [],
+            "edges": proposal.get("edges") or [],
+        }
+        proj._persist(row_now, payload_now, row_now.get("step") or "preview", row_now.get("status") or "待确认画布提案")
+        log_op(project_id=project_id, action="生成画布提案", reason=text[:80], target="画布台")
+        return (
+            f"画布提案：{proposal.get('summary') or ''} 回复「确认画布提案」才写进画布，回复「取消画布提案」放弃。",
+            project_id,
+        )
+
     if "流程" in compact and any(word in compact for word in ("用我的流程", "按我的流程", "按这个流程", "用流程", "按流程", "套用流程")):
         from pipeline import workspace as ws
 

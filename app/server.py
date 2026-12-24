@@ -129,6 +129,21 @@ class MultilangIn(BaseModel):
     languages: list[str] = []
 
 
+class AudioAssetIn(BaseModel):
+    kind: str = "bgm"
+    name: str = ""
+    data: str = ""
+
+
+class SfxCueIn(BaseModel):
+    file: str = ""
+    start: float = 0
+
+
+class SfxCuesIn(BaseModel):
+    items: list[SfxCueIn] = []
+
+
 class FlowIn(BaseModel):
     id: str = ""
     name: str = "未命名流程"
@@ -531,6 +546,54 @@ def project_multilang(pid: str, body: MultilangIn) -> dict[str, Any]:
         raise HTTPException(400, user_message(exc, "多语言字幕没有译出。")) from exc
 
 
+@app.post("/api/projects/{pid}/multilang-dub")
+def project_multilang_dub(pid: str, body: MultilangIn) -> dict[str, Any]:
+    try:
+        return ws.dub_multilang(pid, body.languages)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "外语配音版没有生成。")) from exc
+
+
+@app.get("/api/projects/{pid}/audio-assets")
+def project_audio_assets(pid: str) -> dict[str, Any]:
+    try:
+        return ws.audio_assets(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/audio-assets")
+def project_audio_asset_save(pid: str, body: AudioAssetIn) -> dict[str, Any]:
+    try:
+        return ws.save_audio_asset(pid, body.kind, body.name, body.data)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "音频素材没有保存。")) from exc
+
+
+@app.delete("/api/projects/{pid}/audio-assets/{kind}/{name}")
+def project_audio_asset_delete(pid: str, kind: str, name: str) -> dict[str, Any]:
+    try:
+        return ws.delete_audio_asset(pid, kind, name)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "音频素材没有删除。")) from exc
+
+
+@app.post("/api/projects/{pid}/sfx-cues")
+def project_sfx_cues(pid: str, body: SfxCuesIn) -> dict[str, Any]:
+    try:
+        return ws.save_sfx_cues(pid, [item.model_dump() for item in body.items])
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "音效时间没有保存。")) from exc
+
+
 @app.post("/api/projects/{pid}/platform-exports")
 def project_platform_exports(pid: str, body: PlatformIn) -> dict[str, Any]:
     try:
@@ -661,6 +724,13 @@ def three_d(pid: str) -> dict[str, Any]:
     payload = view.get("payload") or {}
     if not payload.get("script_confirmed"):
         raise HTTPException(400, "请先确认剧本，再做 3D 生成。确认点不能跳过。")
+    subtype = str(payload.get("subtype") or "3D 角色")
+    if subtype != "3D 角色":
+        try:
+            ws.build_three_showcase(pid)
+            return proj.project_view(pid)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(400, user_message(exc, "3D 生成没有完成。")) from exc
     return _run(proj.prepare_character_looks, pid)
 
 

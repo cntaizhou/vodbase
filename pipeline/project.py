@@ -187,6 +187,7 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
     payload = {
         "idea": data.get("idea") or "",
         "novel": data.get("novel") or "",
+        "subtype": data.get("subtype") or "",
         "duration": data.get("duration") or _default_duration(str(data.get("kind") or "promo")),
         "style": data.get("style") or _default_style(str(data.get("kind") or "promo")),
         "aspect": data.get("aspect") or _default_aspect(str(data.get("kind") or "promo")),
@@ -283,6 +284,10 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             plan_need += "下面这段是风格参考，不要照抄里面的秒数去改分镜规则。"
     elif work_kind == "anime":
         plan_need = "这是动画动漫，不要写成真人实拍宣传广告。必须包含故事梗概、角色造型、统一画风、镜头节奏和结尾钩子。"
+    elif work_kind == "three" and subtype == "场景":
+        plan_need = "立体内容要做 3D 场景。必须写清空间布局、主要物件、材质配色、光线氛围和三个展示视角。不要写成人物剧情或长篇台词。"
+    elif work_kind == "three" and subtype == "产品展示":
+        plan_need = "立体内容要做 3D 产品展示。必须写清产品外形、比例、材质配色、展示台和拍摄视角。不要写成品牌广告或长篇台词。"
     elif work_kind == "three":
         plan_need = "立体内容要做 3D 角色。必须写清角色外形、发型、服装、配色、三视图和展示动作，供角色三维建模。不要写成长篇剧情。"
     elif work_kind == "drama" and subtype == "电影":
@@ -347,6 +352,19 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
             "不要把作品类型词或品牌名写进画面文字，也不要让画面出现可读文字。\n"
             "对白和旁白写完整中文句，不要漏字。"
+        )
+    elif work_kind == "three" and subtype == "场景":
+        script_prompt = (
+            "根据下面策划写出确认用 3D 场景方案稿。先按方法审查并改写一轮，只交一份稿。\n"
+            f"策划：\n{payload['plan']}\n输入：{source}\n"
+            "写清空间布局、主要物件、材质配色、光线氛围和三个展示视角。只写这个 3D 场景，不要写人物剧情和长篇台词。\n"
+            "不要写品牌名和作品类型词。"
+        )
+    elif work_kind == "three" and subtype == "产品展示":
+        script_prompt = (
+            "根据下面策划写出确认用 3D 产品展示方案稿。先按方法审查并改写一轮，只交一份稿。\n"
+            f"策划：\n{payload['plan']}\n输入：{source}\n"
+            "写清产品外形、比例、材质配色、展示台和拍摄视角。只写这个 3D 产品展示，不要写品牌名和长篇台词。"
         )
     elif work_kind == "three":
         script_prompt = (
@@ -1443,6 +1461,18 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     normalize_loudness(captioned, final)
     if not final.exists() or final.stat().st_size < 1000:
         raise RuntimeError("成片没有做出来")
+    try:
+        from pipeline.voice import mix_bgm_sfx
+
+        mixed_audio = folder / "final-audio.mp4"
+        bgm_info = mix_bgm_sfx(final, mixed_audio, folder, payload)
+        if bgm_info.get("mixed") and mixed_audio.exists() and mixed_audio.stat().st_size > 1000:
+            mixed_audio.replace(final)
+            payload["bgm_sfx"] = bgm_info
+        else:
+            payload["bgm_sfx"] = {"mixed": False}
+    except Exception as exc:  # noqa: BLE001
+        payload["bgm_sfx"] = {"mixed": False, "note": user_message(exc, "配乐音效没有混进成片，成片仍保留")[:160]}
     payload["picture_file"] = "画面.mp4"
     payload["film_file"] = "final.mp4"
     payload["film_confirmed"] = False

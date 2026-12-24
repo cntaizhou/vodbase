@@ -59,6 +59,27 @@
           {{ item.name }}（{{ item.code }}） · {{ item.count }} 条 · {{ item.file }} · {{ item.updated_at }}
         </div>
       </div>
+      <h3>外语配音版</h3>
+      <p class="muted">用本机 GPT-SoVITS 按已翻译的字幕逐句配成该语言，另写一条音轨并合成外语成片。当前只支持中文和英文配音；其他语言先出翻译字幕。句长放不下时加快语速，不截字、不拉长影片。</p>
+      <div class="row" style="margin-bottom: 8px">
+        <label v-for="item in savedLangs" :key="'dub-' + item.code" class="row" style="margin: 0; width: auto">
+          <input type="checkbox" style="width: auto" :checked="dubPicked.includes(item.code)" @change="toggleDub(item.code)" />
+          <span>{{ item.name }}（{{ item.code }}）</span>
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="makeDub">
+          {{ dubbing ? "配音中…" : "生成外语配音版" }}
+        </button>
+        <span v-if="!savedLangs.length" class="muted">先在上面翻译字幕，再生成外语配音版。</span>
+      </div>
+      <p v-if="dubNote" class="muted">{{ dubNote }}</p>
+      <div v-if="dubbedLangs.length">
+        <h3>已生成外语配音版</h3>
+        <div v-for="item in dubbedLangs" :key="'dd-' + item.code" class="muted">
+          {{ item.name }}（{{ item.code }}） · {{ item.cues }} 条 · {{ item.file }} · {{ item.updated_at }}
+        </div>
+      </div>
     </section>
   </div>
 </template>
@@ -73,6 +94,40 @@ const languages = ref<Record<string, string>>({});
 const picked = ref<string[]>([]);
 const translating = ref(false);
 const langNote = ref("");
+const dubbing = ref(false);
+const dubNote = ref("");
+const dubPicked = ref<string[]>([]);
+
+const dubbedLangs = computed<{ code: string; name: string; cues: number; file: string; updated_at: string }[]>(() => {
+  const data = (ws.payload.value.multilang_dub || {}) as Record<string, any>;
+  return Object.entries(data).map(([code, info]) => {
+    const row = (info || {}) as Record<string, any>;
+    return {
+      code,
+      name: String(row.name || code),
+      cues: Number(row.cues || 0),
+      file: String(row.file || ""),
+      updated_at: String(row.updated_at || ""),
+    };
+  });
+});
+
+function toggleDub(code: string) {
+  dubPicked.value = dubPicked.value.includes(code) ? dubPicked.value.filter((item) => item !== code) : [...dubPicked.value, code];
+}
+
+async function makeDub() {
+  dubbing.value = true;
+  dubNote.value = "";
+  try {
+    await ws.dubMultilang(dubPicked.value);
+    dubNote.value = "外语配音版已生成，文件在导出台输出目录的多语言文件夹里。";
+  } catch (err) {
+    dubNote.value = err instanceof Error ? err.message : "外语配音版没有生成";
+  } finally {
+    dubbing.value = false;
+  }
+}
 
 const savedLangs = computed<{ code: string; name: string; count: number; file: string; updated_at: string }[]>(() => {
   const data = (ws.payload.value.multilang || {}) as Record<string, any>;
