@@ -112,6 +112,7 @@ def load_settings() -> dict[str, Any]:
         "watermark_text": "",
         "watermark_image": "",
         "output_dir": "outputs",
+        "cost_limit": None,
     }
     if SETTINGS.exists():
         default.update(json.loads(SETTINGS.read_text(encoding="utf-8")))

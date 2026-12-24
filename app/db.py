@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.paths import DB_PATH, ensure_dirs
+from app.runtime_ctx import current_account, current_source
 
 SHANGHAI = timezone(timedelta(hours=8))
 
@@ -34,7 +35,8 @@ def init_db() -> None:
             step TEXT NOT NULL,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
-            payload TEXT NOT NULL
+            payload TEXT NOT NULL,
+            account TEXT NOT NULL DEFAULT 'local'
         );
         CREATE TABLE IF NOT EXISTS usage_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,23 +96,30 @@ def init_db() -> None:
         """
     )
     conn.commit()
+    cols = {item[1] for item in conn.execute("PRAGMA table_info(projects)").fetchall()}
+    if "account" not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN account TEXT NOT NULL DEFAULT 'local'")
+        conn.commit()
     conn.close()
 
 
 def save_project(row: dict[str, Any]) -> None:
+    data = dict(row)
+    data.setdefault("account", current_account())
     conn = connect()
     conn.execute(
         """
-        INSERT INTO projects(id, name, kind, subtype, status, step, created_at, updated_at, payload)
-        VALUES(:id, :name, :kind, :subtype, :status, :step, :created_at, :updated_at, :payload)
+        INSERT INTO projects(id, name, kind, subtype, status, step, created_at, updated_at, payload, account)
+        VALUES(:id, :name, :kind, :subtype, :status, :step, :created_at, :updated_at, :payload, :account)
         ON CONFLICT(id) DO UPDATE SET
             name=excluded.name,
             status=excluded.status,
             step=excluded.step,
             updated_at=excluded.updated_at,
-            payload=excluded.payload
+            payload=excluded.payload,
+            account=COALESCE(projects.account, excluded.account)
         """,
-        row,
+        data,
     )
     conn.commit()
     conn.close()
@@ -128,9 +137,17 @@ def get_project(pid: str) -> dict[str, Any] | None:
     return data
 
 
-def list_projects() -> list[dict[str, Any]]:
+def list_projects(account: str | None = None) -> list[dict[str, Any]]:
     conn = connect()
-    rows = conn.execute("SELECT id, name, kind, subtype, status, step, created_at, updated_at FROM projects ORDER BY updated_at DESC").fetchall()
+    if account:
+        rows = conn.execute(
+            "SELECT id, name, kind, subtype, status, step, created_at, updated_at, account FROM projects WHERE account=? ORDER BY updated_at DESC",
+            (account,),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, name, kind, subtype, status, step, created_at, updated_at, account FROM projects ORDER BY updated_at DESC"
+        ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
@@ -173,9 +190,9 @@ def save_conversation(project_id: str, messages: list[dict[str, Any]], draft: di
 def log_op(
     *,
     project_id: str = "",
-    account: str = ACCOUNT,
+    account: str = "",
     actor: str = "陈景天",
-    source: str = "对话",
+    source: str = "",
     action: str,
     reason: str = "",
     target: str = "",
@@ -187,7 +204,7 @@ def log_op(
         INSERT INTO op_log(project_id, account, actor, source, action, reason, target, detail, created_at)
         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (project_id, account, actor, source, action, reason, target, detail[:800], now()),
+        (project_id, account or current_account(), actor, source or current_source(), action, reason, target, detail[:800], now()),
     )
     conn.commit()
     conn.close()

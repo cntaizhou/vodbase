@@ -76,6 +76,12 @@ def release_run(pid: str) -> None:
             RUNS[pid] = job
 
 
+def bind_worker(account: str, source: str) -> None:
+    from app.runtime_ctx import bind_call
+
+    bind_call(account, source)
+
+
 def run_status(pid: str) -> dict[str, Any]:
     with LOCK:
         job = dict(RUNS.get(pid) or {})

@@ -4,22 +4,26 @@ import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app.agent_keys import ensure_account_key, public_key_info, regenerate_account_key
 from app.db import delete_habit, init_db, list_habits, list_ops, save_habit
+from app.disk import cleanup_temp, disk_status, guard_3d_generation
 from app.envcheck import check_env
 from app.errors import user_message
 from app.paths import FONTS, OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
+from app.runtime_ctx import current_account
 from app.toolpath import ensure_tool_path
 from models.client import check_unicom_text, check_unicom_video, list_unicom_models
 from models.store import load_settings, public_config, save_local, load_local, save_settings, write_example
 from pipeline import project as proj
 from pipeline.agent import handle_message, load_chat, stop_project
 from pipeline.capabilities import scan_capabilities
+from pipeline.command import CommandAuthError, CommandDenied, command_say, command_status
 from pipeline.runtime import claim_run, release_run
 
 HOST = "127.0.0.1"
@@ -57,6 +61,7 @@ class KeyIn(BaseModel):
 class SettingsIn(BaseModel):
     language: str | None = None
     watermark_text: str | None = None
+    cost_limit: float | None = None
 
 
 class ExportIn(BaseModel):
@@ -109,6 +114,14 @@ class ChatIn(BaseModel):
     attachments: list[ChatAttach] = []
 
 
+class CommandIn(BaseModel):
+    text: str = ""
+    project_id: str = ""
+    project: str = ""
+    key: str = ""
+    attachments: list[ChatAttach] = []
+
+
 class HabitIn(BaseModel):
     note: str = ""
 
@@ -120,13 +133,14 @@ def startup() -> None:
     init_db()
     write_example()
     scan_capabilities(force=True)
+    ensure_account_key("local")
     RUNTIME.mkdir(parents=True, exist_ok=True)
     (RUNTIME / "qianmu.pid").write_text(str(os.getpid()), encoding="utf-8")
 
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"ok": "千幕", "phase": "陈景天对话和看图校对"}
+    return {"ok": "千幕", "phase": "指挥接口"}
 
 
 @app.get("/api/env")
@@ -174,13 +188,19 @@ def unicom_check() -> dict[str, Any]:
 
 @app.get("/api/settings")
 def settings() -> dict[str, Any]:
-    return load_settings()
+    data = load_settings()
+    data["agent_key"] = public_key_info(current_account())
+    data["disk"] = disk_status()
+    return data
 
 
 @app.post("/api/settings")
 def update_settings(body: SettingsIn) -> dict[str, Any]:
-    data = {k: v for k, v in body.model_dump().items() if v is not None}
-    return save_settings(data)
+    data = body.model_dump(exclude_unset=True)
+    saved = save_settings(data)
+    saved["agent_key"] = public_key_info(current_account())
+    saved["disk"] = disk_status()
+    return saved
 
 
 @app.get("/api/projects")
@@ -236,6 +256,18 @@ def confirm_script(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/character-looks")
 def character_looks(pid: str) -> dict[str, Any]:
     return _run(proj.prepare_character_looks, pid)
+
+
+@app.post("/api/projects/{pid}/three-d")
+def three_d(pid: str) -> dict[str, Any]:
+    try:
+        guard_3d_generation()
+        proj.project_view(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, user_message(exc, "3D 生成没有开始。")) from exc
+    raise HTTPException(400, "立体内容的 3D 生成还没有接通。开始前已经检查过磁盘空间。")
 
 
 @app.post("/api/projects/{pid}/confirm-character-head")
@@ -366,6 +398,59 @@ def agent_stop(body: ChatIn) -> dict[str, Any]:
     if not body.project_id:
         raise HTTPException(400, "请先打开一部作品再叫停。")
     return stop_project(body.project_id)
+
+
+def _request_key(request: Request, header_key: str = "", body_key: str = "") -> str:
+    auth = request.headers.get("authorization") or ""
+    bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    return (header_key or bearer or body_key or "").strip()
+
+
+@app.post("/api/agent/message")
+def agent_message(
+    body: CommandIn,
+    request: Request,
+    x_agent_key: str = Header(default="", alias="X-Agent-Key"),
+) -> dict[str, Any]:
+    try:
+        return command_say(
+            _request_key(request, x_agent_key, body.key),
+            body.text,
+            body.project_id or body.project,
+            [item.model_dump() for item in body.attachments],
+        )
+    except CommandAuthError as exc:
+        raise HTTPException(401, str(exc)) from exc
+    except CommandDenied as exc:
+        raise HTTPException(403, str(exc)) from exc
+
+
+@app.get("/api/agent/status")
+def agent_status(
+    request: Request,
+    project: str = "",
+    project_id: str = "",
+    x_agent_key: str = Header(default="", alias="X-Agent-Key"),
+) -> dict[str, Any]:
+    if not (project_id or project):
+        raise HTTPException(400, "请给出作品名或编号。")
+    try:
+        return command_status(_request_key(request, x_agent_key), project_id or project)
+    except CommandAuthError as exc:
+        raise HTTPException(401, str(exc)) from exc
+    except CommandDenied as exc:
+        raise HTTPException(403, str(exc)) from exc
+
+
+@app.post("/api/settings/agent-key")
+def regenerate_agent_key() -> dict[str, Any]:
+    regenerate_account_key(current_account())
+    return public_key_info(current_account())
+
+
+@app.post("/api/settings/cleanup-temp")
+def cleanup_temp_files() -> dict[str, Any]:
+    return cleanup_temp()
 
 
 @app.get("/api/ops")

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from app.db import (
-    ACCOUNT,
     bump_habit,
     list_habits,
     list_ops,
@@ -15,6 +14,7 @@ from app.db import (
     log_op,
     save_conversation,
 )
+from app.runtime_ctx import bind_call, current_account, current_source, reset_call
 from app.errors import user_message
 from models.store import pick_models, provider_keys
 from pipeline import project as proj
@@ -160,6 +160,10 @@ def _see_attached_images(images: list[dict[str, str]], question: str) -> str:
         return "附图这会儿没有看成，请稍后再附一次。"
 
 
+def _account_habits() -> list[dict[str, Any]]:
+    return list_habits(current_account())
+
+
 def _say_model(project_id: str, prompt: str, history: list[dict[str, Any]]) -> str:
     messages = [{"role": "system", "content": _system_prompt()}]
     for item in history[-12:]:
@@ -185,7 +189,7 @@ def _say_model(project_id: str, prompt: str, history: list[dict[str, Any]]) -> s
 
 
 def _system_prompt() -> str:
-    habits = list_habits()
+    habits = _account_habits()
     habit_text = "；".join(f"{item['pattern']}（{item.get('note') or '已记下'}）" for item in habits[:8]) or "还没有记下的习惯"
     return (
         "你是千幕里的对话智能体，名字叫陈景天。介绍自己时用陈景天。产品名是千幕。\n"
@@ -230,7 +234,7 @@ def load_chat(project_id: str | None) -> dict[str, Any]:
         "draft": data.get("draft") or {},
         "project": status,
         "ops": list_ops(project_id or "", 12),
-        "habits": list_habits(),
+        "habits": _account_habits(),
         "vision_note": payload.get("vision_note") or "",
         "waiting": _waiting_text(payload) if payload else "",
     }
@@ -264,6 +268,10 @@ def _append(project_id: str | None, role: str, text: str, extra: dict[str, Any] 
     data = load_conversation(key)
     messages = list(data.get("messages") or [])
     item = {"role": role, "text": text, "name": "陈景天" if role == "agent" else "我"}
+    source = current_source()
+    if source == "指挥接口":
+        item["source"] = "指挥接口"
+        item["from"] = "指挥接口"
     if extra:
         item.update(extra)
     messages.append(item)
@@ -281,7 +289,7 @@ def _habit(text: str) -> None:
     compact = re.sub(r"\s+", "", text)[:40]
     if not is_production_habit(compact):
         return
-    bump_habit(ACCOUNT, compact, text[:80])
+    bump_habit(current_account(), compact, text[:80])
 
 
 def _kind_from_text(text: str) -> tuple[str, str]:
@@ -366,7 +374,21 @@ def _last_ops_reply(pid: str) -> str:
     return "\n".join(lines)
 
 
-def handle_message(text: str, project_id: str | None = None, attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def handle_message(
+    text: str,
+    project_id: str | None = None,
+    attachments: list[dict[str, Any]] | None = None,
+    source: str = "对话",
+    account: str = "",
+) -> dict[str, Any]:
+    tokens = bind_call(account or current_account(), source or current_source())
+    try:
+        return _handle_message(text, project_id, attachments)
+    finally:
+        reset_call(tokens)
+
+
+def _handle_message(text: str, project_id: str | None = None, attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     scan_capabilities()
     spoken = (text or "").strip()
     prepared = prepare_attachments(attachments)
@@ -427,7 +449,7 @@ def _dispatch(
         return named, project_id
 
     if "习惯" in compact:
-        habits = list_habits()
+        habits = _account_habits()
         if not habits:
             return "同一类要求出现两次及以上，我才会记成习惯。现在还没有。", project_id
         lines = ["我记下的习惯如下。你这次另有要求时，以这次为准。"]
@@ -616,17 +638,23 @@ def _start_autorun(pid: str) -> None:
     thread = THREADS.get(pid)
     if thread and thread.is_alive():
         return
-    worker = threading.Thread(target=_autorun, args=(pid,), daemon=True)
+    worker = threading.Thread(
+        target=_autorun,
+        args=(pid, current_account(), current_source()),
+        daemon=True,
+    )
     THREADS[pid] = worker
     worker.start()
 
 
-def _autorun(pid: str) -> None:
+def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
+    tokens = bind_call(account, source)
     mark_agent_thread(True)
     try:
         claim_run(pid, "对话往下做")
     except RuntimeError:
         mark_agent_thread(False)
+        reset_call(tokens)
         return
     try:
         clear_stop(pid)
@@ -686,6 +714,19 @@ def _autorun(pid: str) -> None:
                 return
             if not (view.get("files") or {}).get("picture"):
                 # 正式生成要等用户最终指令。确认预览后如果已经在自动跑，可以继续。
+                from pipeline.cost import cost_limit_reached
+
+                hit, note = cost_limit_reached(pid)
+                if hit:
+                    payload["cost_stopped"] = True
+                    payload["cost_note"] = note
+                    current = proj.project_view(pid)
+                    from pipeline.project import _persist
+
+                    _persist(current, payload, current.get("step") or "generate", "因费用上限停下")
+                    _append(pid, "agent", note)
+                    log_op(project_id=pid, action="因费用上限停下", reason=note, target="正式生成")
+                    return
                 proj.render_shots(pid, False)
                 log_op(project_id=pid, action="正式生成画面", reason="预览确认后按成片档生成并看图校对", target="画面")
                 continue
@@ -725,6 +766,7 @@ def _autorun(pid: str) -> None:
     finally:
         release_run(pid)
         mark_agent_thread(False)
+        reset_call(tokens)
 
 
 def stop_project(pid: str) -> dict[str, Any]:

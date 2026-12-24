@@ -97,7 +97,12 @@ def character_reference(pid: str, payload: dict[str, Any]) -> str:
 
 
 def _project_dir(pid: str) -> Path:
-    path = ROOT / "projects" / "local" / pid
+    from app.db import get_project
+    from app.runtime_ctx import current_account
+
+    row = get_project(pid) or {}
+    account = str(row.get("account") or current_account() or "local")
+    path = ROOT / "projects" / account / pid
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -439,12 +444,9 @@ def prepare_characters(pid: str, payload: dict[str, Any], kind: str, look_path: 
     info["look_note"] = "同一角色的发型、服装和五官按定妆图锁定，后续镜头反复沿用。"
     info["skills_read"] = _read_skills() if (SKILL_3D / "SKILL.md").is_file() else []
 
-    free = shutil.disk_usage(ROOT).free
-    if free < 1_000_000_000:
-        payload["character"] = _fallback(info, f"磁盘剩余空间不够做三维，还剩 {free // (1024 * 1024)} MB")
-        _write_continuity(folder, payload, payload["character"])
-        payload["character"]["library"] = _copy_library(pid, folder, payload["character"])
-        return payload
+    from app.disk import require_space
+
+    require_space("角色三维")
 
     blender = None if force_2d else blender_executable()
     if not blender:
@@ -522,6 +524,9 @@ def confirm_head(pid: str, payload: dict[str, Any]) -> dict[str, Any]:
         "look_info": look_info,
     }
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    from app.disk import require_space
+
+    require_space("角色三维")
     try:
         built = _run_blender(["--python", str(BUILD_SCRIPT), "--", str(cfg_path)], timeout=240)
         rig = _run_rig_check(blend_path, char_dir / "绑定检查")

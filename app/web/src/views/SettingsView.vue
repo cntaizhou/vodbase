@@ -4,10 +4,31 @@
       <h1>设置</h1>
       <label>样片水印文字</label>
       <input v-model="watermark" placeholder="例如：样片 请勿外传" />
+      <label style="margin-top: 12px">项目费用上限（元，可不填）</label>
+      <input v-model="costLimit" placeholder="不填表示不设上限" />
       <div class="row" style="margin-top: 12px">
         <button @click="save">保存</button>
       </div>
       <p class="muted">{{ message }}</p>
+    </section>
+    <section class="card">
+      <h2>指挥接口密钥</h2>
+      <p class="muted">密钥保存在开发目录的 config/agent.local.json，不提交 Git。设置页只显示掩码。重新生成后，旧密钥立即失效。</p>
+      <p>当前账号：{{ agentAccount || "local" }}</p>
+      <p>密钥掩码：{{ agentMasked || "还没有生成" }}</p>
+      <div class="row" style="margin-top: 12px">
+        <button class="secondary" @click="regenKey">重新生成</button>
+      </div>
+      <p class="muted">{{ keyMessage }}</p>
+    </section>
+    <section class="card">
+      <h2>磁盘空间</h2>
+      <p>开发目录所在磁盘还剩 {{ diskFree }} MB。</p>
+      <p class="muted">{{ diskSuggest }}</p>
+      <div class="row" style="margin-top: 12px">
+        <button class="secondary" @click="cleanup">清理临时文件和缓存</button>
+      </div>
+      <p class="muted">{{ cleanupMessage }}</p>
     </section>
     <section class="card">
       <h2>陈景天记下的习惯</h2>
@@ -30,12 +51,35 @@ import { onMounted, ref } from "vue";
 import { api } from "../api/client";
 
 const watermark = ref("");
+const costLimit = ref("");
 const message = ref("");
 const habits = ref<{ id: number; pattern: string; count: number; note: string }[]>([]);
+const agentAccount = ref("");
+const agentMasked = ref("");
+const keyMessage = ref("");
+const diskFree = ref(0);
+const diskSuggest = ref("");
+const cleanupMessage = ref("");
+
+type SettingsData = {
+  watermark_text?: string;
+  cost_limit?: number | null;
+  agent_key?: { account?: string; key_masked?: string };
+  disk?: { free_mb?: number; suggest?: string };
+};
+
+async function loadSettings() {
+  const data = await api<SettingsData>("/api/settings");
+  watermark.value = data.watermark_text || "";
+  costLimit.value = data.cost_limit == null ? "" : String(data.cost_limit);
+  agentAccount.value = data.agent_key?.account || "local";
+  agentMasked.value = data.agent_key?.key_masked || "";
+  diskFree.value = data.disk?.free_mb || 0;
+  diskSuggest.value = data.disk?.suggest || "";
+}
 
 onMounted(async () => {
-  const data = await api<{ watermark_text: string }>("/api/settings");
-  watermark.value = data.watermark_text || "";
+  await loadSettings();
   habits.value = await api("/api/habits");
 });
 
@@ -50,7 +94,27 @@ async function removeHabit(id: number) {
 }
 
 async function save() {
-  await api("/api/settings", { method: "POST", body: JSON.stringify({ watermark_text: watermark.value }) });
-  message.value = "已保存。导出样片时会使用这个水印。";
+  const limit = costLimit.value.trim();
+  await api("/api/settings", {
+    method: "POST",
+    body: JSON.stringify({
+      watermark_text: watermark.value,
+      cost_limit: limit === "" ? null : Number(limit),
+    }),
+  });
+  message.value = "已保存。导出样片时会使用这个水印。费用上限按当前账号生效。";
+}
+
+async function regenKey() {
+  const data = await api<{ key_masked?: string; account?: string }>("/api/settings/agent-key", { method: "POST" });
+  agentMasked.value = data.key_masked || "";
+  agentAccount.value = data.account || agentAccount.value;
+  keyMessage.value = "已重新生成。完整密钥在 config/agent.local.json，请自己保存，不要发到日志里。";
+}
+
+async function cleanup() {
+  const data = await api<{ note?: string; disk?: { free_mb?: number } }>("/api/settings/cleanup-temp", { method: "POST" });
+  cleanupMessage.value = data.note || "已清理临时文件和缓存。";
+  if (data.disk?.free_mb != null) diskFree.value = data.disk.free_mb;
 }
 </script>
