@@ -264,6 +264,7 @@ def save_script(pid: str, text: str) -> dict[str, Any]:
     payload["film_confirmed"] = False
     payload["film_file"] = ""
     payload["preview_file"] = ""
+    payload["character"] = {}
     payload["needs_recut"] = False
     payload["needs_reproofread"] = False
     payload["risk_notes"] = content_risks(payload["script"])
@@ -285,6 +286,7 @@ def revert_script(pid: str) -> dict[str, Any]:
     payload["film_confirmed"] = False
     payload["film_file"] = ""
     payload["preview_file"] = ""
+    payload["character"] = {}
     payload["needs_recut"] = False
     payload["needs_reproofread"] = False
     payload["risk_notes"] = content_risks(payload["script"])
@@ -327,6 +329,7 @@ def confirm_script(pid: str) -> dict[str, Any]:
             raise RuntimeError(message)
     payload["risk_notes"] = content_risks(payload["script"])
     payload["script_confirmed"] = True
+    payload["character"] = {}
     _write(folder / "剧本.md", payload["script"])
     return _persist(row, payload, "storyboard", "已确认剧本")
 
@@ -373,6 +376,13 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     payload = row["payload"]
     if not payload.get("script_confirmed"):
         raise RuntimeError("剧本还没有确认，后面不能正式生成")
+    from pipeline.character3d import ensure_for_shots, needs_character_assets
+
+    kind_now = str(row.get("kind") or "promo")
+    if needs_character_assets(kind_now, payload):
+        payload = ensure_for_shots(pid, payload, kind_now)
+        row = _persist(row, payload, row.get("step") or "storyboard", row.get("status") or "已确认剧本")
+        payload = row["payload"]
     kind = _writer_kind(str(row.get("kind") or "promo"))
     prompt = (
         "根据已确认稿写出分镜 JSON 数组。每项包含 id, duration, visual, shot_type, camera, transition, dialogue, subtitle。"
@@ -433,6 +443,13 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         visual = "角色与场景按确认稿锁定。海报和连环画按确认稿画出主体物件，纸面保持素面。"
     else:
         visual = "角色与场景按确认稿锁定。画面不出现品牌字和作品类型词。"
+    character = payload.get("character") or {}
+    if character.get("look_file"):
+        visual += f"\n角色定妆：{character.get('look_file')}。连戏锁：{character.get('look_note') or payload.get('continuity_lock') or '按定妆图锁定'}。"
+        if character.get("mode") == "3d":
+            visual += "后续镜头参考三维多角度渲染图。"
+        elif character.get("fallback_note"):
+            visual += character.get("fallback_note")
     _write(folder / "视觉设定.md", visual)
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
     return _persist(row, payload, "preview", "待试看")
@@ -716,6 +733,12 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
         still_call = ""
         still_name = ""
         if not black:
+            from pipeline.character3d import character_reference
+
+            reference = character_reference(pid, payload)
+            if reference and not shot.get("still_reference"):
+                shot = dict(shot)
+                shot["still_reference"] = reference
             still = make_shot_still(
                 pid,
                 shot,
@@ -764,6 +787,13 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
     payload = row["payload"]
     if not payload.get("script_confirmed"):
         raise RuntimeError("剧本还没有确认，后面不能正式生成")
+    from pipeline.character3d import ensure_for_shots, needs_character_assets
+
+    kind_now = str(row.get("kind") or "promo")
+    if needs_character_assets(kind_now, payload):
+        payload = ensure_for_shots(pid, payload, kind_now)
+        row = _persist(row, payload, row.get("step") or "preview", row.get("status") or "待试看")
+        payload = row["payload"]
     if not preview and not payload.get("preview_confirmed"):
         raise RuntimeError("预览还没有确认，不能正式生成")
     folder = _dir(pid)
@@ -1555,6 +1585,45 @@ def export_film(pid: str, sample: bool, watermark_text: str | None) -> dict[str,
     return _persist(row, payload, "export", "已导出")
 
 
+def prepare_character_looks(pid: str, look_path: str = "", force_2d: bool = False) -> dict[str, Any]:
+    from pipeline.character3d import character_waiting, needs_character_assets, prepare_characters
+
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("剧本还没有确认，还不能做角色定妆")
+    kind = str(row.get("kind") or "promo")
+    if not needs_character_assets(kind, payload):
+        payload["character"] = {"needed": False, "mode": "skip", "ready_for_shots": True}
+        return _persist(row, payload, row.get("step") or "storyboard", row.get("status") or "已确认剧本")
+    payload = prepare_characters(pid, payload, kind, look_path=look_path, force_2d=force_2d)
+    waiting = character_waiting(payload)
+    if waiting == "head":
+        return _persist(row, payload, "character", "待确认头部渲染图")
+    if (payload.get("character") or {}).get("mode") == "2d":
+        return _persist(row, payload, "storyboard", "已改用二维定妆")
+    return _persist(row, payload, "storyboard", "角色定妆已做好")
+
+
+def confirm_character_head(pid: str) -> dict[str, Any]:
+    from pipeline.character3d import confirm_head
+
+    row = _payload(pid)
+    payload = confirm_head(pid, row["payload"])
+    info = payload.get("character") or {}
+    if info.get("mode") == "2d":
+        return _persist(row, payload, "storyboard", "已改用二维定妆")
+    return _persist(row, payload, "character", "待确认全身渲染图")
+
+
+def confirm_character_body(pid: str) -> dict[str, Any]:
+    from pipeline.character3d import confirm_body
+
+    row = _payload(pid)
+    payload = confirm_body(pid, row["payload"])
+    return _persist(row, payload, "storyboard", "角色参考已确认")
+
+
 def project_view(pid: str) -> dict[str, Any]:
     row = _payload(pid)
     folder = _dir(pid)
@@ -1597,6 +1666,20 @@ def project_view(pid: str) -> dict[str, Any]:
         "captions": f"/media/{(payload.get('deliverables') or {}).get('captions')}?t={stamp}" if (payload.get("deliverables") or {}).get("captions") else "",
         "cover_export": f"/media/{(payload.get('deliverables') or {}).get('cover')}?t={stamp}" if (payload.get("deliverables") or {}).get("cover") else "",
     }
+    character = payload.get("character") or {}
+    look_rel = character.get("look_file") or ""
+    if look_rel and (folder / look_rel).exists():
+        data["files"]["character_look"] = f"/media/projects/local/{pid}/{look_rel}?t={stamp}"
+    head_rel = character.get("head_front") or ""
+    if head_rel and (folder / head_rel).exists():
+        data["files"]["character_head"] = f"/media/projects/local/{pid}/{head_rel}?t={stamp}"
+    body_rel = character.get("body_front") or ""
+    if body_rel and (folder / body_rel).exists():
+        data["files"]["character_body"] = f"/media/projects/local/{pid}/{body_rel}?t={stamp}"
+    data["character_renders"] = []
+    for rel in character.get("renders") or []:
+        if rel and (folder / rel).exists():
+            data["character_renders"].append({"name": Path(rel).name, "url": f"/media/projects/local/{pid}/{rel}?t={stamp}"})
     data["voice_status"] = gpt_ready()
     data["job"] = JOBS.get(pid) or {"shots": row["payload"].get("shots") or {}}
     from app.db import list_ops, list_vision_reviews

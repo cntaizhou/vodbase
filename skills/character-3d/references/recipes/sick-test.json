@@ -1,0 +1,38 @@
+{
+  "tests": [
+    {
+      "name": "half",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "vrc_blink": 0.5
+      }
+    },
+    {
+      "name": "blink",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "vrc_blink": 1
+      }
+    },
+    {
+      "name": "vowel",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "vrc_aa": 1
+      }
+    },
+    {
+      "name": "combined",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "vrc_blink": 1,
+        "mouthSmileLeft": 0.6,
+        "mouthSmileRight": 0.6
+      }
+    }
+  ]
+}

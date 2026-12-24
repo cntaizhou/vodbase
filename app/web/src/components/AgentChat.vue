@@ -1,7 +1,7 @@
 <template>
   <section class="card agent">
     <h2>陈景天</h2>
-    <p class="muted">我是陈景天。你可以用对话做作品。确认剧本、确认预览、确认成片还是要你点头。原来的分步流程也可以继续用。</p>
+    <p class="muted">我是陈景天。你可以用对话做作品。确认剧本、确认预览、确认成片还是要你点头。需要固定角色时，还会先请你确认头部渲染图，再确认全身渲染图。原来的分步流程也可以继续用。</p>
     <p v-if="waiting" class="muted">{{ waiting }}</p>
     <p v-if="visionNote" class="muted">{{ visionNote }}</p>
     <div class="chat-log">
