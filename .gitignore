@@ -2,6 +2,7 @@
 config/models.local.json
 config/*.local.json
 config/settings.local.json
+config/agent.local.json
 .env
 .env.*
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.db import get_project, list_projects, now, save_project
+from app.runtime_ctx import current_account, current_source
 from app.errors import sanitize_visible, user_message
 from app.paths import OUTPUTS, PROJECTS
 from models.store import load_settings, pick_models
@@ -65,8 +66,15 @@ def frame_size(payload: dict[str, Any], preview: bool) -> tuple[int, int, int]:
     return (1080, 1920, 30) if vertical else (1920, 1080, 30)
 
 
+def project_account(pid: str) -> str:
+    row = get_project(pid)
+    if row and row.get("account"):
+        return str(row.get("account") or "local")
+    return current_account()
+
+
 def _dir(pid: str) -> Path:
-    path = PROJECTS / "local" / pid
+    path = PROJECTS / project_account(pid) / pid
     path.mkdir(parents=True, exist_ok=True)
     (path / "shots").mkdir(exist_ok=True)
     (path / "versions").mkdir(exist_ok=True)
@@ -86,6 +94,9 @@ def _save_version(pid: str, name: str, text: str) -> None:
 def _payload(pid: str) -> dict[str, Any]:
     row = get_project(pid)
     if not row:
+        raise KeyError("作品不存在")
+    owner = str(row.get("account") or "local")
+    if current_source() == "指挥接口" and owner != current_account():
         raise KeyError("作品不存在")
     return row
 
@@ -176,6 +187,7 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
         "created_at": now(),
         "updated_at": now(),
         "payload": json.dumps(payload, ensure_ascii=False),
+        "account": str(data.get("account") or current_account()),
     }
     save_project(row)
     folder = _dir(pid)
@@ -796,6 +808,17 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
         payload = row["payload"]
     if not preview and not payload.get("preview_confirmed"):
         raise RuntimeError("预览还没有确认，不能正式生成")
+    if not preview:
+        from app.disk import require_space
+        from pipeline.cost import cost_limit_reached
+
+        require_space("正式生成")
+        hit, note = cost_limit_reached(pid)
+        if hit:
+            payload["cost_stopped"] = True
+            payload["cost_note"] = note
+            _persist(row, payload, row.get("step") or "generate", "因费用上限停下")
+            raise RuntimeError(note)
     folder = _dir(pid)
     payload["script"] = repair_script_titles(
         payload.get("script") or "",
@@ -1650,16 +1673,18 @@ def project_view(pid: str) -> dict[str, Any]:
     listen_ready = (folder / "配音" / "试听.wav").exists()
     voice_ready = (folder / "配音" / "旁白.wav").exists()
     srt_ready = (folder / "字幕" / "中文.srt").exists()
+    account = str(row.get("account") or "local")
+    media = f"/media/projects/{account}/{pid}"
     data["files"] = {
-        "preview": f"/media/projects/local/{pid}/preview.mp4?t={stamp}" if preview_ready else "",
-        "picture": f"/media/projects/local/{pid}/画面.mp4?t={stamp}" if picture_ready else "",
-        "film": f"/media/projects/local/{pid}/final.mp4?t={stamp}" if film_ready else "",
+        "preview": f"{media}/preview.mp4?t={stamp}" if preview_ready else "",
+        "picture": f"{media}/画面.mp4?t={stamp}" if picture_ready else "",
+        "film": f"{media}/final.mp4?t={stamp}" if film_ready else "",
         "sample": f"/media/{row['payload'].get('sample_file')}?t={stamp}" if row["payload"].get("sample_file") else "",
         "export": f"/media/{row['payload'].get('export_file')}?t={stamp}" if row["payload"].get("export_file") else "",
-        "voice_preview": f"/media/projects/local/{pid}/配音/试听.wav?t={stamp}" if listen_ready else "",
-        "voice": f"/media/projects/local/{pid}/配音/旁白.wav?t={stamp}" if voice_ready else "",
-        "subtitle": f"/media/projects/local/{pid}/字幕/中文.srt?t={stamp}" if srt_ready else "",
-        "cover": f"/media/projects/local/{pid}/成片/封面.png?t={stamp}" if (folder / "成片" / "封面.png").exists() else "",
+        "voice_preview": f"{media}/配音/试听.wav?t={stamp}" if listen_ready else "",
+        "voice": f"{media}/配音/旁白.wav?t={stamp}" if voice_ready else "",
+        "subtitle": f"{media}/字幕/中文.srt?t={stamp}" if srt_ready else "",
+        "cover": f"{media}/成片/封面.png?t={stamp}" if (folder / "成片" / "封面.png").exists() else "",
         "master": f"/media/{(payload.get('deliverables') or {}).get('master')}?t={stamp}" if (payload.get("deliverables") or {}).get("master") else "",
         "voice_stem": f"/media/{(payload.get('deliverables') or {}).get('voice_stem')}?t={stamp}" if (payload.get("deliverables") or {}).get("voice_stem") else "",
         "picture_stem": f"/media/{(payload.get('deliverables') or {}).get('picture_stem')}?t={stamp}" if (payload.get("deliverables") or {}).get("picture_stem") else "",
@@ -1669,17 +1694,17 @@ def project_view(pid: str) -> dict[str, Any]:
     character = payload.get("character") or {}
     look_rel = character.get("look_file") or ""
     if look_rel and (folder / look_rel).exists():
-        data["files"]["character_look"] = f"/media/projects/local/{pid}/{look_rel}?t={stamp}"
+        data["files"]["character_look"] = f"{media}/{look_rel}?t={stamp}"
     head_rel = character.get("head_front") or ""
     if head_rel and (folder / head_rel).exists():
-        data["files"]["character_head"] = f"/media/projects/local/{pid}/{head_rel}?t={stamp}"
+        data["files"]["character_head"] = f"{media}/{head_rel}?t={stamp}"
     body_rel = character.get("body_front") or ""
     if body_rel and (folder / body_rel).exists():
-        data["files"]["character_body"] = f"/media/projects/local/{pid}/{body_rel}?t={stamp}"
+        data["files"]["character_body"] = f"{media}/{body_rel}?t={stamp}"
     data["character_renders"] = []
     for rel in character.get("renders") or []:
         if rel and (folder / rel).exists():
-            data["character_renders"].append({"name": Path(rel).name, "url": f"/media/projects/local/{pid}/{rel}?t={stamp}"})
+            data["character_renders"].append({"name": Path(rel).name, "url": f"{media}/{rel}?t={stamp}"})
     data["voice_status"] = gpt_ready()
     data["job"] = JOBS.get(pid) or {"shots": row["payload"].get("shots") or {}}
     from app.db import list_ops, list_vision_reviews
@@ -1713,9 +1738,10 @@ def _load_vision_files(pid: str) -> dict[str, Any] | None:
     return None
 
 
-def all_projects() -> list[dict[str, Any]]:
+def all_projects(account: str | None = None) -> list[dict[str, Any]]:
     rows = []
-    for item in list_projects():
+    wanted = account if account is not None else current_account()
+    for item in list_projects(wanted):
         row = get_project(item["id"])
         if not row:
             continue
@@ -1734,6 +1760,7 @@ def all_projects() -> list[dict[str, Any]]:
                 "step": row["step"],
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],
+                "account": row.get("account") or "local",
             }
         )
     return rows
