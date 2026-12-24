@@ -116,6 +116,8 @@ label { display: block; margin: 10px 0 6px; }
 .station-body { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
 .station-out { background: #f7f4ee; border-radius: 12px; padding: 12px; font-size: 13px; }
 .station-out h3 { margin: 0 0 6px; }
+.line-bar { height: 6px; border-radius: 999px; background: #e4dfd4; margin-top: 6px; overflow: hidden; }
+.line-bar-fill { height: 100%; border-radius: 999px; background: #1f4d3a; transition: width 0.3s ease; }
 
 .storyboard-board { display: grid; grid-template-columns: 200px minmax(0, 1fr) 240px; gap: 14px; align-items: start; }
 .board-col { background: #f7f4ee; border-radius: 12px; padding: 12px; min-width: 0; }

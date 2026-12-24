@@ -736,6 +736,86 @@ def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
     return workspace_view(pid, "voice")
 
 
+def preview_multilang_voice(pid: str, languages: list[str]) -> dict[str, Any]:
+    from pipeline.studio_extra import preview_multilang_voice as _preview
+
+    result = _preview(pid, languages)
+    write_handoff_index(pid)
+    return {"previews": result.get("previews") or {}, "errors": result.get("errors") or {}, "workspace": workspace_view(pid, "voice")}
+
+
+def lock_multilang_voice(pid: str, languages: list[str]) -> dict[str, Any]:
+    from pipeline.studio_extra import lock_multilang_voice as _lock
+
+    result = _lock(pid, languages)
+    write_handoff_index(pid)
+    return {"locked": result.get("locked") or {}, "workspace": workspace_view(pid, "voice")}
+
+
+def _run_line_task(pid: str, task: str, languages: list[str] | None = None, progress: Any = None) -> str:
+    note = progress or (lambda value, message="": None)
+    if task == "previs":
+        note(10, "按分镜生成白模预演帧")
+        from pipeline.previs import build_previs
+
+        record = build_previs(pid)
+        return f"白模预演已完成，共 {len(record.get('shots') or [])} 个镜头"
+    if task == "three-showcase":
+        note(10, "生成 3D 展示视图")
+        result = build_three_showcase(pid)
+        return f"3D 展示视图已生成 {len((result.get('three_showcase') or {}).get('frames') or [])} 张"
+    if task == "character-looks":
+        note(15, "角色定妆与三维渲染")
+        proj.prepare_character_looks(pid)
+        return "角色定妆步骤已完成，请查看头部或全身渲染图"
+    if task == "multilang":
+        note(10, "翻译字幕")
+        translate_subtitles(pid, languages or [])
+        return f"多语言字幕已翻译 {len(languages or [])} 种"
+    if task == "multilang-dub":
+        note(10, "生成外语配音版")
+        result = dub_multilang(pid, languages or [])
+        errors = result.get("errors") or {}
+        if errors:
+            raise RuntimeError("；".join(f"{k}：{v}" for k, v in errors.items()))
+        return f"外语配音版已生成 {len(languages or [])} 种"
+    raise RuntimeError("未知的线路任务")
+
+
+def submit_line(pid: str, task: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    from pipeline import lines
+
+    proj.project_view(pid)
+    body = body or {}
+    languages = [str(item).strip() for item in (body.get("languages") or []) if str(item).strip()]
+    if task in {"multilang", "multilang-dub"} and not languages:
+        raise RuntimeError("请先选择语言")
+    if task == "multilang-dub":
+        payload = proj.project_view(pid).get("payload") or {}
+        locked = payload.get("multilang_voice_locked") or {}
+        missing = [lang for lang in languages if lang not in locked]
+        if missing:
+            raise RuntimeError("这些语言还没有试听并锁定外语配音：" + "、".join(missing))
+    if task == "three-showcase":
+        payload = proj.project_view(pid).get("payload") or {}
+        if not payload.get("script_confirmed"):
+            raise RuntimeError("请先确认剧本，再做 3D 生成。确认点不能跳过。")
+
+    def runner(progress: Any) -> str:
+        return _run_line_task(pid, task, languages, progress)
+
+    line = lines.submit(pid, task, runner)
+    log_op(project_id=pid, action="提交后台线路", reason=f"{line.get('label')}：{line.get('status')}", target="主工作台")
+    return {"line": line, "lines": lines.project_lines(pid)}
+
+
+def cancel_line(line_id: str) -> dict[str, Any]:
+    from pipeline import lines
+
+    line = lines.cancel(line_id)
+    return {"line": line, "lines": lines.project_lines(str(line.get("project_id") or ""))}
+
+
 def apply_combo_to_project(pid: str) -> dict[str, Any]:
     apply_combo_to_payload(pid)
     return workspace_view(pid)
@@ -984,6 +1064,17 @@ def send_next(pid: str, station_id: str) -> dict[str, Any]:
     return workspace_view(pid, station_id)
 
 
+def _lines_view(pid: str) -> list[dict[str, Any]]:
+    from pipeline import lines
+
+    return lines.project_lines(pid)
+
+
+def lines_for(pid: str) -> list[dict[str, Any]]:
+    proj.project_view(pid)
+    return _lines_view(pid)
+
+
 def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
     view = proj.project_view(pid)
     write_handoff_index(pid)
@@ -1009,6 +1100,7 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
         "three_showcase": payload.get("three_showcase") or {},
         "audio_assets": _audio_assets_view(pid),
         "schedule": (_read_json(_folder(pid) / "调度记录.json", {"items": []}).get("items") or [])[:20],
+        "lines": _lines_view(pid),
         "disk": disk_status(),
         "cost_limit": cost_limit_value(),
         "confirm": {

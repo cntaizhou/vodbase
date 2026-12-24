@@ -9,7 +9,11 @@
       {{ subtype === "3D 角色" ? "开始 3D 生成" : "生成 3D 场景/产品展示视图" }}
     </button>
     <p v-if="ws.payload.value.kind === 'three' && subtype === '3D 角色'" class="muted">立体内容走 3D 角色：确认剧本后，先上传或生成定妆图，再做 3D 生成，先看头部渲染图，再看全身渲染图。</p>
-    <p v-else-if="ws.payload.value.kind === 'three'" class="muted">立体内容 · {{ subtype }}：确认剧本后，用 Blender 生成三个展示视角；没有 Blender 时生成平面示意并说明回退。</p>
+    <p v-else-if="ws.payload.value.kind === 'three'" class="muted">立体内容 · {{ subtype }}：确认剧本后，用 Blender 生成三个展示视角；没有 Blender 时生成平面示意并说明回退。多个账号或作品同时用显卡时，后提交的会显示显卡排队。</p>
+    <div v-if="ws.payload.value.script_confirmed && ws.payload.value.kind === 'three' && subtype !== '3D 角色'" class="row" style="margin-top: 8px">
+      <button class="secondary" type="button" :disabled="lineBusy" @click="submitShowcaseLine">后台生成展示视图（排队）</button>
+      <span v-if="lineNote" class="muted">{{ lineNote }}</span>
+    </div>
     <div v-if="showcaseFrames.length" style="margin-top: 10px">
       <div class="muted">3D 展示视图（{{ ws.workspace.value?.three_showcase?.engine || "Blender" }}）</div>
       <div class="row" style="margin-top: 6px">
@@ -57,6 +61,21 @@ import { useWorkspace } from "../../workspace/context";
 const ws = useWorkspace();
 const lookBusy = ref(false);
 const lookNote = ref("");
+const lineBusy = ref(false);
+const lineNote = ref("");
+
+async function submitShowcaseLine() {
+  lineBusy.value = true;
+  lineNote.value = "";
+  try {
+    await ws.submitLine("three-showcase");
+    lineNote.value = "已提交后台线路，显卡被占用时会排队。进度在主工作台「并行线路」里看。";
+  } catch (err) {
+    lineNote.value = err instanceof Error ? err.message : "后台展示视图没有提交";
+  } finally {
+    lineBusy.value = false;
+  }
+}
 const subtype = computed(() => String(ws.payload.value.subtype || "3D 角色"));
 const showcaseFrames = computed(() => {
   const frames = (ws.workspace.value?.three_showcase?.frames || []) as string[];

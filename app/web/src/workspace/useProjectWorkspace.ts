@@ -54,6 +54,21 @@ export type WorkspaceView = {
     blender_frames?: string[];
   };
   schedule?: { time: string; action: string; reason: string; station: string }[];
+  lines?: {
+    id: string;
+    project_id: string;
+    task: string;
+    label: string;
+    kind: string;
+    status: string;
+    progress: number;
+    message: string;
+    error: string;
+    queue_position: number;
+    created_at: string;
+    started_at: string;
+    finished_at: string;
+  }[];
   three_showcase?: { subtype?: string; frames?: string[]; engine?: string; note?: string; updated_at?: string };
   audio_assets?: { items: { kind: string; name: string; folder: string; file: string; seconds: number; url: string }[]; sfx: { file: string; start: number }[] };
   confirm: Record<string, boolean>;
@@ -471,12 +486,13 @@ export function createProjectWorkspace(projectId: Ref<string>) {
   }
 
   async function dubMultilang(languages: string[]) {
-    await api<{ multilang_dub: Record<string, unknown> }>(`/api/projects/${projectId.value}/multilang-dub`, {
-      method: "POST",
-      body: JSON.stringify({ languages }),
-    });
+    const result = await api<{ multilang_dub: Record<string, unknown>; errors?: Record<string, string> }>(
+      `/api/projects/${projectId.value}/multilang-dub`,
+      { method: "POST", body: JSON.stringify({ languages }) },
+    );
     await load(true);
     await loadWorkspace("voice");
+    return result;
   }
 
   async function saveAudioAsset(kind: string, name: string, data: string) {
@@ -501,6 +517,51 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     });
     await load(true);
     await loadWorkspace("timeline");
+  }
+
+  async function previewMultilangDub(languages: string[]) {
+    const data = await api<{ workspace: WorkspaceView }>(`/api/projects/${projectId.value}/multilang-dub-preview`, {
+      method: "POST",
+      body: JSON.stringify({ languages }),
+    });
+    workspace.value = data.workspace;
+    project.value = data.workspace.project;
+    return data;
+  }
+
+  async function lockMultilangDub(languages: string[]) {
+    const data = await api<{ workspace: WorkspaceView }>(`/api/projects/${projectId.value}/multilang-dub-lock`, {
+      method: "POST",
+      body: JSON.stringify({ languages }),
+    });
+    workspace.value = data.workspace;
+    project.value = data.workspace.project;
+    return data;
+  }
+
+  async function submitLine(task: string, languages: string[] = []) {
+    const data = await api<{ line: unknown; lines: WorkspaceView["lines"] }>(`/api/projects/${projectId.value}/lines`, {
+      method: "POST",
+      body: JSON.stringify({ task, languages }),
+    });
+    if (workspace.value) workspace.value = { ...workspace.value, lines: data.lines || [] };
+    return data;
+  }
+
+  async function cancelLine(lineId: string) {
+    const data = await api<{ lines: WorkspaceView["lines"] }>(`/api/lines/${lineId}/cancel`, { method: "POST" });
+    if (workspace.value) workspace.value = { ...workspace.value, lines: data.lines || [] };
+    return data;
+  }
+
+  async function refreshLines() {
+    if (!projectId.value) return;
+    try {
+      const data = await api<{ lines: WorkspaceView["lines"] }>(`/api/projects/${projectId.value}/lines`);
+      if (workspace.value) workspace.value = { ...workspace.value, lines: data.lines || [] };
+    } catch {
+      /* 线路状态刷新失败不挡住页面 */
+    }
   }
 
   onMounted(async () => {
@@ -634,6 +695,11 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     saveAudioAsset,
     deleteAudioAsset,
     saveSfxCues,
+    previewMultilangDub,
+    lockMultilangDub,
+    submitLine,
+    cancelLine,
+    refreshLines,
   };
 }
 

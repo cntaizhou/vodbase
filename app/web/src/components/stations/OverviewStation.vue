@@ -40,6 +40,32 @@
       </div>
       <p v-if="quoteNote" class="muted">{{ quoteNote }}</p>
     </section>
+    <section class="card">
+      <h2>并行线路</h2>
+      <p class="muted">互不依赖的步骤（白模预演、3D 展示、多语言翻译、外语配音等）可以在后台并行。需要显卡的线路会按顺序排队，已做完的线路不影响其他线路。取消排队中的线路会直接取消；正在进行的线路会在当前镜头或当前步骤做完后停下。</p>
+      <p v-if="!lines.length" class="muted">还没有后台线路。</p>
+      <div v-for="line in lines" :key="line.id" class="cue-row">
+        <div class="row" style="justify-content: space-between">
+          <div>
+            <strong>{{ line.label }}</strong>
+            <span class="muted"> · {{ line.kind }} · {{ line.status }}<span v-if="line.status === '排队中' && line.queue_position">（显卡排队第 {{ line.queue_position }} 位）</span></span>
+            <div class="muted">{{ line.message || line.error || "" }}<span v-if="line.error"> · {{ line.error }}</span></div>
+          </div>
+          <div class="row">
+            <span class="muted">{{ line.progress }}%</span>
+            <button
+              v-if="line.status === '排队中' || line.status === '进行中'"
+              class="secondary"
+              type="button"
+              @click="cancelLine(line.id)"
+            >
+              取消
+            </button>
+          </div>
+        </div>
+        <div class="line-bar"><div class="line-bar-fill" :style="{ width: Math.max(2, line.progress) + '%' }"></div></div>
+      </div>
+    </section>
     <section class="card" v-if="jobInfo">
       <h2>接活信息</h2>
       <p class="muted">客户：{{ jobInfo.job.client || "未填" }} · 截止日期：{{ jobInfo.job.deadline || "未填" }} · 状态：{{ jobInfo.job.delivery_status }}</p>
@@ -50,12 +76,22 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { api } from "../../api/client";
 import { useWorkspace } from "../../workspace/context";
 
 defineEmits<{ open: [station: string] }>();
 const ws = useWorkspace();
+const lines = computed(() => ws.workspace.value?.lines || []);
+let lineTimer: number | undefined;
+
+async function cancelLine(id: string) {
+  try {
+    await ws.cancelLine(id);
+  } catch (err) {
+    quoteNote.value = err instanceof Error ? err.message : "这条线路没有取消";
+  }
+}
 
 type Quote = {
   duration: number;
@@ -103,5 +139,15 @@ async function getCostSheet() {
 }
 
 watch(() => ws.projectId.value, () => void loadQuote());
-onMounted(() => void loadQuote());
+onMounted(() => {
+  void loadQuote();
+  void ws.refreshLines();
+  lineTimer = window.setInterval(() => {
+    const active = lines.value.some((line) => line.status === "排队中" || line.status === "进行中" || line.status === "取消中");
+    if (active || lines.value.length) void ws.refreshLines();
+  }, 2000);
+});
+onUnmounted(() => {
+  if (lineTimer) window.clearInterval(lineTimer);
+});
 </script>

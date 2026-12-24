@@ -11,6 +11,7 @@
       <p class="muted"><strong>备用做法：</strong>{{ previs.fallback }}</p>
       <div class="row">
         <button type="button" :disabled="ws.busy.value" @click="save">把预演结果写入作品</button>
+        <button class="secondary" type="button" :disabled="lineBusy" @click="submitBackground">后台预演（可并行）</button>
         <router-link class="btn secondary" :to="stationPath('character')">去三维资产台</router-link>
         <router-link class="btn secondary" :to="stationPath('storyboard')">去分镜台</router-link>
       </div>
@@ -48,6 +49,7 @@ import { useWorkspace } from "../../workspace/context";
 const ws = useWorkspace();
 const route = useRoute();
 const note = ref("");
+const lineBusy = ref(false);
 const previs = computed(
   () =>
     ws.workspace.value?.previs || {
@@ -72,6 +74,19 @@ async function save() {
     note.value = "预演结果已写入作品。";
   } catch (err) {
     note.value = err instanceof Error ? err.message : "预演结果没有写入作品";
+  }
+}
+
+async function submitBackground() {
+  lineBusy.value = true;
+  note.value = "";
+  try {
+    await ws.submitLine("previs");
+    note.value = "已在后台提交白模预演，进度在主工作台的「并行线路」里查看。";
+  } catch (err) {
+    note.value = err instanceof Error ? err.message : "后台预演没有提交";
+  } finally {
+    lineBusy.value = false;
   }
 }
 </script>

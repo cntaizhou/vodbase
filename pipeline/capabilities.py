@@ -363,6 +363,21 @@ def builtin_items() -> list[dict[str, Any]]:
             "changes_route": False,
         },
         {
+            "id": "async-lines",
+            "name": "异步并行线路与显卡排队",
+            "kind": "功能",
+            "can": "把互不依赖的步骤放进后台并行线与显卡排队，界面显示每条线路进度，可取消排队或当前线路",
+            "fit": "预演、3D 展示、多语言翻译、外语配音等独立步骤",
+            "limits": "不编造并发数量；需显卡的线路按顺序排队；有先后依赖的步骤仍按顺序；不能跳过确认点；磁盘不够时停止新任务",
+            "depends": "本机后台线程与显卡队列",
+            "input": "当前作品可执行的任务",
+            "output": "线路进度和结果写回作品文件",
+            "fallback": "一条线路失败不影响其他线路，失败原因显示在进度里",
+            "doc": "pipeline/lines.py",
+            "status": "可用",
+            "changes_route": False,
+        },
+        {
             "id": "job-delivery",
             "name": "接活、报价与交付",
             "kind": "功能",
@@ -418,6 +433,7 @@ CAPABILITY_META: dict[str, dict[str, Any]] = {
     "three-showcase": {"stage": "立体内容", "source": "千幕、Blender", "license": "自有 / GPL", "closable": True, "entry": "character"},
     "bgm-sfx": {"stage": "剪辑", "source": "千幕自研（借鉴 ReelCue 配乐音效思路）", "license": "自有", "closable": True, "entry": "timeline"},
     "job-delivery": {"stage": "交付", "source": "千幕", "license": "自有", "closable": True, "entry": "export"},
+    "async-lines": {"stage": "调度", "source": "千幕", "license": "自有", "closable": True, "entry": "home"},
 }
 SKILL_META = {"stage": "技能", "source": "skills/ 本地技能说明", "license": "见技能说明", "closable": True, "entry": "capabilities"}
 

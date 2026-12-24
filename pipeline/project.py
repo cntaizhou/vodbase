@@ -584,7 +584,14 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         "分镜不能丢掉确认稿里已经写明的内容。确认稿写了左格或右格的必须出现物件时，对应分镜画面必须保留这些物件。"
         "两格连环画如果一镜画出整页，左右两格的物件都要写进这一镜，不能只写其中一格。"
         "确认稿要求画面不要出字时，不要补标题，也不要写「千幕」。"
-        "微短剧对白默认写成画外音。画面描述不要写品牌字，也不要写作品类型词。只输出 JSON。\n"
+        "微短剧对白默认写成画外音。画面描述不要写品牌字，也不要写作品类型词。"
+        + (
+            "电影、电视剧、微短剧、动画动漫里，剧本、分镜或用户按实际内容明确需要长镜头时，这一镜可以超过 3 秒，"
+            "必须在 JSON 里写明 long_shot: true 和 continuous_seconds；没有标成长镜头的普通镜头仍尽量不超过 3 秒。"
+            if str(row.get("kind") or "") in {"drama", "anime"}
+            else ""
+        )
+        + "只输出 JSON。\n"
         f"确认稿：\n{payload['script']}"
     )
     from pipeline.anti_crash import storyboard_rules_text
@@ -609,6 +616,9 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         shots = _default_shots(payload, row["kind"])
         payload["storyboard_model"] = {"fallback": "模型未写出可用分镜，已按确认稿拆出文字镜头", "reason": user_message(exc, "模型没有写出可用分镜")}
     normalized = []
+    script_long_ok = str(row.get("kind") or "") in {"drama", "anime"} and (
+        bool(payload.get("keep_single_take")) or "长镜头" in str(payload.get("script") or "") or "一镜到底" in str(payload.get("script") or "")
+    )
     for index, shot in enumerate(shots, start=1):
         item = dict(shot) if isinstance(shot, dict) else {"visual": str(shot)}
         item["id"] = str(item.get("id") or f"S{index:02d}")
@@ -617,6 +627,16 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         item["subtitle"] = strip_type_badge_text(str(item.get("subtitle") or ""))
         dialogue = str(item.get("dialogue") or "").strip()
         item["dialogue"] = "" if is_silent(dialogue) else dialogue
+        wanted_long = bool(item.get("long_shot")) or (script_long_ok and item["duration"] > 3.0)
+        if wanted_long:
+            item["long_shot"] = True
+            try:
+                item["continuous_seconds"] = float(item.get("continuous_seconds") or item["duration"])
+            except (TypeError, ValueError):
+                item["continuous_seconds"] = item["duration"]
+            item["long_shot_note"] = f"长镜头，连续 {item['continuous_seconds']} 秒，成片算一个镜头，不拆成多个镜头"
+        else:
+            item.pop("long_shot", None)
         normalized.append(item)
     normalized = keep_confirmed_script(str(payload.get("script") or ""), normalized, str(row.get("kind") or ""))
     route_project = {
@@ -646,6 +666,8 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         md.append(f"## {shot['id']} · {shot.get('visual','')}")
         md.append(f"- 时长：{shot.get('duration')} 秒")
         md.append(f"- 画面：{shot.get('visual')}")
+        if shot.get("long_shot"):
+            md.append(f"- 长镜头：连续 {shot.get('continuous_seconds') or shot.get('duration')} 秒")
         md.append(f"- 路线：已由系统指定")
         md.append("")
     _write(folder / "分镜.md", "\n".join(md))

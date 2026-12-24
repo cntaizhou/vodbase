@@ -157,6 +157,11 @@ class MultilangIn(BaseModel):
     languages: list[str] = []
 
 
+class LineIn(BaseModel):
+    task: str = ""
+    languages: list[str] = []
+
+
 class AudioAssetIn(BaseModel):
     kind: str = "bgm"
     name: str = ""
@@ -609,6 +614,52 @@ def project_multilang_dub(pid: str, body: MultilangIn) -> dict[str, Any]:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "外语配音版没有生成。")) from exc
+
+
+@app.post("/api/projects/{pid}/multilang-dub-preview")
+def project_multilang_dub_preview(pid: str, body: MultilangIn) -> dict[str, Any]:
+    try:
+        return ws.preview_multilang_voice(pid, body.languages)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "外语试听没有配出来。")) from exc
+
+
+@app.post("/api/projects/{pid}/multilang-dub-lock")
+def project_multilang_dub_lock(pid: str, body: MultilangIn) -> dict[str, Any]:
+    try:
+        return ws.lock_multilang_voice(pid, body.languages)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "外语配音没有锁定。")) from exc
+
+
+@app.get("/api/projects/{pid}/lines")
+def project_lines(pid: str) -> dict[str, Any]:
+    try:
+        return {"lines": ws.lines_for(pid)}
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/lines")
+def project_line_submit(pid: str, body: LineIn) -> dict[str, Any]:
+    try:
+        return ws.submit_line(pid, body.task, {"languages": body.languages})
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "后台线路没有提交。")) from exc
+
+
+@app.post("/api/lines/{line_id}/cancel")
+def line_cancel(line_id: str) -> dict[str, Any]:
+    try:
+        return ws.cancel_line(line_id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "这条线路没有取消。")) from exc
 
 
 @app.get("/api/projects/{pid}/audio-assets")

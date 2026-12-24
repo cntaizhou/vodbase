@@ -88,19 +88,39 @@
       </div>
       <h3>外语配音版</h3>
       <p class="muted">用本机 GPT-SoVITS 按已翻译的字幕逐句配成该语言，另写一条音轨并合成外语成片。当前只支持中文和英文配音；其他语言先出翻译字幕。句长放不下时加快语速，不截字、不拉长影片。</p>
-      <div class="row" style="margin-bottom: 8px">
-        <label v-for="item in savedLangs" :key="'dub-' + item.code" class="row" style="margin: 0; width: auto">
+      <p class="muted">外语正式配音前也要先试听并锁定该语言的配音；没锁定前不开始正式外语配音。</p>
+      <div v-for="item in savedLangs" :key="'dub-' + item.code" class="cue-row">
+        <label class="row" style="margin: 0; width: auto">
           <input type="checkbox" style="width: auto" :checked="dubPicked.includes(item.code)" @change="toggleDub(item.code)" />
-          <span>{{ item.name }}（{{ item.code }}）</span>
+          <span>
+            <strong>{{ item.name }}（{{ item.code }}）</strong>
+            <span class="muted">
+              · {{ voicePreviewFor(item.code) ? (voiceLockedFor(item.code) ? "已锁定试听音色" : "已试听待锁定") : "未试听" }}
+              <span v-if="voicePreviewFor(item.code)?.voice"> · 试听音色：{{ voicePreviewFor(item.code)?.voice }}</span>
+            </span>
+          </span>
         </label>
+        <div class="row" style="margin-top: 6px">
+          <audio v-if="previewUrlFor(item.code)" :src="previewUrlFor(item.code)" controls style="max-width: 260px" />
+          <span v-if="voicePreviewFor(item.code)?.text" class="muted">试听句子：{{ voicePreviewFor(item.code)?.text }}</span>
+        </div>
       </div>
       <div class="row">
+        <button class="secondary" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="previewDub">
+          试听选中的语言
+        </button>
+        <button class="secondary" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="lockDub">
+          锁定试听的外语配音
+        </button>
         <button type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="makeDub">
           {{ dubbing ? "配音中…" : "生成外语配音版" }}
         </button>
-        <span v-if="!savedLangs.length" class="muted">先在上面翻译字幕，再生成外语配音版。</span>
+        <span v-if="!savedLangs.length" class="muted">先在上面翻译字幕，再试听和生成外语配音版。</span>
       </div>
       <p v-if="dubNote" class="muted">{{ dubNote }}</p>
+      <div v-if="dubErrors.length">
+        <div v-for="err in dubErrors" :key="'de-' + err.code" class="muted">{{ err.name }}：{{ err.message }}（其他语言和中文原版保留）</div>
+      </div>
       <div v-if="dubbedLangs.length">
         <h3>已生成外语配音版</h3>
         <div v-for="item in dubbedLangs" :key="'dd-' + item.code" class="muted">
@@ -151,12 +171,75 @@ function toggleDub(code: string) {
   dubPicked.value = dubPicked.value.includes(code) ? dubPicked.value.filter((item) => item !== code) : [...dubPicked.value, code];
 }
 
+function voicePreviewFor(code: string) {
+  const data = (ws.payload.value.multilang_voice_preview || {}) as Record<string, any>;
+  return data[code] || null;
+}
+
+function voiceLockedFor(code: string) {
+  const data = (ws.payload.value.multilang_voice_locked || {}) as Record<string, any>;
+  return Boolean(data[code]);
+}
+
+function previewUrlFor(code: string) {
+  const info = voicePreviewFor(code);
+  if (!info) return "";
+  const project = ws.project.value as (Record<string, any> | null);
+  const account = String(project?.account || "local");
+  const pid = String(project?.id || ws.projectId.value);
+  const stamp = String(project?.updated_at || "").replace(/[ :]/g, "");
+  return `/media/projects/${account}/${pid}/${String(info.file || "")}?t=${stamp}`;
+}
+
+const dubErrors = computed<{ code: string; name: string; message: string }[]>(() => {
+  const merged = {
+    ...((ws.payload.value.multilang_errors || {}) as Record<string, string>),
+    ...((ws.payload.value.multilang_voice_errors || {}) as Record<string, string>),
+    ...((ws.payload.value.multilang_dub_errors || {}) as Record<string, string>),
+  };
+  return Object.entries(merged).map(([code, message]) => ({
+    code,
+    name: languages.value[code] || code,
+    message: String(message || ""),
+  }));
+});
+
+async function previewDub() {
+  dubbing.value = true;
+  dubNote.value = "";
+  try {
+    await ws.previewMultilangDub(dubPicked.value);
+    dubNote.value = "外语试听已配好。听过满意后点「锁定试听的外语配音」，再生成外语配音版。";
+  } catch (err) {
+    dubNote.value = err instanceof Error ? err.message : "外语试听没有配出来";
+  } finally {
+    dubbing.value = false;
+  }
+}
+
+async function lockDub() {
+  dubbing.value = true;
+  dubNote.value = "";
+  try {
+    await ws.lockMultilangDub(dubPicked.value);
+    dubNote.value = "已锁定这些语言的外语配音音色。现在可以生成外语配音版。";
+  } catch (err) {
+    dubNote.value = err instanceof Error ? err.message : "外语配音没有锁定";
+  } finally {
+    dubbing.value = false;
+  }
+}
+
 async function makeDub() {
   dubbing.value = true;
   dubNote.value = "";
   try {
     await ws.dubMultilang(dubPicked.value);
-    dubNote.value = "外语配音版已生成，文件在导出台输出目录的多语言文件夹里。";
+    await ws.loadWorkspace("voice");
+    const errors = (ws.payload.value.multilang_dub_errors || {}) as Record<string, string>;
+    dubNote.value = Object.keys(errors).length
+      ? "部分语言没有生成，其他语言和中文原版保留。"
+      : "外语配音版已生成，文件在导出台输出目录的多语言文件夹里。";
   } catch (err) {
     dubNote.value = err instanceof Error ? err.message : "外语配音版没有生成";
   } finally {

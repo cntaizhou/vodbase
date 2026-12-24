@@ -57,41 +57,55 @@ def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
     saved = dict(payload.get("multilang") or {})
     kind = str(row.get("kind") or "promo")
     writer_kind = kind if kind in {"promo", "drama", "graphic", "social"} else "promo"
+    errors: dict[str, str] = dict(payload.get("multilang_errors") or {})
+    done: list[str] = []
     for lang in langs:
-        lines = [str(cue.get("text") or "") for cue in cues]
-        prompt = (
-            f"把下面字幕逐条翻译成{LANG_NAMES[lang]}（语言代码 {lang}）。"
-            "只输出一个 JSON 字符串数组，条数和顺序必须完全一致，不要解释，不要漏条，不要合并条。\n"
-            + json.dumps(lines, ensure_ascii=False)
-        )
-        result = call_writer(
-            writer_kind,
-            "成片档",
-            f"字幕翻译-{lang}",
-            prompt,
-            pid,
-            use_method=False,
-            system="你是千幕字幕翻译。只输出 JSON 字符串数组，不要解释，不要改变条数和顺序。",
-        )
-        match = re.search(r"\[[\s\S]*\]", result["text"])
-        translated: list[str] = []
-        if match:
-            try:
-                parsed = json.loads(match.group(0))
-                if isinstance(parsed, list):
-                    translated = [str(item) for item in parsed]
-            except json.JSONDecodeError:
-                translated = []
-        if len(translated) != len(lines):
-            raise RuntimeError(f"{LANG_NAMES[lang]} 翻译条数和字幕不一致，没有写入，请再试一次。")
-        new_cues = []
-        for cue, text in zip(cues, translated):
-            new_cues.append({"start": cue.get("start"), "end": cue.get("end"), "text": text})
-        dest = out_dir / f"{lang}.srt"
-        write_srt(new_cues, dest)
-        rel = str(dest.relative_to(folder)).replace("\\", "/")
-        saved[lang] = {"name": LANG_NAMES[lang], "file": rel, "count": len(new_cues), "updated_at": now()}
+        try:
+            lines = [str(cue.get("text") or "") for cue in cues]
+            prompt = (
+                f"把下面字幕逐条翻译成{LANG_NAMES[lang]}（语言代码 {lang}）。"
+                "只输出一个 JSON 字符串数组，条数和顺序必须完全一致，不要解释，不要漏条，不要合并条。\n"
+                + json.dumps(lines, ensure_ascii=False)
+            )
+            result = call_writer(
+                writer_kind,
+                "成片档",
+                f"字幕翻译-{lang}",
+                prompt,
+                pid,
+                use_method=False,
+                system="你是千幕字幕翻译。只输出 JSON 字符串数组，不要解释，不要改变条数和顺序。",
+            )
+            match = re.search(r"\[[\s\S]*\]", result["text"])
+            translated: list[str] = []
+            if match:
+                try:
+                    parsed = json.loads(match.group(0))
+                    if isinstance(parsed, list):
+                        translated = [str(item) for item in parsed]
+                except json.JSONDecodeError:
+                    translated = []
+            if len(translated) != len(lines):
+                raise RuntimeError(f"{LANG_NAMES[lang]} 翻译条数和字幕不一致，没有写入，请再试一次。")
+            new_cues = []
+            for cue, text in zip(cues, translated):
+                new_cues.append({"start": cue.get("start"), "end": cue.get("end"), "text": text})
+            dest = out_dir / f"{lang}.srt"
+            write_srt(new_cues, dest)
+            rel = str(dest.relative_to(folder)).replace("\\", "/")
+            saved[lang] = {"name": LANG_NAMES[lang], "file": rel, "count": len(new_cues), "updated_at": now()}
+            errors.pop(lang, None)
+            done.append(lang)
+        except Exception as exc:  # noqa: BLE001
+            # 某一种语言失败，其他语言和中文原版继续保留。
+            errors[lang] = user_message(exc, f"{LANG_NAMES.get(lang, lang)} 翻译没有完成")[:200]
+    if not done and langs:
+        payload["multilang"] = saved
+        payload["multilang_errors"] = errors
+        proj._persist(row, payload, row.get("step") or "proofread", row.get("status") or "字幕翻译失败")
+        raise RuntimeError("；".join(f"{LANG_NAMES.get(k, k)}：{v}" for k, v in errors.items()) or "字幕没有翻译成功")
     payload["multilang"] = saved
+    payload["multilang_errors"] = errors
     proj._persist(row, payload, row.get("step") or "proofread", row.get("status") or "已译制字幕")
     log_op(project_id=pid, action="多语言字幕翻译", reason="翻译语言：" + "、".join(LANG_NAMES[x] for x in langs), target="配音字幕台")
     from pipeline.workspace import _append_schedule
@@ -510,59 +524,169 @@ def dub_multilang(pid: str, languages: list[str]) -> dict[str, Any]:
     out_dir = OUTPUTS / "local" / pid / "multilang"
     out_dir.mkdir(parents=True, exist_ok=True)
     saved = dict(payload.get("multilang_dub") or {})
+    errors: dict[str, str] = dict(payload.get("multilang_dub_errors") or {})
+    locked_voices = dict(payload.get("multilang_voice_locked") or {})
     for lang in langs:
-        srt_src = folder / str(translated[lang].get("file"))
-        cues = parse_srt(srt_src.read_text(encoding="utf-8"))
-        dub = dub_cues(cues, folder, lang, total, voice_name)
-        mixed = folder / dub["mix"]
-        dest = out_dir / f"成片-{lang}.mp4"
-        proc = subprocess.run(
-            [
-                _ffmpeg(),
-                "-y",
-                "-i",
-                str(master),
-                "-i",
-                str(mixed),
-                "-map",
-                "0:v",
-                "-map",
-                "1:a",
-                "-c:v",
-                "copy",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-t",
-                f"{total:.3f}",
-                str(dest),
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="ignore",
-            timeout=300,
-        )
-        if proc.returncode != 0 or not dest.exists():
-            raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} 的配音合成没有完成")
-        caption_dest = out_dir / f"成片-{lang}.srt"
-        write_srt(cues, caption_dest)
-        saved[lang] = {
-            "name": LANG_NAMES.get(lang, lang),
-            "file": str(dest.relative_to(ROOT)).replace("\\", "/"),
-            "captions": str(caption_dest.relative_to(ROOT)).replace("\\", "/"),
-            "cues": len(cues),
-            "voice": (dub.get("voice") or {}).get("name") or "",
-            "updated_at": now(),
-        }
+        if lang not in locked_voices:
+            raise RuntimeError(
+                f"{LANG_NAMES.get(lang, lang)} 还没有试听并锁定外语配音。外语正式配音前也要先试听锁定。"
+            )
+    for lang in langs:
+        try:
+            srt_src = folder / str(translated[lang].get("file"))
+            cues = parse_srt(srt_src.read_text(encoding="utf-8"))
+            dub = dub_cues(cues, folder, lang, total, voice_name)
+            mixed = folder / dub["mix"]
+            dest = out_dir / f"成片-{lang}.mp4"
+            proc = subprocess.run(
+                [
+                    _ffmpeg(),
+                    "-y",
+                    "-i",
+                    str(master),
+                    "-i",
+                    str(mixed),
+                    "-map",
+                    "0:v",
+                    "-map",
+                    "1:a",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-t",
+                    f"{total:.3f}",
+                    str(dest),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                timeout=300,
+            )
+            if proc.returncode != 0 or not dest.exists():
+                raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} 的配音合成没有完成")
+            caption_dest = out_dir / f"成片-{lang}.srt"
+            write_srt(cues, caption_dest)
+            saved[lang] = {
+                "name": LANG_NAMES.get(lang, lang),
+                "file": str(dest.relative_to(ROOT)).replace("\\", "/"),
+                "captions": str(caption_dest.relative_to(ROOT)).replace("\\", "/"),
+                "cues": len(cues),
+                "voice": (dub.get("voice") or {}).get("name") or "",
+                "updated_at": now(),
+            }
+            errors.pop(lang, None)
+        except Exception as exc:  # noqa: BLE001
+            # 某一种语言失败，其他语言和中文原版继续保留。
+            errors[lang] = user_message(exc, f"{LANG_NAMES.get(lang, lang)} 配音没有完成")[:200]
     payload["multilang_dub"] = saved
+    payload["multilang_dub_errors"] = errors
     proj._persist(row, payload, row.get("step") or "film", row.get("status") or "已生成外语配音版")
     log_op(project_id=pid, action="生成外语配音版", reason="配音语言：" + "、".join(LANG_NAMES.get(x, x) for x in langs), target="配音字幕台")
     from pipeline.workspace import _append_schedule
 
     _append_schedule(pid, "生成外语配音版", "配音语言：" + "、".join(langs), "配音字幕台")
-    return {"multilang_dub": saved}
+    return {"multilang_dub": saved, "errors": errors}
+
+
+def preview_multilang_voice(pid: str, languages: list[str]) -> dict[str, Any]:
+    """外语正式配音前先试听：用该语言翻译字幕的第一句配一句试听，记下试听完成。"""
+    from pipeline.subtitles import parse_srt
+    from pipeline.voice import TTS_LANGS, find_voice, preview_line
+
+    row = proj._payload(pid)
+    payload = row.get("payload") or {}
+    folder = proj._dir(pid)
+    translated = payload.get("multilang") or {}
+    langs = [str(item).strip() for item in languages if str(item).strip()]
+    if not langs:
+        raise RuntimeError("请先选择要试听的语言")
+    try:
+        from pipeline.workspace import combo_options
+
+        voice_name = str(combo_options(pid).get("voice_name") or "")
+    except Exception:  # noqa: BLE001
+        voice_name = ""
+    voice = find_voice(voice_name)
+    previews = dict(payload.get("multilang_voice_preview") or {})
+    errors: dict[str, str] = {}
+    for lang in langs:
+        try:
+            if lang not in translated or not (folder / str(translated[lang].get("file") or "")).exists():
+                raise RuntimeError("翻译字幕还没有生成，先在多语言字幕里翻译。")
+            if lang not in TTS_LANGS:
+                raise RuntimeError(
+                    f"本机配音暂不支持 {LANG_NAMES.get(lang, lang)} 语音合成（当前只支持中文和英文）。该语言的翻译字幕已可用。"
+                )
+            cues = parse_srt((folder / str(translated[lang]["file"])).read_text(encoding="utf-8"))
+            text = next((str(cue.get("text") or "").strip() for cue in cues if str(cue.get("text") or "").strip()), "")
+            if not text:
+                raise RuntimeError("翻译字幕是空的，不能试听。")
+            dest = folder / "配音" / f"多语言-{lang}" / "试听.wav"
+            info = preview_line(text, dest, voice_name)
+            previews[lang] = {
+                "done": True,
+                "voice": str(info.get("voice") or (voice or {}).get("name") or ""),
+                "text": text,
+                "file": str(dest.relative_to(folder)).replace("\\", "/"),
+                "seconds": info.get("seconds"),
+                "updated_at": now(),
+            }
+            # 换语言或重新试听，之前锁定作废
+            locked = dict(payload.get("multilang_voice_locked") or {})
+            locked.pop(lang, None)
+            payload["multilang_voice_locked"] = locked
+        except Exception as exc:  # noqa: BLE001
+            errors[lang] = user_message(exc, f"{LANG_NAMES.get(lang, lang)} 试听没有配出来")[:200]
+    payload["multilang_voice_preview"] = previews
+    payload["multilang_voice_errors"] = errors
+    proj._persist(row, payload, row.get("step") or "film", row.get("status") or "待锁定外语配音")
+    if not previews:
+        raise RuntimeError("；".join(f"{LANG_NAMES.get(k, k)}：{v}" for k, v in errors.items()) or "外语试听没有配出来")
+    return {"previews": {k: payload["multilang_voice_preview"][k] for k in langs if k in payload["multilang_voice_preview"]}, "errors": errors}
+
+
+def lock_multilang_voice(pid: str, languages: list[str]) -> dict[str, Any]:
+    from pipeline.voice import find_voice
+
+    row = proj._payload(pid)
+    payload = row.get("payload") or {}
+    folder = proj._dir(pid)
+    previews = dict(payload.get("multilang_voice_preview") or {})
+    langs = [str(item).strip() for item in languages if str(item).strip()]
+    if not langs:
+        raise RuntimeError("请先选择要锁定的语言")
+    try:
+        from pipeline.workspace import combo_options
+
+        voice_name = str(combo_options(pid).get("voice_name") or "")
+    except Exception:  # noqa: BLE001
+        voice_name = ""
+    voice = find_voice(voice_name)
+    if not voice:
+        raise RuntimeError("现在没有可用音色，不能锁定外语配音")
+    locked = dict(payload.get("multilang_voice_locked") or {})
+    for lang in langs:
+        preview = previews.get(lang)
+        if not preview or not preview.get("done"):
+            raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} 还没有试听，先在多语言配音里试听。")
+        if preview.get("voice") and preview.get("voice") != voice["name"]:
+            raise RuntimeError(
+                f"{LANG_NAMES.get(lang, lang)} 试听用的音色已经变了，请重新试听后再锁定。"
+            )
+        locked[lang] = {"voice": voice["name"], "at": now()}
+        (folder / "配音" / f"多语言-{lang}").mkdir(parents=True, exist_ok=True)
+        (folder / "配音" / f"多语言-{lang}" / "锁定音色.json").write_text(
+            json.dumps({"voice": voice["name"], "wav": Path(voice["wav"]).name, "lang": lang}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    payload["multilang_voice_locked"] = locked
+    proj._persist(row, payload, row.get("step") or "film", row.get("status") or "已锁定外语配音")
+    log_op(project_id=pid, action="锁定外语配音", reason="语言：" + "、".join(langs), target="配音字幕台")
+    return {"locked": locked}
 
 
 def _flat_showcase(subtype: str, description: str, dest: Path, aspect: str = "16:9") -> None:
