@@ -1688,7 +1688,7 @@ def import_existing_media(pid: str, source: Path) -> dict[str, Any]:
     return _persist(row, payload, "film", "已导入素材，请看成片并确认")
 
 
-def export_film(pid: str, sample: bool, watermark_text: str | None) -> dict[str, Any]:
+def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bool = False) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
     if not payload.get("film_confirmed"):
@@ -1716,8 +1716,66 @@ def export_film(pid: str, sample: bool, watermark_text: str | None) -> dict[str,
         dest = out_dir / "成片.mp4"
         dest.write_bytes(src.read_bytes())
         payload["export_file"] = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
-    _write(folder / "成片" / "说明.md", json.dumps({k: payload.get(k) for k in ("export_file", "sample_file", "watermark_used", "watermark_reason")}, ensure_ascii=False, indent=2))
-    return _persist(row, payload, "export", "已导出")
+    payload["jianying_error"] = ""
+    if jianying:
+        _try_export_jianying(pid, row, payload, folder)
+    _write(folder / "成片" / "说明.md", json.dumps({k: payload.get(k) for k in ("export_file", "sample_file", "watermark_used", "watermark_reason", "jianying_draft", "jianying_error")}, ensure_ascii=False, indent=2))
+    status = "已导出"
+    if jianying and payload.get("jianying_error"):
+        status = "已导出。剪映草稿没有做成，原来的成片导出不受影响"
+    elif jianying:
+        status = "已导出，并已写出剪映草稿"
+    return _persist(row, payload, "export", status)
+
+
+def export_jianying_draft(pid: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("film_confirmed"):
+        raise RuntimeError("成片还没有确认，不能导出剪映草稿")
+    folder = _dir(pid)
+    _try_export_jianying(pid, row, payload, folder)
+    if payload.get("jianying_error"):
+        raise RuntimeError(str(payload.get("jianying_error")))
+    return _persist(row, payload, "export", "已导出剪映草稿")
+
+
+def install_jianying_draft(pid: str) -> dict[str, Any]:
+    from pipeline.jianying_draft import install_project_draft
+
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("film_confirmed"):
+        raise RuntimeError("成片还没有确认，不能装进本机剪映")
+    folder = _dir(pid)
+    try:
+        payload["jianying_draft"] = install_project_draft(pid, folder, payload, str(row.get("name") or pid))
+        payload["jianying_error"] = ""
+        payload["jianying_install_note"] = payload["jianying_draft"].get("install_note") or ""
+    except Exception as exc:  # noqa: BLE001
+        payload["jianying_error"] = user_message(exc, "没有装进本机剪映。原来的成片导出不受影响。")
+        _persist(row, payload, "export", "没有装进本机剪映")
+        raise RuntimeError(payload["jianying_error"]) from exc
+    return _persist(row, payload, "export", "已装进本机剪映")
+
+
+def _try_export_jianying(pid: str, row: dict[str, Any], payload: dict[str, Any], folder: Path) -> None:
+    from pipeline.jianying_draft import export_project_draft, jianying_status
+
+    try:
+        payload["jianying_draft"] = export_project_draft(
+            pid,
+            folder,
+            payload,
+            str(row.get("name") or pid),
+            str(row.get("kind") or "promo"),
+        )
+        payload["jianying_error"] = ""
+        payload["jianying_note"] = "剪映草稿已写到作品导出目录。默认不烧水印，也不代替成片交付。"
+    except Exception as exc:  # noqa: BLE001
+        payload["jianying_error"] = user_message(exc, "剪映草稿没有做成。原来的成片导出不受影响。")
+        payload["jianying_note"] = payload["jianying_error"]
+        payload["jianying_status"] = jianying_status()
 
 
 def prepare_character_looks(pid: str, look_path: str = "", force_2d: bool = False) -> dict[str, Any]:
@@ -1802,7 +1860,11 @@ def project_view(pid: str) -> dict[str, Any]:
         "picture_stem": f"/media/{(payload.get('deliverables') or {}).get('picture_stem')}?t={stamp}" if (payload.get("deliverables") or {}).get("picture_stem") else "",
         "captions": f"/media/{(payload.get('deliverables') or {}).get('captions')}?t={stamp}" if (payload.get("deliverables") or {}).get("captions") else "",
         "cover_export": f"/media/{(payload.get('deliverables') or {}).get('cover')}?t={stamp}" if (payload.get("deliverables") or {}).get("cover") else "",
+        "jianying_note": f"{media}/export/jianying/导出说明.md?t={stamp}" if (folder / "export" / "jianying" / "导出说明.md").exists() else "",
     }
+    from pipeline.jianying_draft import jianying_status
+
+    data["jianying_status"] = jianying_status()
     character = payload.get("character") or {}
     look_rel = character.get("look_file") or ""
     if look_rel and (folder / look_rel).exists():

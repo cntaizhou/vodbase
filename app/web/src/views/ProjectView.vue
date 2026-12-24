@@ -222,6 +222,11 @@
       <h2>导出</h2>
       <label>水印文字</label>
       <input v-model="watermark" placeholder="给样片加上的水印" />
+      <label class="row" style="margin-top: 10px">
+        <input v-model="exportJianying" type="checkbox" />
+        {{ t("project.jianyingAlso") }}
+      </label>
+      <p class="muted">{{ t("project.jianyingHint") }}</p>
       <div class="row" style="margin-top: 10px">
         <button @click="exportSample">导出样片</button>
         <button class="secondary" @click="exportFilm">导出成片</button>
@@ -231,6 +236,20 @@
       <p class="muted" v-if="payload.watermark_reason">{{ payload.watermark_reason }}</p>
       <p v-if="payload.sample_file">样片：{{ payload.sample_file }}</p>
       <p v-if="payload.export_file">成片：{{ payload.export_file }}</p>
+      <h3>{{ t("project.jianyingTitle") }}</h3>
+      <p class="muted">{{ t("project.jianyingOptional") }}</p>
+      <p class="muted">{{ t("project.jianyingWatermark") }}</p>
+      <p class="muted" v-if="jianyingStatus.note">{{ jianyingStatus.note }}</p>
+      <p class="muted" v-if="jianyingStatus.version">{{ t("project.jianyingVersion") }}{{ jianyingStatus.version }}</p>
+      <div class="row">
+        <button class="secondary" @click="exportJianyingDraft" :disabled="busy">{{ t("project.jianyingExport") }}</button>
+        <button class="secondary" @click="installJianyingDraft" :disabled="busy || !payload.jianying_draft">{{ t("project.jianyingInstall") }}</button>
+      </div>
+      <p v-if="payload.jianying_draft?.dir">{{ t("project.jianyingDir") }}{{ payload.jianying_draft.dir }}</p>
+      <p class="muted" v-if="payload.jianying_note">{{ payload.jianying_note }}</p>
+      <p class="muted" v-if="payload.jianying_install_note">{{ payload.jianying_install_note }}</p>
+      <p class="muted" v-if="payload.jianying_error">{{ payload.jianying_error }}</p>
+      <p v-if="files.jianying_note">{{ t("project.jianyingNoteFile") }}{{ files.jianying_note }}</p>
       <h3>选定封面</h3>
       <label>封面时间（秒）</label>
       <input v-model.number="coverTime" type="number" step="any" min="0" />
@@ -272,6 +291,7 @@ type Project = {
   character_renders?: { name: string; url: string }[];
   voice_status?: { ready?: boolean; reason?: string };
   vision_reviews?: { id: number; created_at: string; shot_id: string; summary: string; skipped?: number }[];
+  jianying_status?: { note?: string; version?: string; installed?: boolean; running?: boolean };
 };
 
 type NoteItem = { time?: number; text: string; shot_id?: string; applied?: boolean };
@@ -290,6 +310,7 @@ const noteText = ref("");
 const clientText = ref("");
 const coverTime = ref(0);
 const coverTitle = ref("");
+const exportJianying = ref(false);
 const redrawText = reactive<Record<string, string>>({});
 const shotTemplate = reactive<Record<string, string>>({});
 const filmPlayer = ref<HTMLVideoElement | null>(null);
@@ -297,6 +318,7 @@ let timer: number | undefined;
 
 const payload = computed(() => (project.value?.payload || {}) as Record<string, any>);
 const files = computed(() => project.value?.files || {});
+const jianyingStatus = computed(() => project.value?.jianying_status || {});
 const characterNeeded = computed(() => {
   if (payload.value.character?.needed) return true;
   if (payload.value.character?.mode === "skip") return false;
@@ -496,8 +518,12 @@ const saveProofread = () => run(`/api/projects/${route.params.id}/proofread`, { 
 const confirmProofread = () => run(`/api/projects/${route.params.id}/proofread`, { cues: cueDraft.value, confirmed: true });
 const assembleFilm = () => run(`/api/projects/${route.params.id}/assemble`);
 const confirmFilm = () => run(`/api/projects/${route.params.id}/confirm-film`);
-const exportSample = () => run(`/api/projects/${route.params.id}/export`, { sample: true, watermark_text: watermark.value });
-const exportFilm = () => run(`/api/projects/${route.params.id}/export`, { sample: false, watermark_text: "" });
+const exportSample = () =>
+  run(`/api/projects/${route.params.id}/export`, { sample: true, watermark_text: watermark.value, jianying: exportJianying.value });
+const exportFilm = () =>
+  run(`/api/projects/${route.params.id}/export`, { sample: false, watermark_text: "", jianying: exportJianying.value });
+const exportJianyingDraft = () => run(`/api/projects/${route.params.id}/jianying-draft`);
+const installJianyingDraft = () => run(`/api/projects/${route.params.id}/jianying-install`);
 const addReviewNote = () => run(`/api/projects/${route.params.id}/review-note`, { time: noteTime.value, text: noteText.value }).then(() => {
   noteText.value = "";
 });

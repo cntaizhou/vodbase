@@ -46,6 +46,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+"%ROOT%.venv\Scripts\python.exe" -m pip install -q -r "%ROOT%requirements-jianying.txt"
+if errorlevel 1 (
+  echo 剪映草稿依赖没有装上。原来的成片导出仍可使用。
+)
 
 if not exist "%ROOT%app\web\node_modules" (
   echo 正在安装前端依赖...

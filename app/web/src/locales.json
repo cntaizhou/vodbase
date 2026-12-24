@@ -1,7 +1,7 @@
 {
   "zh-CN": {
     "brand": "千幕",
-    "phase": "AI 导演预设与防翻车纪律 · 本机运行",
+    "phase": "可选剪映草稿导出 · 本机运行",
     "nav.workbench": "工作台",
     "nav.templates": "风格模板库",
     "nav.models": "模型管理",
@@ -149,11 +149,21 @@
     "project.styleLock": "全片风格锁定",
     "project.styleEmpty": "还没有写入风格锁定。不选时按作品类型取基线。",
     "project.saveStyle": "写入视觉设定",
-    "project.styleFrozen": "分镜已经写出，全片风格维度已冻结。"
+    "project.styleFrozen": "分镜已经写出，全片风格维度已冻结。",
+    "project.jianyingAlso": "同时导出剪映草稿",
+    "project.jianyingHint": "默认不勾选。不勾选时，导出结果和原来一样。剪映草稿不代替成片交付。",
+    "project.jianyingTitle": "剪映草稿",
+    "project.jianyingOptional": "剪映草稿是可选项。确认成片后才能导出。默认只写到作品自己的导出目录。",
+    "project.jianyingWatermark": "草稿默认不烧水印。给客户的样片仍按原来的水印规则。",
+    "project.jianyingVersion": "本机剪映版本：",
+    "project.jianyingExport": "导出剪映草稿",
+    "project.jianyingInstall": "装进本机剪映",
+    "project.jianyingDir": "草稿目录：",
+    "project.jianyingNoteFile": "导出说明："
   },
   "en": {
     "brand": "Qianmu",
-    "phase": "AI director presets and anti-crash rules · Local",
+    "phase": "Optional Jianying draft export · Local",
     "nav.workbench": "Workbench",
     "nav.templates": "Style templates",
     "nav.models": "Models",
@@ -301,6 +311,16 @@
     "project.styleLock": "Full-film style lock",
     "project.styleEmpty": "No style lock yet. If you skip the choice, the work-type baseline is used.",
     "project.saveStyle": "Write into visual notes",
-    "project.styleFrozen": "The storyboard is written. Full-film style dimensions are frozen."
+    "project.styleFrozen": "The storyboard is written. Full-film style dimensions are frozen.",
+    "project.jianyingAlso": "Also export a Jianying draft",
+    "project.jianyingHint": "Off by default. If it stays unchecked, export stays the same. A Jianying draft does not replace film delivery.",
+    "project.jianyingTitle": "Jianying draft",
+    "project.jianyingOptional": "Jianying draft export is optional. Confirm the film first. By default it is written only to this work's export folder.",
+    "project.jianyingWatermark": "The draft does not burn in a watermark. Client samples still follow the existing watermark rules.",
+    "project.jianyingVersion": "Local Jianying version: ",
+    "project.jianyingExport": "Export Jianying draft",
+    "project.jianyingInstall": "Install into local Jianying",
+    "project.jianyingDir": "Draft folder: ",
+    "project.jianyingNoteFile": "Export notes: "
   }
 }
