@@ -41,11 +41,19 @@ def image_model(preview: bool) -> dict[str, Any]:
     raise RuntimeError(f"预置清单里没有 {wanted}，没有出图")
 
 
-TYPE_WORDS = re.compile(r"(微短剧|宣传广告|剧情影像|短剧|电影|电视剧|广告|品牌名)")
+TYPE_WORDS = re.compile(r"(微短剧|宣传广告|剧情影像|短剧|电影|电视剧|广告|品牌名|社媒视频)")
+
+
+def normalize_aspect(aspect: str) -> str:
+    return str(aspect or "16:9").replace("：", ":").replace("/", ":")
 
 
 def is_vertical_aspect(aspect: str) -> bool:
-    return str(aspect or "").replace("：", ":") in {"9:16", "9/16"}
+    return normalize_aspect(aspect) in {"9:16", "3:4"}
+
+
+def is_square_aspect(aspect: str) -> bool:
+    return normalize_aspect(aspect) == "1:1"
 
 
 PREVIEW_MAX_WIDTH = 1280
@@ -53,8 +61,15 @@ PREVIEW_MAX_HEIGHT = 720
 
 
 def request_still_size(aspect: str, preview: bool) -> str:
-    if is_vertical_aspect(aspect):
+    key = normalize_aspect(aspect)
+    if key == "9:16":
         return "405x720" if preview else "1080x1920"
+    if key == "3:4":
+        return "540x720" if preview else "1080x1440"
+    if key == "1:1":
+        return "720x720" if preview else "1080x1080"
+    if key == "4:3":
+        return "960x720" if preview else "1440x1080"
     return "1280x720" if preview else "1920x1080"
 
 
@@ -76,8 +91,15 @@ def still_prompt(shot: dict[str, Any], brand: str = "", kind: str = "promo", asp
     visual = visual.replace("字", "")
     visual = re.sub(r"[，。；、\s]+", "，", visual).strip("，")
     vertical = is_vertical_aspect(aspect)
-    frame = "竖构图 9:16 电影静帧" if vertical else "横构图 16:9 电影静帧"
-    if kind == "drama":
+    square = is_square_aspect(aspect)
+    ratio = normalize_aspect(aspect)
+    if vertical:
+        frame = f"竖构图 {ratio} 电影静帧"
+    elif square:
+        frame = "方构图 1:1 电影静帧"
+    else:
+        frame = f"横构图 {ratio} 电影静帧"
+    if kind in {"drama", "social"}:
         scene = visual if len(visual) >= 4 else "室内窗边，人物侧影和安静的生活物件，低亮度"
         upright = (
             "相机竖直握持，画面正立。人物头部朝画面上方，身体竖直站立或端坐。"
@@ -156,6 +178,7 @@ def make_shot_still(
     model = image_model(preview)
     tier = "试看档" if preview else "成片档"
     vertical = is_vertical_aspect(aspect)
+    square = is_square_aspect(aspect)
     size = request_still_size(aspect, preview)
     prompt = still_prompt(shot, brand, kind=kind, aspect=aspect)
     extra = str(shot.get("still_prompt_extra") or "").strip()
@@ -175,8 +198,8 @@ def make_shot_still(
                     raise
                 result = _generate_with_size(model, prompt, target, size)
             try:
-                still_path = _normalize_still(Path(result["path"]), target, vertical, preview=preview)
-                inspect_still_for_packaging(still_path, vertical, preview=preview)
+                still_path = _normalize_still(Path(result["path"]), target, vertical, preview=preview, square=square)
+                inspect_still_for_packaging(still_path, vertical, preview=preview, square=square)
                 break
             except RuntimeError as exc:
                 last_reason = str(exc)
@@ -219,7 +242,7 @@ def make_shot_still(
         raise RuntimeError(message) from exc
 
 
-def inspect_still_for_packaging(path: Path, vertical: bool, preview: bool = False) -> None:
+def inspect_still_for_packaging(path: Path, vertical: bool, preview: bool = False, square: bool = False) -> None:
     from PIL import Image
 
     if not path.exists() or path.stat().st_size < 1000:
@@ -228,9 +251,12 @@ def inspect_still_for_packaging(path: Path, vertical: bool, preview: bool = Fals
         width, height = image.size
     if preview and not preview_size_ok(width, height):
         raise RuntimeError("试看画面超过 1280×720，没有进入包装")
-    if vertical and width >= height:
+    if square:
+        if abs(width - height) > max(width, height) * 0.08:
+            raise RuntimeError("出图不是方构图，没有进入包装，需要重出")
+    elif vertical and width >= height:
         raise RuntimeError("出图是横画面，竖屏镜头没有进入包装，需要重出")
-    if (not vertical) and height >= width:
+    elif (not vertical) and height >= width:
         raise RuntimeError("出图是竖画面，横屏镜头没有进入包装，需要重出")
     if vertical and still_is_sideways(path):
         raise RuntimeError("画面没有正立，不能靠旋转横图凑成画幅，需要重出")
@@ -254,7 +280,7 @@ def still_is_sideways(path: Path) -> bool:
     return bool(_trusted_upright_faces(rotated_faces) or _upright_after_turn(rotated_faces))
 
 
-def _normalize_still(source: Path, target: Path, vertical: bool, preview: bool = False) -> Path:
+def _normalize_still(source: Path, target: Path, vertical: bool, preview: bool = False, square: bool = False) -> Path:
     from PIL import Image
 
     if not source.exists() or source.stat().st_size < 1000:
@@ -263,9 +289,12 @@ def _normalize_still(source: Path, target: Path, vertical: bool, preview: bool =
         width, height = image.size
         if preview and not preview_size_ok(width, height):
             raise RuntimeError("试看画面超过 1280×720，没有做成画面")
-        if vertical and width >= height:
+        if square:
+            if abs(width - height) > max(width, height) * 0.08:
+                raise RuntimeError("出图不是方构图，没有做成，需要重出")
+        elif vertical and width >= height:
             raise RuntimeError("出图是横画面，竖屏镜头没有做成，需要重出")
-        if (not vertical) and height >= width:
+        elif (not vertical) and height >= width:
             raise RuntimeError("出图是竖画面，横屏镜头没有做成，需要重出")
         converted = image.convert("RGB")
         converted.save(target, "PNG")

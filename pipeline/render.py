@@ -162,7 +162,7 @@ def _place_still(shot_dir: Path, still_path: Path | None, width: int, height: in
         raise RuntimeError("这个镜头的出图文件不完整，没有做成画面")
     from pipeline.picture import inspect_still_for_packaging
 
-    inspect_still_for_packaging(source, vertical=height > width, preview=preview)
+    inspect_still_for_packaging(source, vertical=height > width, preview=preview, square=height == width)
     suffix = source.suffix.lower() if source.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
     name = f"still{suffix}"
     dest = shot_dir / name

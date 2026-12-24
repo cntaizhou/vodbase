@@ -1,0 +1,3282 @@
+{
+  "topics": [
+    {
+      "id": "fashion",
+      "titleZh": "时尚特写",
+      "titleEn": "Fashion Close-Up",
+      "reserved": false
+    },
+    {
+      "id": "selfie-vlog",
+      "titleZh": "自拍Vlog",
+      "titleEn": "Selfie Vlog",
+      "reserved": false
+    },
+    {
+      "id": "pov",
+      "titleZh": "POV 互动",
+      "titleEn": "POV Interaction",
+      "reserved": false
+    },
+    {
+      "id": "retro",
+      "titleZh": "怀旧复古",
+      "titleEn": "Retro",
+      "reserved": false
+    },
+    {
+      "id": "transition",
+      "titleZh": "转场变装",
+      "titleEn": "Transitions",
+      "reserved": false
+    },
+    {
+      "id": "story",
+      "titleZh": "剧情短片",
+      "titleEn": "Story Shorts",
+      "reserved": false
+    },
+    {
+      "id": "dance",
+      "titleZh": "舞蹈动作",
+      "titleEn": "Dance and Action",
+      "reserved": false
+    },
+    {
+      "id": "documentary",
+      "titleZh": "纪实风光",
+      "titleEn": "Documentary",
+      "reserved": false
+    },
+    {
+      "id": "oriental",
+      "titleZh": "古风美学",
+      "titleEn": "Oriental Aesthetics",
+      "reserved": false
+    },
+    {
+      "id": "other",
+      "titleZh": "其他精选",
+      "titleEn": "Other Picks",
+      "reserved": false
+    },
+    {
+      "id": "ad-product",
+      "titleZh": "广告产品片",
+      "titleEn": "Product Ads",
+      "reserved": true
+    },
+    {
+      "id": "corporate",
+      "titleZh": "企业宣传片",
+      "titleEn": "Corporate Films",
+      "reserved": true
+    },
+    {
+      "id": "custom",
+      "titleZh": "用户自建",
+      "titleEn": "My Templates",
+      "reserved": false
+    }
+  ],
+  "items": [
+    {
+      "id": "dark-room-selfie-grimaces-9s",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "暗室自拍连做鬼脸九秒",
+      "titleEn": "Nine-Second Dark-Room Selfie Grimaces",
+      "tagsZh": [
+        "自拍Vlog",
+        "情绪特写",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Close-Up",
+        "Portrait"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "windblown-hair-pine-three-gazes",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "松树旁风吹发丝与三次对视",
+      "titleEn": "Windblown Hair by the Pine: Three Gazes",
+      "tagsZh": [
+        "电影感",
+        "人像",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Portrait",
+        "Close-Up"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "urban-girl-daily-vlog-day-in-the-life",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "都市女生日常Vlog一日跟拍",
+      "titleEn": "Urban Girl Daily Vlog: Day in the Life",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Night"
+      ],
+      "durationHint": 24.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "girl-by-streetlamp-wind-amusement-park",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "4:3",
+      "titleZh": "游乐园路灯边风中回望的少女",
+      "titleEn": "Girl Looking Back by an Amusement Park Streetlamp",
+      "tagsZh": [
+        "人像",
+        "情绪特写",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Close-Up",
+        "Cinematic"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "car-selfie-gentle-smile",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "车内自拍温柔微笑",
+      "titleEn": "Car Selfie Gentle Smile",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": 3.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "overhead-leather-sofa-tattooed-woman-portrait",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "俯拍皮沙发纹身女性写实照",
+      "titleEn": "Overhead Portrait of Tattooed Woman on Leather Sofa",
+      "tagsZh": [
+        "人像",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Close-Up"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "pajamas-to-black-dress-hard-cut-outfit-change",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "transition",
+      "ratio": "9:16",
+      "titleZh": "睡衣到黑裙的硬切变装",
+      "titleEn": "Pajamas to Black Dress Hard-Cut Outfit Change",
+      "tagsZh": [
+        "人像",
+        "时尚街拍",
+        "创意风格"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Fashion",
+        "Creative Style"
+      ],
+      "durationHint": 5.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "cozy-sofa-lazy-selfie-closeup",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "居家沙发慵懒自拍近景",
+      "titleEn": "Cozy Sofa Lazy Selfie Close-Up",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Handheld"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "china-in-a-drop-of-ink",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "oriental",
+      "ratio": "16:9",
+      "titleZh": "一滴墨里的中国",
+      "titleEn": "China in a Drop of Ink",
+      "tagsZh": [
+        "东方美学",
+        "创意风格"
+      ],
+      "tagsEn": [
+        "Oriental Aesthetics",
+        "Creative Style"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "luxury-closet-mirror-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "奢华衣帽间对镜自拍",
+      "titleEn": "Luxury Dressing Room Mirror Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Cinematic"
+      ],
+      "durationHint": 3.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "rooftop-acappella-snap-to-sunrise",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "transition",
+      "ratio": "16:9",
+      "titleZh": "响指天亮天台清唱",
+      "titleEn": "Rooftop A Cappella: Snap to Sunrise",
+      "tagsZh": [
+        "人像",
+        "创意风格",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Creative Style",
+        "Hand Gestures"
+      ],
+      "durationHint": 3.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "christmas-car-toe-tap-fashion-video",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "圣诞车内袜尖轻点时尚短片",
+      "titleEn": "Christmas Car Toe-Tap Fashion Video",
+      "tagsZh": [
+        "时尚街拍",
+        "情绪特写",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Fashion",
+        "Close-Up",
+        "Night"
+      ],
+      "durationHint": 11.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "chaka-salt-lake-fpv-red-train-chase",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "茶卡盐湖FPV追拍红火车",
+      "titleEn": "Chaka Salt Lake FPV Red Train Chase",
+      "tagsZh": [
+        "电影感",
+        "运动"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Action"
+      ],
+      "durationHint": 30.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "winter-fitting-room-mirror-selfie",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "3:4",
+      "titleZh": "冬日试衣间镜面自拍名媛",
+      "titleEn": "Winter Fitting-Room Mirror Selfie",
+      "tagsZh": [
+        "人像",
+        "时尚街拍",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Fashion",
+        "Handheld"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "dim-room-handheld-selfie-timeline",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "昏暗房间手持自拍时间轴",
+      "titleEn": "Dim Room Handheld Selfie Timeline",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "maid-twintail-bathtub-wink-video",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "女仆双马尾浴缸眨眼视频",
+      "titleEn": "Maid Twintail Bathtub Wink Video",
+      "tagsZh": [
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": 5.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "japanese-short-hair-window-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "日系短发女友窗边比耶自拍",
+      "titleEn": "Japanese Short-Hair Window Selfie Vlog",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Hand Gestures"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "carpet-selfie-peace-gesture-closeup",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "地毯自拍比耶手势特写",
+      "titleEn": "Carpet Selfie Peace Gesture Close-Up",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Hand Gestures"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "overhead-chin-rest-selfie-micro-expression-closeup",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "俯拍托腮自拍微表情特写",
+      "titleEn": "Overhead Chin-Rest Selfie Micro-Expression Close-Up",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "自拍Vlog"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Selfie Vlog"
+      ],
+      "durationHint": 7.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "cafe-selfie-iced-latte",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "咖啡店自拍喝冰拿铁",
+      "titleEn": "Cafe Selfie with Iced Latte",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "snowfield-white-hat-rack-focus-turn",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "雪地白帽人像拉焦转身",
+      "titleEn": "Snowfield White-Hat Portrait: Rack Focus & Turn",
+      "tagsZh": [
+        "人像",
+        "冬日雪景",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Winter Snow",
+        "Close-Up"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "kamakura-seaside-tram-station-girl-glances-back",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "镰仓海边电车站少女回眸短片",
+      "titleEn": "Kamakura Seaside Tram Station Girl Glances Back",
+      "tagsZh": [
+        "电影感",
+        "生活实拍",
+        "海边"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Handheld",
+        "Coast"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "swiss-snowy-night-drive-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "9:16",
+      "titleZh": "瑞士雪夜驾车第一人称",
+      "titleEn": "Swiss Snowy Night Drive POV",
+      "tagsZh": [
+        "电影感",
+        "夜景",
+        "冬日雪景"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Night",
+        "Winter Snow"
+      ],
+      "durationHint": 31.4,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "heiress-white-gown-try-on",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "千金感白礼服试穿",
+      "titleEn": "Heiress-Style White Gown Try-On",
+      "tagsZh": [
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "rug-side-lying-peace-sign-selfie-closeup",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "地毯上侧躺比耶自拍特写",
+      "titleEn": "Side-Lying Peace Sign Selfie Close-Up on Rug",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Hand Gestures"
+      ],
+      "durationHint": 3.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "side-lying-carpet-peace-sign-selfie-video",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "侧躺地毯比耶自拍视频",
+      "titleEn": "Side-Lying Carpet Peace Sign Selfie Video",
+      "tagsZh": [
+        "自拍Vlog",
+        "手势互动",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Hand Gestures",
+        "Portrait"
+      ],
+      "durationHint": 3.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "evening-bedroom-japanese-ccd-retro-portrait",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "3:4",
+      "titleZh": "傍晚卧室日系CCD复古人像抓拍",
+      "titleEn": "Evening Bedroom Japanese CCD Retro Portrait",
+      "tagsZh": [
+        "人像",
+        "怀旧",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Retro",
+        "Close-Up"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "cyber-girlfriend-night-walk-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "赛博女友：步行街深情对视",
+      "titleEn": "Cyber Girlfriend: Night Stroll POV",
+      "tagsZh": [
+        "男友POV",
+        "情绪特写",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Close-Up",
+        "Handheld"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "snowy-mountain-pine-breezy-handheld-portrait",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "4:3",
+      "titleZh": "雪山松树旁女孩微风手持实拍",
+      "titleEn": "Breezy Handheld Portrait by Snowy Mountain Pine",
+      "tagsZh": [
+        "冬日雪景",
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Winter Snow",
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "late-night-bedtime-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "深夜睡前自拍女友",
+      "titleEn": "Late Night Bedtime Selfie",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "自拍Vlog"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Selfie Vlog"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "seoul-first-snow-night-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "首尔初雪夜女生自拍Vlog",
+      "titleEn": "Seoul First Snow Night Selfie Vlog",
+      "tagsZh": [
+        "自拍Vlog",
+        "冬日雪景",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Winter Snow",
+        "Night"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "late-night-convenience-store-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "深夜便利店：赛博女友自拍Vlog",
+      "titleEn": "Late-Night Convenience Store: Cyber Girlfriend Selfie Vlog",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "自拍Vlog"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Selfie Vlog"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "seoul-restaurant-candlelight-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "首尔高级餐厅烛光自拍Vlog",
+      "titleEn": "Seoul Restaurant Candlelight Selfie Vlog",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Night"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "mall-bestie-mirror-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "商场闺蜜真实镜面自拍互动",
+      "titleEn": "Mall Bestie Mirror Selfie Vlog",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "cold-vibe-midnight-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "深夜窗边冷白光清冷女生自拍",
+      "titleEn": "Cold Tone Midnight Selfie Vlog",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Night"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "beach-selfie-vlog-reveal",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "海边女孩手机遮脸对口型转场短片",
+      "titleEn": "Beach Selfie Vlog Lip-Sync Reveal",
+      "tagsZh": [
+        "自拍Vlog",
+        "海边",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Coast",
+        "Hand Gestures"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "candlelit-hotel-bed-lazy-gaze",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "烛光酒店床畔慵懒温柔凝视",
+      "titleEn": "Lazy Candlelit Gaze on Hotel Bed",
+      "tagsZh": [
+        "男友POV",
+        "情绪特写",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Close-Up",
+        "Handheld"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "windblown-lolita-closeup-fairground-streetlamp",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "4:3",
+      "titleZh": "游乐场路灯下洛丽塔少女风中特写",
+      "titleEn": "Windblown Lolita Close-Up Under Fairground Streetlamp",
+      "tagsZh": [
+        "人像",
+        "情绪特写",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Close-Up",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "neon-street-tweed-selfie-video",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "城市霓虹街头小香风自拍视频",
+      "titleEn": "Neon Street Tweed Selfie Video",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Hand Gestures"
+      ],
+      "durationHint": 8.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "cool-toned-dreamcore-girl-portrait",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "1:1",
+      "titleZh": "冷调梦核风少女头像",
+      "titleEn": "Cool-Toned Dreamcore Girl Portrait",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Close-Up"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "underground-garage-preppy-hiphop-dance",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "dance",
+      "ratio": "9:16",
+      "titleZh": "地下停车场学院风女生随手拍街舞",
+      "titleEn": "Underground Garage Preppy Girl Hip-Hop Dance",
+      "tagsZh": [
+        "舞蹈",
+        "生活实拍",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Dance",
+        "Handheld",
+        "Night"
+      ],
+      "durationHint": 0.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "midnight-apartment-cold-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "深夜公寓落地窗清冷感手机自拍",
+      "titleEn": "Midnight Apartment Cold-Vibe Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "夜景",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Night",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "golden-hour-hillside-walking-selfie-vlog",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "日落草坡漫步自拍Vlog",
+      "titleEn": "Golden Hour Hillside Walking Selfie Vlog",
+      "tagsZh": [
+        "自拍Vlog",
+        "日落",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Sunset",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "cinematic-single-tear-snow-closeup",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "雪中一滴泪：电影感极近情绪特写",
+      "titleEn": "Cinematic Single Tear Extreme Close-Up in Snow",
+      "tagsZh": [
+        "情绪特写",
+        "电影感",
+        "冬日雪景"
+      ],
+      "tagsEn": [
+        "Close-Up",
+        "Cinematic",
+        "Winter Snow"
+      ],
+      "durationHint": 3.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "nine-tailed-white-fox-red-clad-swordswoman",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "oriental",
+      "ratio": "9:16",
+      "titleZh": "青丘九尾白狐俯首红衣女侠",
+      "titleEn": "Nine-Tailed White Fox Bows to Red-Clad Swordswoman",
+      "tagsZh": [
+        "电影感",
+        "东方美学",
+        "上古神话"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Oriental Aesthetics",
+        "Ancient Mythology"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "blonde-updo-sequin-dress-kpop-dance",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "dance",
+      "ratio": "9:16",
+      "titleZh": "浅金盘发亮片礼服韩系高能热舞",
+      "titleEn": "Blonde Updo Sequin Dress K-Pop High-Energy Dance",
+      "tagsZh": [
+        "人像",
+        "舞蹈",
+        "运动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Dance",
+        "Action"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "blue-hour-snow-mountain-cinematic-portrait",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "雪山蓝调时刻电影感人像",
+      "titleEn": "Blue Hour Snow Mountain Cinematic Portrait",
+      "tagsZh": [
+        "电影感",
+        "冬日雪景",
+        "人像"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Winter Snow",
+        "Portrait"
+      ],
+      "durationHint": 4.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "ferris-wheel-couple-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "摩天轮情侣自拍",
+      "titleEn": "Ferris Wheel Couple Selfie",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "互动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Interactive"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "vietnamese-drum-beat-upper-body-dance",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "dance",
+      "ratio": "9:16",
+      "titleZh": "越南鼓点半身热舞",
+      "titleEn": "Vietnamese Drum Beat Upper-Body Dance",
+      "tagsZh": [
+        "人像",
+        "舞蹈",
+        "运动"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Dance",
+        "Action"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "mori-retro-ccd-girl-portrait",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "森系复古CCD少女氛围感写真",
+      "titleEn": "Mori Retro CCD Girl Portrait",
+      "tagsZh": [
+        "人像",
+        "怀旧",
+        "胶片"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Retro",
+        "Film"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "sanya-beach-white-dress-youth-film",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "三亚海边白裙少女青春电影短片",
+      "titleEn": "Sanya Beach White Dress Youth Short Film",
+      "tagsZh": [
+        "海边",
+        "电影感",
+        "人像"
+      ],
+      "tagsEn": [
+        "Coast",
+        "Cinematic",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "seaside-denim-girl-handheld-selfie-one-take",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "海边牛仔装女孩手机自拍一镜到底",
+      "titleEn": "Seaside Denim Girl Handheld One-Take Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "海边",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Coast",
+        "Handheld"
+      ],
+      "durationHint": 7.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "warm-smile-by-breezy-white-curtains",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "微风白纱窗边的温暖微笑",
+      "titleEn": "Warm Smile by Breezy White Curtains",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "男友POV"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Boyfriend POV"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "black-top-girl-window-phone-selfie-one-take",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "窗边黑衣女孩手机自拍一镜到底",
+      "titleEn": "Black-Top Girl One-Take Window Phone Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": 8.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "golden-hour-car-selfie-portrait",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "落日余晖下的车内自拍人像",
+      "titleEn": "Golden Hour Car Selfie Portrait",
+      "tagsZh": [
+        "人像",
+        "自拍Vlog",
+        "日落"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Selfie Vlog",
+        "Sunset"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "hair-flip-outfit-change-seaside-red-dress",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "transition",
+      "ratio": "9:16",
+      "titleZh": "甩头变装·海边红裙",
+      "titleEn": "Hair-Flip Outfit Change: Seaside Red Dress",
+      "tagsZh": [
+        "电影感",
+        "胶片",
+        "海边"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Film",
+        "Coast"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "red-lit-kitchen-makeover-transition",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "transition",
+      "ratio": "9:16",
+      "titleZh": "厨房红光变装转场",
+      "titleEn": "Red-Lit Kitchen Makeover Transition",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "时尚街拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Fashion"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "night-street-selfie-handheld-move",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "夜晚街边自拍运镜",
+      "titleEn": "Night Street Selfie Handheld Move",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "时尚街拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Fashion"
+      ],
+      "durationHint": 7.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "african-elder-documentary-portrait",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "非洲老人纪实人像特写",
+      "titleEn": "African Elder Documentary Portrait Close-Up",
+      "tagsZh": [
+        "人像",
+        "电影感",
+        "胶片"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Cinematic",
+        "Film"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "late-autumn-ginkgo-avenue-cycling",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "4:3",
+      "titleZh": "深秋银杏大道骑行",
+      "titleEn": "Late-Autumn Ginkgo Avenue Ride",
+      "tagsZh": [
+        "电影感",
+        "生活实拍",
+        "日落"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Handheld",
+        "Sunset"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "subway-car-realistic-storyboard-short",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "地铁车厢写实分镜短片",
+      "titleEn": "Realistic Subway Car Storyboard Short",
+      "tagsZh": [
+        "人像",
+        "生活实拍",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Handheld",
+        "Cinematic"
+      ],
+      "durationHint": 1.97,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "warm-sun-heart-toast-beat-sync",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "暖阳爱心吐司卡点",
+      "titleEn": "Warm Sun Heart Toast Beat Sync",
+      "tagsZh": [
+        "人像",
+        "情绪特写",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Close-Up",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "boyfriend-pov-amusement-park-campus-date",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "清冷女友游乐园校园约会",
+      "titleEn": "Cool Girlfriend Amusement Park & Campus Date",
+      "tagsZh": [
+        "男友POV",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": 8.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "southern-old-fishing-harbor-summer-stroll",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "南方老渔港夏日漫步",
+      "titleEn": "Summer Stroll at an Old Southern Fishing Harbor",
+      "tagsZh": [
+        "电影感",
+        "海边",
+        "日落"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Coast",
+        "Sunset"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "tibetan-old-town-stone-path-black-yak",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "藏区古镇石板路与黑牦牛",
+      "titleEn": "Tibetan Old Town Stone Path and Black Yak",
+      "tagsZh": [
+        "电影感",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "girl-herding-buffalo-in-rain",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "雨中牧牛少女",
+      "titleEn": "Girl Herding Buffalo in the Rain",
+      "tagsZh": [
+        "电影感",
+        "怀旧",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Retro",
+        "Close-Up"
+      ],
+      "durationHint": 3.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "gallery-milk-tea-face-lock-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "美术馆与奶茶店锁脸自拍",
+      "titleEn": "Gallery & Milk Tea Shop Face-Locked Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": 8.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "mall-pizza-girlfriend-vertical-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "商场吃披萨女生竖屏实拍",
+      "titleEn": "Mall Pizza Girlfriend Vertical POV",
+      "tagsZh": [
+        "男友POV",
+        "生活实拍",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Handheld",
+        "Hand Gestures"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "forest-breeze-two-glances",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "剧情影像"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "林间微风中的两次对视",
+      "titleEn": "Two Glances in the Forest Breeze",
+      "tagsZh": [
+        "人像",
+        "情绪特写",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Close-Up",
+        "Cinematic"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "overpass-whip-pan-transition-street-style",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "transition",
+      "ratio": "9:16",
+      "titleZh": "高架桥下甩镜转场街拍",
+      "titleEn": "Whip-Pan Transition Street Style Under the Overpass",
+      "tagsZh": [
+        "自拍Vlog",
+        "时尚街拍",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Fashion",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "handheld-forest-selfie-waist-orbit",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "林间手持自拍绕腰运镜",
+      "titleEn": "Handheld Forest Selfie Waist Orbit",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Close-Up"
+      ],
+      "durationHint": 7.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "handheld-selfie-beige-trench-dress-waist-transition",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "手持自拍米黄风衣裙腰转场",
+      "titleEn": "Handheld Selfie Beige Trench Dress Waist Transition",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": 7.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "white-wall-selfie-extreme-close-up",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "白墙自拍怼脸近景",
+      "titleEn": "White-Wall Selfie Extreme Close-Up",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Close-Up"
+      ],
+      "durationHint": null,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "warm-light-kneeling-selfie-video",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "暖光室内跪坐自拍视频",
+      "titleEn": "Warm-Light Kneeling Selfie Video",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld",
+        "Close-Up"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "glasses-girl-head-tilt-wink",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "眼镜女孩歪头甜美眨眼",
+      "titleEn": "Glasses Girl's Sweet Head-Tilt Wink",
+      "tagsZh": [
+        "男友POV",
+        "情绪特写",
+        "人像"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Close-Up",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "night-car-selfie-closeup-expressions",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "夜车内自拍近景表情变化",
+      "titleEn": "Night Car Selfie Close-Up Expressions",
+      "tagsZh": [
+        "自拍Vlog",
+        "情绪特写",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Close-Up",
+        "Night"
+      ],
+      "durationHint": 12.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "snowfield-white-beret-slow-glance-back",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "雪地白帽女子慢速回眸",
+      "titleEn": "Snowfield White Beret Slow Glance-Back",
+      "tagsZh": [
+        "人像",
+        "冬日雪景",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Portrait",
+        "Winter Snow",
+        "Close-Up"
+      ],
+      "durationHint": 1.7,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "white-sweater-twin-tails-wardrobe-hand-dance",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "白毛衣双马尾女孩衣柜前手势舞",
+      "titleEn": "White Sweater Twin-Tails Wardrobe Hand Dance",
+      "tagsZh": [
+        "手势互动",
+        "自拍Vlog",
+        "人像"
+      ],
+      "tagsEn": [
+        "Hand Gestures",
+        "Selfie Vlog",
+        "Portrait"
+      ],
+      "durationHint": 7.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "snow-town-hat-woman-gentle-eyes-closed",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "16:9",
+      "titleZh": "雪镇礼帽女子温柔闭眼",
+      "titleEn": "Snow Town Woman in Hat, Gentle Eyes Closed",
+      "tagsZh": [
+        "冬日雪景",
+        "人像",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Winter Snow",
+        "Portrait",
+        "Close-Up"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "night-street-phone-face-reveal-video",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "夜间街头手机遮挡露脸短片",
+      "titleEn": "Night Street Phone Face Reveal",
+      "tagsZh": [
+        "夜景",
+        "自拍Vlog",
+        "人像"
+      ],
+      "tagsEn": [
+        "Night",
+        "Selfie Vlog",
+        "Portrait"
+      ],
+      "durationHint": 9.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "window-light-extreme-closeup-gaze-and-blinks",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "阴天窗光极近脸部移目与慢眨眼",
+      "titleEn": "Window-Light Extreme Close-Up Gaze and Blinks",
+      "tagsZh": [
+        "情绪特写",
+        "自拍Vlog",
+        "人像"
+      ],
+      "tagsEn": [
+        "Close-Up",
+        "Selfie Vlog",
+        "Portrait"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "car-backseat-selfie-lean-in-shy-laugh",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "车后座贴脸自拍憋不住捂嘴笑",
+      "titleEn": "Car Backseat Selfie Lean-In and Shy Laugh",
+      "tagsZh": [
+        "自拍Vlog",
+        "情绪特写",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Close-Up",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "twilight-rack-focus-scarf-portrait-turn-away",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "16:9",
+      "titleZh": "暮色拉焦近景凝视后转身离去",
+      "titleEn": "Twilight Rack-Focus Portrait Turning Away",
+      "tagsZh": [
+        "时尚街拍",
+        "电影感",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Fashion",
+        "Cinematic",
+        "Close-Up"
+      ],
+      "durationHint": 15.37,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "windswept-beach-white-scarf-hair-tuck",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "海边微风白围巾轻扬拢发背影",
+      "titleEn": "Windswept Beach White Scarf and Hair Tuck",
+      "tagsZh": [
+        "海边",
+        "电影感",
+        "人像"
+      ],
+      "tagsEn": [
+        "Coast",
+        "Cinematic",
+        "Portrait"
+      ],
+      "durationHint": 5.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "hong-kong-night-market-step-printed-escape",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "16:9",
+      "titleZh": "港风夜市抽帧急奔频频回头",
+      "titleEn": "Hong Kong Night Market Step-Printed Run",
+      "tagsZh": [
+        "夜景",
+        "电影感",
+        "港风"
+      ],
+      "tagsEn": [
+        "Night",
+        "Cinematic",
+        "Hong Kong"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "close-up-elongated-face-deadpan-stare",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "手机贴脸怪相长脸歪头凝视",
+      "titleEn": "Close-Up Elongated Face Deadpan Tilt Stare",
+      "tagsZh": [
+        "创意风格",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Creative Style",
+        "Close-Up"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "ferry-cabin-plaid-scarf-close-up-gaze",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "渡轮窗光格纹围巾回眸特写",
+      "titleEn": "Ferry Cabin Plaid Scarf Over-Shoulder Gaze",
+      "tagsZh": [
+        "自拍Vlog",
+        "电影感",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Cinematic",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "night-sidewalk-playful-hand-gesture-routine",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "夜间街头毛衣少女比心手势舞",
+      "titleEn": "Night Sidewalk Playful Hand Gesture Routine",
+      "tagsZh": [
+        "自拍Vlog",
+        "夜景",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Night",
+        "Hand Gestures"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "night-road-handheld-cardigan-portrait",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "夜路手机补光开衫少女街拍",
+      "titleEn": "Night Street Handheld Cardigan Portrait",
+      "tagsZh": [
+        "时尚街拍",
+        "夜景",
+        "人像"
+      ],
+      "tagsEn": [
+        "Fashion",
+        "Night",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "auto-show-flash-close-up-fashion-portrait",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "秀场闪光灯高冷质感怼脸抓拍",
+      "titleEn": "Fashion Event Flash Extreme Close-Up",
+      "tagsZh": [
+        "时尚街拍",
+        "情绪特写",
+        "人像"
+      ],
+      "tagsEn": [
+        "Fashion",
+        "Close-Up",
+        "Portrait"
+      ],
+      "durationHint": 15.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "macro-beauty-eye-to-red-lips",
+      "kind": "video",
+      "category": [
+        "社媒视频",
+        "宣传广告"
+      ],
+      "topic": "fashion",
+      "ratio": "9:16",
+      "titleZh": "灰蓝眼眸至烈焰红唇微距特写",
+      "titleEn": "Macro Beauty Eye to Fiery Red Lips",
+      "tagsZh": [
+        "时尚街拍",
+        "情绪特写",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Fashion",
+        "Close-Up",
+        "Cinematic"
+      ],
+      "durationHint": 9.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "sea-cliff-sunset-white-hat-hair-tuck",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "16:9",
+      "titleZh": "海崖落日白帽拨发微距人像",
+      "titleEn": "Sunset Sea Cliff White Hat Hair Tuck",
+      "tagsZh": [
+        "海边",
+        "日落",
+        "情绪特写"
+      ],
+      "tagsEn": [
+        "Coast",
+        "Sunset",
+        "Close-Up"
+      ],
+      "durationHint": 0.14,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "night-terrace-knit-sweater-playful-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "夜色露台针织衫俏皮自拍",
+      "titleEn": "Night Terrace Playful Gesture Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "夜景",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Night",
+        "Hand Gestures"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "blue-hour-white-suit-snowboarder-carve-jump",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "蓝调雪场白衣单板腾空横滑",
+      "titleEn": "Blue Hour Snowboarder Carve and Jump",
+      "tagsZh": [
+        "冬日雪景",
+        "运动",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Winter Snow",
+        "Action",
+        "Cinematic"
+      ],
+      "durationHint": 11.1,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "retro-ferry-porthole-pink-hair-breeze-cinematic",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "1:1",
+      "titleZh": "复古渡轮舷窗粉发海风随拍",
+      "titleEn": "Retro Ferry Porthole Pink Hair Breeze",
+      "tagsZh": [
+        "电影感",
+        "胶片",
+        "人像"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Film",
+        "Portrait"
+      ],
+      "durationHint": 1.13,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "night-snow-street-blonde-hair-toss-follow-cam",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "夜雪街头扬雪甩发跟拍",
+      "titleEn": "Night Snow Toss and Hair Flip",
+      "tagsZh": [
+        "男友POV",
+        "冬日雪景",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Winter Snow",
+        "Night"
+      ],
+      "durationHint": 9.4,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "hotel-room-leaf-green-top-hand-gesture-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "酒店客房浅绿露肩手势自拍",
+      "titleEn": "Hotel Room Hand Gesture Dance Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "手势互动",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Hand Gestures",
+        "Portrait"
+      ],
+      "durationHint": 10.6,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "city-park-stroll-front-camera-selfie",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "公园漫步日光前置自拍",
+      "titleEn": "Sunny City Park Stroll Selfie",
+      "tagsZh": [
+        "自拍Vlog",
+        "人像",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Portrait",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "windy-rooftop-sunset-promise-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "天台晚风日落约定男友 POV",
+      "titleEn": "Windy Rooftop Sunset Promise POV",
+      "tagsZh": [
+        "男友POV",
+        "日落",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Sunset",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "rooftop-sunset-back-hug-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "天台落日环腰抱男友 POV",
+      "titleEn": "Rooftop Sunset Back Hug Boyfriend POV",
+      "tagsZh": [
+        "男友POV",
+        "日落",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Sunset",
+        "Handheld"
+      ],
+      "durationHint": 2.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "living-room-doodle-pouty-cheeks-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "客厅涂鸦鼓脸求夸男友 POV",
+      "titleEn": "Living Room Doodle Pouty Cheeks POV",
+      "tagsZh": [
+        "男友POV",
+        "生活实拍",
+        "手势互动"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Handheld",
+        "Hand Gestures"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "beach-sunset-white-dress-lookback-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "16:9",
+      "titleZh": "海边落日白裙回头男友 POV",
+      "titleEn": "Beach Sunset White Dress Lookback POV",
+      "tagsZh": [
+        "男友POV",
+        "海边",
+        "日落"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Coast",
+        "Sunset"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "late-night-rock-paper-scissors-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "深夜客厅猜拳耍赖男友 POV",
+      "titleEn": "Late Night Rock Paper Scissors POV",
+      "tagsZh": [
+        "男友POV",
+        "夜景",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Night",
+        "Handheld"
+      ],
+      "durationHint": 2.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "new-dress-playful-wink-chase-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "新裙试穿魅惑眨眼追逐 POV",
+      "titleEn": "New Dress Playful Wink Chase POV",
+      "tagsZh": [
+        "男友POV",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "riverside-evening-breeze-pov-lean",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "江边晚风拂发男友 POV 靠肩",
+      "titleEn": "Riverside Breeze Boyfriend POV Shoulder Lean",
+      "tagsZh": [
+        "男友POV",
+        "日落",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Sunset",
+        "Handheld"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "playful-girlfriend-handheld-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "女友撒娇亲昵手机 POV",
+      "titleEn": "Playful Girlfriend Handheld Phone POV",
+      "tagsZh": [
+        "男友POV",
+        "生活实拍",
+        "互动"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Handheld",
+        "Interactive"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "1994-summer-night-crt-tv-electric-fan",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1994 夏夜老电视与铁壳风扇",
+      "titleEn": "1994 Summer Night CRT TV & Electric Fan",
+      "tagsZh": [
+        "怀旧",
+        "胶片",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Film",
+        "Night"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "1996-dusk-corner-grocery-store",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1996 黄昏街角小卖部",
+      "titleEn": "1996 Dusk Corner Grocery Store",
+      "tagsZh": [
+        "怀旧",
+        "胶片",
+        "日落"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Film",
+        "Sunset"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "1990s-winter-night-coal-stove-tangerines",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1990s 冬夜煤炉烤橘子与红薯",
+      "titleEn": "1990s Winter Night Coal Stove & Roasted Tangerines",
+      "tagsZh": [
+        "怀旧",
+        "胶片",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Film",
+        "Night"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "1995-courtyard-well-chilled-watermelon",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1995 老院井水冰镇西瓜",
+      "titleEn": "1995 Courtyard Well Chilled Watermelon",
+      "tagsZh": [
+        "怀旧",
+        "胶片",
+        "童年校园"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Film",
+        "Childhood"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "1999-summer-blackout-candlelight-homework",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1999 夏夜停电烛光写作业",
+      "titleEn": "1999 Summer Blackout Candlelight Homework",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Night"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "1994-tuning-black-and-white-tv-antenna",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1994 冬夜拍打黑白电视调天线",
+      "titleEn": "1994 Tuning a Black-and-White TV Antenna",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Night"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "1995-father-bicycle-backseat-dusk",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1995 父亲二八大杠后座归途",
+      "titleEn": "1995 Father's Bicycle Backseat at Dusk",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "日落"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Sunset"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "1997-classroom-coal-stove-recess",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1997 冬日教室围炉烤红薯",
+      "titleEn": "1997 Classroom Coal Stove Winter Recess",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "冬日雪景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Winter Snow"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "2001-town-cassette-record-shop",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "2001 小镇午后老音像店",
+      "titleEn": "2001 Small-Town Cassette & VCD Shop",
+      "tagsZh": [
+        "怀旧",
+        "胶片",
+        "童年校园"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Film",
+        "Childhood"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "2004-night-study-shared-mp3-earbuds",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "2004 晚自习同桌共听 MP3",
+      "titleEn": "2004 Night Study Shared MP3 Earbuds",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Night"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "2002-retro-internet-cafe-night",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "2002 乡镇昏暗网吧傍晚",
+      "titleEn": "2002 Retro Town Internet Cafe Evening",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Night"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "1998-frosty-morning-walk-to-school",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "1998 霜冻清晨独行上学路",
+      "titleEn": "1998 Frosty Morning Walk to School",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "冬日雪景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Winter Snow"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "2000-boy-umbrella-snowy-schoolyard",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "2000 雪晨撑破伞的小男孩",
+      "titleEn": "2000 Boy with Torn Umbrella in Snowy Schoolyard",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "冬日雪景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Winter Snow"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "2000-rural-school-snow-sweeping",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "retro",
+      "ratio": "16:9",
+      "titleZh": "2000 农村小学冬晨扫雪",
+      "titleEn": "2000 Rural School Winter Snow Sweeping",
+      "tagsZh": [
+        "怀旧",
+        "童年校园",
+        "冬日雪景"
+      ],
+      "tagsEn": [
+        "Retro",
+        "Childhood",
+        "Winter Snow"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "veiled-on-the-clouds",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "16:9",
+      "titleZh": "云端蒙纱",
+      "titleEn": "Veiled on the Clouds",
+      "tagsZh": [
+        "电影感",
+        "创意风格",
+        "人像"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Creative Style",
+        "Portrait"
+      ],
+      "durationHint": 3.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "vertical-poster-concept",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "竖版海报概念",
+      "titleEn": "Vertical Poster Concept",
+      "tagsZh": [
+        "电商海报",
+        "创意风格"
+      ],
+      "tagsEn": [
+        "Ecommerce & Poster",
+        "Creative Style"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "old-master-portrait-look",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "1:1",
+      "titleZh": "古典肖像感",
+      "titleEn": "Old-Master Portrait Look",
+      "tagsZh": [
+        "古典油画",
+        "人像"
+      ],
+      "tagsEn": [
+        "Classical Art",
+        "Portrait"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "renaissance-portrait",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "1:1",
+      "titleZh": "文艺复兴古典肖像",
+      "titleEn": "Renaissance Portrait",
+      "tagsZh": [
+        "古典油画",
+        "人像"
+      ],
+      "tagsEn": [
+        "Classical Art",
+        "Portrait"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "claymation-character",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "1:1",
+      "titleZh": "橡皮泥黏土动画风",
+      "titleEn": "Claymation Character",
+      "tagsZh": [
+        "创意风格",
+        "人像"
+      ],
+      "tagsEn": [
+        "Creative Style",
+        "Portrait"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "photo-with-my-future-self",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "1:1",
+      "titleZh": "与30年后的自己合影",
+      "titleEn": "Photo With My Future Self",
+      "tagsZh": [
+        "创意风格",
+        "人像",
+        "怀旧"
+      ],
+      "tagsEn": [
+        "Creative Style",
+        "Portrait",
+        "Retro"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "phone-on-table-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "3:4",
+      "titleZh": "桌面手机视角",
+      "titleEn": "Phone-on-Table POV",
+      "tagsZh": [
+        "自拍Vlog",
+        "生活实拍"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Handheld"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "boyfriend-pov",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "pov",
+      "ratio": "9:16",
+      "titleZh": "男友 POV",
+      "titleEn": "Boyfriend POV",
+      "tagsZh": [
+        "男友POV",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Boyfriend POV",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "shy-rhythm",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "selfie-vlog",
+      "ratio": "9:16",
+      "titleZh": "前置怼脸 · 娇羞律动",
+      "titleEn": "Shy Rhythm",
+      "tagsZh": [
+        "自拍Vlog",
+        "情绪特写",
+        "人像"
+      ],
+      "tagsEn": [
+        "Selfie Vlog",
+        "Close-Up",
+        "Portrait"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "ferry-window-light",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "16:9",
+      "titleZh": "渡轮窗光 · 忧郁回眸",
+      "titleEn": "Ferry Window Light",
+      "tagsZh": [
+        "电影感",
+        "情绪特写",
+        "人像"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Close-Up",
+        "Portrait"
+      ],
+      "durationHint": 10.0,
+      "singleTake": false,
+      "source": "builtin"
+    },
+    {
+      "id": "close-up-chat",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "贴脸近聊 · 想你了没",
+      "titleEn": "Close-Up Chat",
+      "tagsZh": [
+        "情绪特写",
+        "生活实拍",
+        "人像"
+      ],
+      "tagsEn": [
+        "Close-Up",
+        "Handheld",
+        "Portrait"
+      ],
+      "durationHint": 1.0,
+      "singleTake": true,
+      "source": "builtin"
+    },
+    {
+      "id": "lipstick-e-commerce",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "社媒视频"
+      ],
+      "topic": "other",
+      "ratio": "9:16",
+      "titleZh": "口红电商图",
+      "titleEn": "Lipstick e-commerce",
+      "tagsZh": [
+        "电商海报",
+        "产品静物"
+      ],
+      "tagsEn": [
+        "Ecommerce & Poster",
+        "Product"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "builtin"
+    }
+  ],
+  "counts": {
+    "total": 132,
+    "video": 120,
+    "image": 12,
+    "topics": {
+      "selfie-vlog": 44,
+      "story": 8,
+      "fashion": 14,
+      "other": 19,
+      "transition": 5,
+      "oriental": 2,
+      "pov": 18,
+      "documentary": 5,
+      "dance": 3,
+      "retro": 14
+    }
+  }
+}

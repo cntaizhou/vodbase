@@ -35,6 +35,12 @@ WORKBENCH = "_workbench"
 THREADS: dict[str, threading.Thread] = {}
 
 KIND_WORDS = (
+    ("社媒视频", "social", "自定义"),
+    ("社交短片", "social", "自定义"),
+    ("Social Media Video", "social", "自定义"),
+    ("自拍Vlog", "social", "自拍Vlog"),
+    ("时尚特写", "social", "时尚特写"),
+    ("POV 互动", "social", "POV 互动"),
     ("连环画", "graphic", "连环画"),
     ("海报", "graphic", "海报"),
     ("平面作品", "graphic", "海报"),
@@ -448,6 +454,13 @@ def _dispatch(
     if named:
         return named, project_id
 
+    asking_template = any(word in compact for word in ("模板", "风格库", "有没有某种风格"))
+    starting_work = any(word in compact for word in ("做一条", "做一部", "做个", "新建", "开始做"))
+    if asking_template and not starting_work:
+        from pipeline.style_templates import recommend_templates
+
+        return recommend_templates(text), project_id
+
     if "习惯" in compact:
         habits = _account_habits()
         if not habits:
@@ -545,8 +558,8 @@ def _start_or_continue(text: str, prepared: dict[str, Any] | None = None) -> tup
             novel = (novel + "\n" + body).strip()
     if novel and novel not in idea:
         idea = (idea + "\n" + novel).strip()
-    if not any(word in text for word in ("做", "拍", "写", "广告", "短剧", "海报", "连环画", "平面", "想法")) and len(text) < 4:
-        return "我是陈景天。你可以说要做宣传广告、微短剧、海报或连环画，并写下想法。", None
+    if not any(word in text for word in ("做", "拍", "写", "广告", "短剧", "海报", "连环画", "平面", "想法", "社媒", "模板")) and len(text) < 4:
+        return "我是陈景天。你可以说要做宣传广告、微短剧、海报、连环画或社媒视频，并写下想法。", None
     created = proj.create_project(
         {
             "name": "",
@@ -555,7 +568,7 @@ def _start_or_continue(text: str, prepared: dict[str, Any] | None = None) -> tup
             "idea": idea,
             "novel": novel,
             "duration": duration,
-            "aspect": "9:16" if kind == "drama" else "16:9",
+            "aspect": "9:16" if kind in {"drama", "social"} else "16:9",
         }
     )
     pid = created["id"]
@@ -623,7 +636,7 @@ def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
 
 def _rewrite_script(pid: str, text: str, payload: dict[str, Any]) -> str:
     work = str(proj.project_view(pid).get("kind") or "promo")
-    kind = work if work in {"promo", "drama", "graphic"} else "drama"
+    kind = work if work in {"promo", "drama", "graphic", "social"} else "drama"
     prompt = (
         "按用户这一次的修改要求改写下面剧本。只输出改写后的完整中文稿，不要解释。\n"
         f"修改要求：{text}\n原稿：\n{payload.get('script') or ''}"
