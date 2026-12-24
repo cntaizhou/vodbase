@@ -57,6 +57,41 @@ class ProjectIn(BaseModel):
     director_borrow_dims: list[str] = []
     light_preset: str = ""
     aesthetic_preset: str = ""
+    input_mode: str = ""
+    imported_script: str = ""
+    client_brief: str = ""
+    episodes: int | None = None
+    scenes: int | None = None
+    pages: int | None = None
+    brand_placement: dict[str, Any] | None = None
+    print_spec: dict[str, Any] | None = None
+
+
+class IntakeIn(BaseModel):
+    input_mode: str | None = None
+    idea: str | None = None
+    client_brief: str | None = None
+    imported_script: str | None = None
+    novel_name: str | None = None
+    chapters: list[dict[str, Any]] | None = None
+    novel_chapter_index: int | None = None
+    brand_placement: dict[str, Any] | None = None
+    print_spec: dict[str, Any] | None = None
+    episodes: int | None = None
+    scenes: int | None = None
+    pages: int | None = None
+
+
+class ChapterIn(BaseModel):
+    index: int = 0
+
+
+class UnitSwitchIn(BaseModel):
+    index: int = 0
+
+
+class UnitCountIn(BaseModel):
+    count: int = 1
 
 
 class TextIn(BaseModel):
@@ -791,6 +826,150 @@ def _run(fn, pid: str, *args):
 @app.post("/api/projects/{pid}/write")
 def write(pid: str) -> dict[str, Any]:
     return _run(proj.write_plan_and_script, pid)
+
+
+@app.post("/api/intake/extract")
+async def intake_extract(file: UploadFile = File(...)) -> dict[str, Any]:
+    from pipeline.intake import extract_text, split_chapters
+
+    raw = await file.read()
+    if len(raw) > 20 * 1024 * 1024:
+        raise HTTPException(400, "文件太大，请控制在 20 MB 以内")
+    temp_dir = RUNTIME / "tmp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    temp = temp_dir / f"intake-{os.getpid()}-{int(__import__('time').time() * 1000)}{Path(file.filename or 'file.txt').suffix.lower()}"
+    try:
+        temp.write_bytes(raw)
+        text = extract_text(temp, file.filename or temp.name)
+        chapters = split_chapters(text)
+        return {
+            "filename": file.filename or "",
+            "chars": len(text),
+            "preview": text[:600],
+            "chapters": chapters,
+            "chapter_count": len(chapters),
+        }
+    except RuntimeError as exc:
+        raise HTTPException(400, user_message(exc, "这份文件读不出来")) from exc
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+@app.post("/api/projects/{pid}/intake")
+def project_intake(pid: str, body: IntakeIn) -> dict[str, Any]:
+    from pipeline.intake import apply_intake
+
+    try:
+        return apply_intake(pid, {k: v for k, v in body.model_dump().items() if v is not None})
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "导入的内容没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/chapters/load")
+def project_load_chapter(pid: str, body: ChapterIn) -> dict[str, Any]:
+    from pipeline.intake import load_chapter
+
+    try:
+        return load_chapter(pid, body.index)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "章节没有读取。")) from exc
+
+
+@app.get("/api/projects/{pid}/units")
+def project_units(pid: str) -> dict[str, Any]:
+    from pipeline.units import units_view
+
+    try:
+        return units_view(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/units/switch")
+def project_units_switch(pid: str, body: UnitSwitchIn) -> dict[str, Any]:
+    from pipeline.units import switch_unit
+
+    try:
+        return switch_unit(pid, body.index)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "没有切换分段。")) from exc
+
+
+@app.post("/api/projects/{pid}/units/next")
+def project_units_next(pid: str) -> dict[str, Any]:
+    from pipeline.units import next_unit
+
+    try:
+        return next_unit(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "没有进入下一段。")) from exc
+
+
+@app.post("/api/projects/{pid}/units/prev")
+def project_units_prev(pid: str) -> dict[str, Any]:
+    from pipeline.units import prev_unit
+
+    try:
+        return prev_unit(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "没有回到上一段。")) from exc
+
+
+@app.post("/api/projects/{pid}/units/count")
+def project_units_count(pid: str, body: UnitCountIn) -> dict[str, Any]:
+    from pipeline.units import update_unit_count
+
+    try:
+        return update_unit_count(pid, body.count)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "段数没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/tables/export")
+def project_tables_export(pid: str) -> dict[str, Any]:
+    from pipeline.units import export_tables
+
+    try:
+        return export_tables(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "表格没有导出。")) from exc
+
+
+@app.post("/api/projects/{pid}/print-pdf")
+def project_print_pdf(pid: str) -> dict[str, Any]:
+    from pipeline.print_pdf import export_print_pdf
+
+    try:
+        return export_print_pdf(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "印刷 PDF 没有导出。")) from exc
+
+
+@app.post("/api/projects/{pid}/timeline/desilence")
+def project_timeline_desilence(pid: str) -> dict[str, Any]:
+    return _run(proj.remove_silence_timeline, pid)
+
+
+@app.post("/api/projects/{pid}/timeline/loudness")
+def project_timeline_loudness(pid: str) -> dict[str, Any]:
+    return _run(proj.loudness_timeline, pid)
 
 
 @app.post("/api/projects/{pid}/script")

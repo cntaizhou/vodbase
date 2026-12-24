@@ -1064,6 +1064,15 @@ def send_next(pid: str, station_id: str) -> dict[str, Any]:
     return workspace_view(pid, station_id)
 
 
+def _units_view(pid: str) -> dict[str, Any]:
+    from pipeline.units import units_view
+
+    try:
+        return units_view(pid)
+    except Exception:  # noqa: BLE001
+        return {"enabled": False, "items": []}
+
+
 def _lines_view(pid: str) -> list[dict[str, Any]]:
     from pipeline import lines
 
@@ -1101,6 +1110,7 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
         "audio_assets": _audio_assets_view(pid),
         "schedule": (_read_json(_folder(pid) / "调度记录.json", {"items": []}).get("items") or [])[:20],
         "lines": _lines_view(pid),
+        "units": _units_view(pid),
         "disk": disk_status(),
         "cost_limit": cost_limit_value(),
         "confirm": {

@@ -68,6 +68,45 @@
     </section>
 
     <section class="card">
+      <h2>影视公司表格</h2>
+      <p class="muted">按确认稿和分镜导出分场表、对白表、角色表，写到作品输出目录的表格文件夹。</p>
+      <div class="row">
+        <button class="secondary" type="button" :disabled="jobBusy" @click="doExportTables">导出分场表、对白表、角色表</button>
+      </div>
+      <p v-if="tablesNote" class="muted">{{ tablesNote }}</p>
+      <div v-if="tablesFiles.length">
+        <div v-for="item in tablesFiles" :key="item.name" class="muted">{{ item.name }}：<a :href="item.url" target="_blank">{{ item.file }}</a></div>
+      </div>
+    </section>
+    <section class="card" v-if="ws.project.value?.kind === 'graphic'">
+      <h2>印刷 PDF（带出血）</h2>
+      <p class="muted">填写印刷尺寸和出血（毫米）后，成片确认了才能导出带出血的印刷 PDF。没填写时不导出，也不编造毫米数。</p>
+      <div class="row">
+        <div>
+          <label>宽（毫米）</label>
+          <input v-model.number="printWidth" type="number" min="0.1" step="0.1" placeholder="可不填" style="width: 120px" />
+        </div>
+        <div>
+          <label>高（毫米）</label>
+          <input v-model.number="printHeight" type="number" min="0.1" step="0.1" placeholder="可不填" style="width: 120px" />
+        </div>
+        <div>
+          <label>出血（毫米）</label>
+          <input v-model.number="printBleed" type="number" min="0" step="0.1" placeholder="可不填" style="width: 120px" />
+        </div>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="savePrintSpec">保存印刷规格</button>
+        <button type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed" @click="doExportPrintPdf">导出印刷 PDF</button>
+      </div>
+      <p v-if="printNote" class="muted">{{ printNote }}</p>
+      <p v-if="ws.payload.value.print_spec?.width_mm">
+        已填印刷规格：{{ ws.payload.value.print_spec.width_mm }}×{{ ws.payload.value.print_spec.height_mm }} mm，出血 {{ ws.payload.value.print_spec.bleed_mm ?? 0 }} mm
+      </p>
+      <p v-if="ws.payload.value.print_pdf?.file" class="muted">
+        印刷 PDF：<a :href="printPdfUrl" target="_blank">{{ ws.payload.value.print_pdf.file }}</a>
+        （页面 {{ ws.payload.value.print_pdf.page_mm?.join(" × ") }} mm，{{ ws.payload.value.print_pdf.note }}）
+      </p>
+    </section>
+    <section class="card">
       <h2>粗报价</h2>
       <p class="muted">{{ quote?.note || "读取中…" }}</p>
       <div v-if="quote" class="row">
@@ -220,6 +259,85 @@ const quote = ref<{
   note: string;
 } | null>(null);
 const watermarks = ref<WatermarkItem[]>([]);
+const tablesNote = ref("");
+const tablesFiles = ref<{ name: string; file: string; url: string }[]>([]);
+const printWidth = ref<number | string>("");
+const printHeight = ref<number | string>("");
+const printBleed = ref<number | string>("");
+const printNote = ref("");
+
+const printPdfUrl = computed(() => {
+  const rel = String(ws.payload.value.print_pdf?.file || "");
+  const match = rel.match(/^outputs\/(.+)$/);
+  return match ? `/media/${match[1]}` : rel;
+});
+
+function mediaUrl(rel: string) {
+  const match = rel.match(/^outputs\/(.+)$/);
+  return match ? `/media/${match[1]}` : rel;
+}
+
+function syncPrintSpec() {
+  const spec = (ws.payload.value.print_spec || {}) as Record<string, any>;
+  printWidth.value = spec.width_mm ?? "";
+  printHeight.value = spec.height_mm ?? "";
+  printBleed.value = spec.bleed_mm ?? "";
+}
+
+function syncTables() {
+  const files = (ws.payload.value.tables_export?.files || {}) as Record<string, string>;
+  tablesFiles.value = Object.entries(files).map(([name, file]) => ({ name, file, url: mediaUrl(String(file)) }));
+}
+
+async function savePrintSpec() {
+  jobBusy.value = true;
+  printNote.value = "";
+  try {
+    const spec: Record<string, number | null> = {
+      width_mm: printWidth.value === "" ? null : Number(printWidth.value),
+      height_mm: printHeight.value === "" ? null : Number(printHeight.value),
+      bleed_mm: printBleed.value === "" ? null : Number(printBleed.value),
+    };
+    await api(`/api/projects/${ws.projectId.value}/intake`, {
+      method: "POST",
+      body: JSON.stringify({ print_spec: spec }),
+    });
+    printNote.value = "印刷规格已保存。";
+    await ws.load(true);
+  } catch (err) {
+    printNote.value = err instanceof Error ? err.message : "印刷规格没有保存";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doExportPrintPdf() {
+  jobBusy.value = true;
+  printNote.value = "";
+  try {
+    await ws.exportPrintPdf();
+    printNote.value = "印刷 PDF 已导出。";
+  } catch (err) {
+    printNote.value = err instanceof Error ? err.message : "印刷 PDF 没有导出";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doExportTables() {
+  jobBusy.value = true;
+  tablesNote.value = "";
+  try {
+    await ws.exportTables();
+    await ws.load(true);
+    tablesNote.value = "分场表、对白表、角色表已导出。";
+    syncTables();
+  } catch (err) {
+    tablesNote.value = err instanceof Error ? err.message : "表格没有导出";
+  } finally {
+    jobBusy.value = false;
+  }
+}
 
 const platformExports = computed<{ ratio: string; width: number; height: number; file: string }[]>(() => {
   const data = (ws.payload.value.platform_exports || {}) as Record<string, any>;
@@ -410,7 +528,19 @@ watch(
   () => {
     void loadJob();
     void loadQuote();
+    syncPrintSpec();
+    syncTables();
   },
+);
+watch(
+  () => ws.payload.value.print_spec,
+  () => syncPrintSpec(),
+  { immediate: true, deep: true },
+);
+watch(
+  () => ws.payload.value.tables_export,
+  () => syncTables(),
+  { immediate: true, deep: true },
 );
 
 onMounted(async () => {

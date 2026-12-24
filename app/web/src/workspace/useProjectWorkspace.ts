@@ -54,6 +54,28 @@ export type WorkspaceView = {
     blender_frames?: string[];
   };
   schedule?: { time: string; action: string; reason: string; station: string }[];
+  units?: {
+    enabled: boolean;
+    unit_type?: string;
+    mode?: string;
+    index: number;
+    count: number;
+    whole_composed: boolean;
+    whole_source: string;
+    items: {
+      id: string;
+      index: number;
+      label: string;
+      status: string;
+      confirmed: boolean;
+      preview_confirmed: boolean;
+      film_confirmed: boolean;
+      has_preview: boolean;
+      has_film: boolean;
+      chars: number;
+      error: string;
+    }[];
+  };
   lines?: {
     id: string;
     project_id: string;
@@ -564,6 +586,44 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     }
   }
 
+  async function switchUnit(index: number) {
+    await run(`/api/projects/${projectId.value}/units/switch`, { index });
+  }
+
+  async function nextUnit() {
+    await run(`/api/projects/${projectId.value}/units/next`);
+  }
+
+  async function prevUnit() {
+    await run(`/api/projects/${projectId.value}/units/prev`);
+  }
+
+  async function updateUnitCount(count: number) {
+    await run(`/api/projects/${projectId.value}/units/count`, { count });
+  }
+
+  async function saveIntake(body: Record<string, unknown>) {
+    await run(`/api/projects/${projectId.value}/intake`, body);
+  }
+
+  async function loadChapter(index: number) {
+    await run(`/api/projects/${projectId.value}/chapters/load`, { index });
+  }
+
+  async function exportTables() {
+    return api<{ files: Record<string, string> }>(`/api/projects/${projectId.value}/tables/export`, { method: "POST" });
+  }
+
+  async function exportPrintPdf() {
+    const info = await api<Record<string, unknown>>(`/api/projects/${projectId.value}/print-pdf`, { method: "POST" });
+    await load(true);
+    await loadWorkspace("export");
+    return info;
+  }
+
+  const removeSilence = () => run(`/api/projects/${projectId.value}/timeline/desilence`);
+  const normalizeLoudness = () => run(`/api/projects/${projectId.value}/timeline/loudness`);
+
   onMounted(async () => {
     const settings = await api<{ watermark_text: string }>("/api/settings");
     watermark.value = settings.watermark_text || "";
@@ -700,6 +760,16 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     submitLine,
     cancelLine,
     refreshLines,
+    switchUnit,
+    nextUnit,
+    prevUnit,
+    updateUnitCount,
+    saveIntake,
+    loadChapter,
+    exportTables,
+    exportPrintPdf,
+    removeSilence,
+    normalizeLoudness,
   };
 }
 

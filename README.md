@@ -139,6 +139,12 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 异步并行线路与显卡排队：互不依赖的步骤可在后台并行（白模预演、3D 场景/产品展示、角色定妆、多语言字幕翻译、外语配音）。需要显卡的线路按顺序排队，界面的「并行线路」显示每条线路的进度、显卡排队位次，可取消排队中的线路或正在进行的线路。接口：`GET/POST /api/projects/{pid}/lines`、`POST /api/lines/{line_id}/cancel`。
 - 外语配音试听与锁定：外语正式配音前必须先试听（`POST /api/projects/{pid}/multilang-dub-preview`）并锁定该语言的配音音色（`POST /api/projects/{pid}/multilang-dub-lock`）；多语言字幕翻译与外语配音按语言各自记录，某种语言失败时其他语言和中文原版保留，失败原因显示在配音字幕台。
 - 长镜头：电影、电视剧、微短剧、动画动漫里，确认稿明确要求长镜头或一镜到底时，分镜可标 `long_shot` 和 `continuous_seconds`，分镜文件里写明连续秒数，成片仍算一个长镜头不拆成多个镜头；普通镜头仍尽量不超过 3 秒。
+- 开始创作导入：支持写一个想法、导入小说（`.txt`、`.md`、`.docx`，长篇小说按章节切分并可逐章读取）、导入现成剧本或文案；宣传广告可从客户简报开始。导入稿没确认前不能正式生成，改稿只改这一份，不丢重写。接口：`POST /api/intake/extract`、`POST /api/projects/{pid}/intake`、`POST /api/projects/{pid}/chapters/load`。docx 用标准库解析，无需额外依赖。
+- 品牌植入（剧情影像和动画动漫）：开始创作或编剧台可填品牌名、产品或服务、允许露出方式、必须出现的名称或原句、不能出现的表述或画面、目标场次或集；没填不植入。策划单列植入安排，写剧本只落在已写明的场次、动作、道具、环境或对白，不破坏人物动机和情节；确认时给出植入核对，含品牌对白或动作改动要重新确认。
+- 印刷 PDF：海报和连环画可填印刷宽、高和出血（毫米）。成片确认后按填写尺寸导出带出血的 `outputs/作品编号/印刷稿.pdf`（内置最小 PDF 写出，不依赖第三方库）；没填尺寸不导出也不编造毫米数。接口 `POST /api/projects/{pid}/print-pdf`，规格通过 `/intake` 的 `print_spec` 保存。
+- 剪辑时间线台新增去静音（阈值 -35 dB、最短 0.6 秒、两侧留 0.2 秒，优先 ffmpeg-skill，失败回退本机 FFmpeg）和响度整理（-14 LUFS / -1 dBTP）；处理前自动留上一版，成片处理后要重新确认成片。接口 `POST /api/projects/{pid}/timeline/desilence`、`POST /api/projects/{pid}/timeline/loudness`。
+- 按场次、按集、按页推进：电影按场次、微短剧和电视剧及动画按集、连环画按页、海报按张；先完成当前段并确认再进入下一段，已确认段保留，后面失败可从失败处继续。电影和平面作品全部段确认后先合成整稿，再确认整稿、写整片分镜、看成片；各段确认不代替整片确认。各集单独保存各自画面和成片文件，切换段时自动归档和恢复。接口：`GET /api/projects/{pid}/units`、`POST .../units/switch`、`.../units/next`、`.../units/prev`、`.../units/count`。
+- 影视公司表格：可导出 `outputs/作品编号/表格/分场表.md`、`对白表.md`、`角色表.md`（`POST /api/projects/{pid}/tables/export`）。
 - 各台读写同一部作品的交接文件：`策划.md`、`剧本.md`、`视觉设定.md`、`分镜.md`、`分镜.json`、`图片提示词.md`、`视频提示词.md`、`镜头任务.json`、`画布.json`、`能力组合.json`、`剪辑单.md`。交接索引写在 `交接.json` 和 `交接.md`。修改前保留上一版。
 
 ## 风格模板库

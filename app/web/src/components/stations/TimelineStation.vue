@@ -46,6 +46,19 @@
       </div>
     </section>
     <section class="card">
+      <h2>去静音与响度整理</h2>
+      <p class="muted">去静音按静音阈值 -35 dB、最短 0.6 秒、两侧各留 0.2 秒来剪掉停顿；响度整理按 -14 LUFS、真峰值 -1 dBTP 统一响度。处理前自动保留上一版；成片处理后要重新看成片并确认。</p>
+      <div v-if="ws.payload.value.timeline_tools" class="muted">
+        <div v-if="ws.payload.value.timeline_tools.desilence">上次去静音：{{ ws.payload.value.timeline_tools.desilence.updated_at }}（{{ ws.payload.value.timeline_tools.desilence.engine }}）</div>
+        <div v-if="ws.payload.value.timeline_tools.loudness">上次响度整理：{{ ws.payload.value.timeline_tools.loudness.updated_at }}</div>
+      </div>
+      <p v-if="ws.payload.value.film_modified_note" class="muted">{{ ws.payload.value.film_modified_note }}</p>
+      <div class="row">
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.removeSilence()">去静音</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.normalizeLoudness()">响度整理</button>
+      </div>
+    </section>
+    <section class="card">
       <h2>配乐与音效</h2>
       <p class="muted">配乐会循环并压低音量铺满成片；音效按设定时间放进成片。确认校对后重新烧进成片时会自动混入。可按音频格式 wav、mp3、m4a、ogg、aac、flac 上传。</p>
       <div v-if="ws.payload.value.bgm_sfx?.mixed" class="banner">最近一次成片已混入：配乐 {{ (ws.payload.value.bgm_sfx.bgm || []).join("、") || "无" }}；音效 {{ ws.payload.value.bgm_sfx.sfx || 0 }} 条。</div>

@@ -1,5 +1,42 @@
 <template>
   <div>
+    <section class="card" v-if="units?.enabled && units.items.length">
+      <h2>按{{ units.unit_type || "段" }}推进</h2>
+      <p class="muted">
+        先完成当前一{{ units.unit_type || "段" }}，确认后再进入下一{{ units.unit_type || "段" }}。已确认的保留结果，后面失败可以从失败处继续。
+        <span v-if="units.mode === 'compose'">{{ units.whole_source || "全部确认后先合成整稿，再看整片。" }}</span>
+        <span v-else>每{{ units.unit_type || "段" }}单独确认和确认成片；没确认的{{ units.unit_type || "段" }}不能拿去正式生成。</span>
+      </p>
+      <div class="row" style="margin-bottom: 8px">
+        <span v-for="item in units.items" :key="item.id" class="status-pill" :class="item.index === units.index ? 'ok' : ''">
+          {{ item.label }} · {{ item.status }}
+        </span>
+      </div>
+      <div class="row">
+        <span v-if="units.items[units.index]">当前：{{ units.items[units.index].label }} · {{ units.items[units.index].status }}
+          <span v-if="units.items[units.index].error" class="muted"> · {{ units.items[units.index].error }}</span>
+        </span>
+        <button class="secondary" type="button" :disabled="ws.busy.value || units.index <= 0" @click="ws.prevUnit()">上一{{ units.unit_type || "段" }}</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value || units.index >= units.items.length - 1" @click="ws.nextUnit()">下一{{ units.unit_type || "段" }}</button>
+        <template v-if="units.mode === 'episode' && units.items[units.index]?.film_confirmed">
+          <button
+            type="button"
+            :disabled="ws.busy.value || units.index >= units.items.length - 1"
+            @click="ws.nextUnit()"
+          >
+            这一{{ units.unit_type || "段" }}成片已确认，进入下一{{ units.unit_type || "段" }}
+          </button>
+        </template>
+      </div>
+      <p v-if="units.whole_composed" class="muted">各{{ units.unit_type || "段" }}已确认并合成整稿。整稿确认后再写整片分镜、看成片；各{{ units.unit_type || "段" }}确认不代替整片成片确认。</p>
+      <div class="row" style="margin-top: 8px">
+        <label class="row" style="margin: 0; width: auto">
+          <span class="muted">{{ units.unit_type || "段" }}数</span>
+          <input v-model.number="unitCount" type="number" min="1" max="60" style="width: 80px" />
+        </label>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">保存段数</button>
+      </div>
+    </section>
     <section class="card">
       <div class="row" style="margin-bottom: 10px">
         <button
@@ -45,7 +82,17 @@
         <h2>确认剧本</h2>
         <button class="secondary" @click="ws.saveAsTemplate" :disabled="ws.busy.value">{{ t("project.saveTemplate") }}</button>
         <p v-if="!ws.payload.value.script_confirmed && ws.payload.value.script" class="muted">{{ ws.scriptConfirmHint.value }}</p>
+        <p v-if="ws.payload.value.input_mode === 'script'" class="muted">导入的现成稿：确认前后面不能正式生成。可以在下面直接改，或在陈景天对话里说「改成……」，系统只改这一份稿，不会丢掉重写。</p>
+        <p v-if="ws.payload.value.input_mode === 'novel' && ws.payload.value.novel_chapter_title" class="muted">当前读取的小说章节：{{ ws.payload.value.novel_chapter_title }}</p>
         <textarea v-model="ws.script.value" rows="14" @input="ws.dirty.value = true"></textarea>
+        <div v-if="placementSummary.length" class="banner" style="margin-top: 8px">
+          <strong>植入清单（和剧本正文一起确认）</strong>
+          <div v-for="(note, index) in placementSummary" :key="'pl-' + index" class="muted">{{ note }}</div>
+        </div>
+        <div v-if="(ws.payload.value.placement_confirmation || []).length" class="banner">
+          <strong>确认时的植入核对</strong>
+          <div v-for="(note, index) in ws.payload.value.placement_confirmation" :key="'pc-' + index" class="muted">{{ note }}</div>
+        </div>
         <p v-if="ws.payload.value.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ ws.payload.value.spoken_seconds }} 秒。目标时长 {{ ws.payload.value.duration }} 秒。系统不编造语速。</p>
         <div class="row" style="margin-top: 10px">
           <button class="secondary" @click="ws.saveScript">保存修改</button>
@@ -68,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { api } from "../../api/client";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
@@ -76,6 +123,28 @@ import { useWorkspace } from "../../workspace/context";
 defineEmits<{ open: [station: string] }>();
 
 const ws = useWorkspace();
+const units = computed(() => ws.workspace.value?.units);
+const unitCount = ref(1);
+watch(
+  () => [units.value?.count, units.value?.unit_type],
+  () => {
+    if (units.value?.count) unitCount.value = units.value.count;
+  },
+  { immediate: true },
+);
+const placementSummary = computed(() => {
+  const p = (ws.payload.value.brand_placement || {}) as Record<string, any>;
+  if (!p || !p.enabled || !String(p.brand || "").trim()) return [];
+  return [
+    `品牌名：${p.brand}`,
+    `产品或服务：${p.product || "未填写"}`,
+    `允许露出的方式：${p.allowed || "按策划"}`,
+    `必须出现的名称或原句：${p.required_text || "未填写"}`,
+    `不能出现的表述或画面：${p.forbidden || "未填写"}`,
+    `希望落在：${p.target || "按确认稿"}`,
+    "植入不破坏人物动机和情节；确认稿正文和植入清单一起确认，改动含品牌的对白或动作后要重新确认。",
+  ];
+});
 const tabs = [
   { id: "idea", name: "想法 / 小说" },
   { id: "structure", name: "结构" },

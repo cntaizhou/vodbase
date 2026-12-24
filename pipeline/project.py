@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from app.db import get_project, list_projects, now, save_project
+from app.db import get_project, list_projects, log_op, now, save_project
 from app.runtime_ctx import current_account, current_source
 from app.errors import sanitize_visible, user_message
 from app.paths import OUTPUTS, PROJECTS
@@ -223,7 +223,33 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
         "risk_notes": [],
         "needs_recut": False,
         "needs_reproofread": False,
+        "input_mode": data.get("input_mode") or "idea",
+        "imported_script": "",
+        "imported_confirmed": False,
+        "client_brief": data.get("client_brief") or "",
+        "brand_placement": {},
+        "print_spec": {},
     }
+    if data.get("imported_script"):
+        payload["imported_script"] = str(data.get("imported_script") or "").strip()
+        payload["script"] = payload["imported_script"]
+        payload["input_mode"] = data.get("input_mode") or "script"
+    if data.get("input_mode"):
+        payload["input_mode"] = str(data.get("input_mode"))
+    if data.get("episodes") is not None:
+        payload["episodes"] = max(1, min(60, int(data.get("episodes") or 1)))
+    if data.get("scenes") is not None:
+        payload["scenes"] = max(1, min(60, int(data.get("scenes") or 1)))
+    if data.get("pages") is not None:
+        payload["pages"] = max(1, min(60, int(data.get("pages") or 1)))
+    if isinstance(data.get("brand_placement"), dict) and data.get("brand_placement"):
+        from pipeline.intake import _clean_placement
+
+        payload["brand_placement"] = _clean_placement(data["brand_placement"])
+    if isinstance(data.get("print_spec"), dict) and data.get("print_spec"):
+        from pipeline.intake import _clean_print_spec
+
+        payload["print_spec"] = _clean_print_spec(data["print_spec"])
     row = {
         "id": pid,
         "name": name,
@@ -247,6 +273,12 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
     apply_lock_to_payload(payload, str(row.get("kind") or "promo"), payload)
     write_visual_bible(folder, payload, str(row.get("kind") or "promo"))
     save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
+    try:
+        from pipeline.units import ensure_units
+
+        ensure_units(pid)
+    except Exception:  # noqa: BLE001
+        pass
     return get_project(pid)  # type: ignore[return-value]
 
 
@@ -256,9 +288,29 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     work_kind = str(row.get("kind") or "promo")
     subtype = str(row.get("subtype") or "")
     kind = _writer_kind(work_kind)
-    source = payload.get("idea") or payload.get("novel") or ""
-    if not source.strip():
-        raise RuntimeError("请先填写想法或导入小说")
+    input_mode = str(payload.get("input_mode") or "idea")
+    source = (
+        payload.get("imported_script")
+        or payload.get("client_brief")
+        or payload.get("idea")
+        or payload.get("novel")
+        or ""
+    )
+    if input_mode == "novel":
+        source = payload.get("novel") or payload.get("novel_chapters") and payload["novel"]
+    if input_mode == "brief":
+        source = payload.get("client_brief") or payload.get("idea") or ""
+    if input_mode == "script":
+        source = payload.get("imported_script") or payload.get("script") or ""
+    if not str(source).strip():
+        raise RuntimeError("请先填写想法或导入小说、现成剧本或客户简报")
+    unit_note = ""
+    unit_index = int(payload.get("unit_index") or 0)
+    units = payload.get("units") or []
+    unit_label = ""
+    if units and 0 <= unit_index < len(units):
+        unit_label = str(units[unit_index].get("label") or "")
+        unit_note = f"当前只写{unit_label}，先完成这一段再进入下一段；其他分段保留各自确认结果。"
     kind_name = {
         "promo": "宣传广告",
         "drama": "微短剧一集",
@@ -296,11 +348,42 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         plan_need = "电视剧必须包含剧集梗概、人物小传、分集提纲、本集钩子和结尾悬念。"
     else:
         plan_need = "微短剧必须包含分集大纲、开头钩子和结尾悬念。"
+    from pipeline.intake import placement_block
+
+    placement_text = placement_block(payload) if work_kind in {"drama", "anime"} else ""
+    imported_script = ""
+    if input_mode == "script":
+        imported_script = str(payload.get("imported_script") or payload.get("script") or "").strip()
+        if not imported_script:
+            raise RuntimeError("请先导入现成剧本或文案")
+    brief_text = str(payload.get("client_brief") or "").strip() if input_mode == "brief" else ""
+    if input_mode == "brief" and not brief_text:
+        raise RuntimeError("请先填写客户简报")
+    if unit_note:
+        plan_prompt_prefix = f"{unit_label}：{unit_note}\n"
+    else:
+        plan_prompt_prefix = ""
+    plan_source = imported_script if imported_script else source
     plan_prompt = (
-        f"作品类型：{kind_name}。输入：{source}\n"
+        f"{plan_prompt_prefix}作品类型：{kind_name}。输入：{plan_source}\n"
         f"目标时长约 {payload['duration']} 秒。风格：{payload['style']}。\n"
         f"请写出中文策划。{plan_need}"
     )
+    if brief_text:
+        plan_prompt += (
+            "\n这是从客户简报开始的宣传广告。策划必须单列：产品、约束、必须出现的文字、不能出现的表述、"
+            "卖点、受众、时长、创意概念、时长分配（开头吸引、展示卖点、结尾行动号召）。"
+            "创意概念先给两三个供用户选定，选定后再写唯一脚本。\n客户简报：\n" + brief_text
+        )
+    if imported_script:
+        plan_prompt += (
+            "\n这是一份现成剧本或文案。只根据这份稿写出策划和大纲，不丢掉原稿重写成另一套。现成稿：\n"
+            + imported_script[:4000]
+        )
+    if input_mode == "novel" and payload.get("novel_chapter_title"):
+        plan_prompt += f"\n导入小说当前章节：{payload['novel_chapter_title']}。只按这一章写策划，长篇小说按章读取。"
+    if placement_text:
+        plan_prompt += "\n" + placement_text + "\n策划里必须单列「植入安排」：写明品牌落在哪一场、以什么动作、道具、环境或对白出现，只一处主要露出，不破坏人物动机和情节。"
     if payload.get("style_prompt"):
         plan_prompt += f"\n风格模板参考：{str(payload['style_prompt'])[:600]}"
     from pipeline.director_presets import lock_visible_text
@@ -312,6 +395,24 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     payload["plan"] = plan["text"]
     payload["plan_model"] = {"provider": plan["provider"], "model": plan["model"], "tier": plan["tier"], "fallback_note": plan.get("fallback_note")}
     _write(_dir(pid) / "策划.md", payload["plan"])
+    if imported_script:
+        if payload.get("script") != imported_script:
+            _save_version(pid, "剧本", str(payload.get("script") or ""))
+        payload["script"] = imported_script
+        payload["script_confirmed"] = False
+        payload["imported_confirmed"] = False
+        payload["preview_confirmed"] = False
+        payload["film_confirmed"] = False
+        payload["risk_notes"] = content_risks(payload["script"])
+        _write(_dir(pid) / "剧本.md", payload["script"])
+        result = _persist(row, payload, "script", "待确认导入稿")
+        try:
+            from pipeline.units import sync_current
+
+            sync_current(pid)
+        except Exception:  # noqa: BLE001
+            pass
+        return result
     if work_kind == "promo":
         script_prompt = (
             "根据下面策划写出确认用广告脚本。先按方法审查并改写一轮，只交一份稿。\n"
@@ -404,6 +505,16 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
                 "不要把品牌名、作品类型词（如微短剧、短剧、广告）写进画面文字，也不要让画面出现可读文字。\n"
                 "对白和旁白写完整中文句，不要漏字。"
             )
+    if placement_text:
+        script_prompt += (
+            "\n" + placement_text
+            + "\n交确认稿时把品牌植入按上面的落点写进剧本正文（正文和植入清单一起给出）。"
+            "没填写植入要求时不要在剧本里植入品牌。"
+        )
+    if unit_label and kind in {"drama", "anime"}:
+        script_prompt += f"\n当前要写的分段是：{unit_label}。只写这一段，不要把其他分段的内容写进来。"
+    if brief_text:
+        script_prompt += "\n按客户简报和策划写出唯一一份确认脚本，必须出现和禁止出现的表述要照策划执行。"
     script = call_writer(kind, "成片档", "确认稿", script_prompt, pid)
     payload["script"] = repair_script_titles(
         script["text"],
@@ -411,6 +522,13 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         payload.get("idea") or "",
         brand_from_payload(payload, str(row.get("name") or "")),
     )
+    payload["confirmed_placement"] = []
+    try:
+        from pipeline.units import sync_current
+
+        sync_current(pid)
+    except Exception:  # noqa: BLE001
+        pass
     from pipeline.workspace import combo_options as _combo_options
 
     try:
@@ -451,8 +569,16 @@ def save_script(pid: str, text: str) -> dict[str, Any]:
     payload["needs_recut"] = False
     payload["needs_reproofread"] = False
     payload["risk_notes"] = content_risks(payload["script"])
+    payload["imported_confirmed"] = False
     _write(_dir(pid) / "剧本.md", payload["script"])
-    return _persist(row, payload, "script", "待重新确认剧本")
+    saved = _persist(row, payload, "script", "待重新确认剧本")
+    try:
+        from pipeline.units import sync_current
+
+        sync_current(pid)
+    except Exception:  # noqa: BLE001
+        pass
+    return saved
 
 
 def revert_script(pid: str) -> dict[str, Any]:
@@ -511,10 +637,24 @@ def confirm_script(pid: str) -> dict[str, Any]:
             _persist(row, payload, "script", "旁白超出目标时长")
             raise RuntimeError(message)
     payload["risk_notes"] = content_risks(payload["script"])
+    if payload.get("imported_script"):
+        payload["imported_confirmed"] = True
+    if str(row.get("kind") or "") in {"drama", "anime"}:
+        from pipeline.intake import placement_for_confirmation
+
+        payload["placement_confirmation"] = placement_for_confirmation(payload)
     payload["script_confirmed"] = True
     payload["character"] = {}
     _write(folder / "剧本.md", payload["script"])
-    return _persist(row, payload, "storyboard", "已确认剧本")
+    saved = _persist(row, payload, "storyboard", "已确认剧本")
+    try:
+        from pipeline.units import after_script_confirmed, sync_current
+
+        sync_current(pid)
+        after_script_confirmed(pid)
+        return project_view(pid)
+    except Exception:  # noqa: BLE001
+        return saved
 
 
 def _default_shots(payload: dict[str, Any], kind: str) -> list[dict[str, Any]]:
@@ -559,6 +699,12 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     payload = row["payload"]
     if not payload.get("script_confirmed"):
         raise RuntimeError("剧本还没有确认，后面不能正式生成")
+    units = payload.get("units") or []
+    if units and str(payload.get("unit_mode") or "") == "compose":
+        if not payload.get("whole_composed"):
+            raise RuntimeError("先把每一场或每一页的稿都确认，全部确认后系统先合成整稿，再写整片分镜")
+        if not payload.get("script_confirmed"):
+            raise RuntimeError("整稿还没有确认，不能写整片分镜")
     from pipeline.character3d import ensure_for_shots, needs_character_assets
 
     kind_now = str(row.get("kind") or "promo")
@@ -2088,6 +2234,103 @@ def project_view(pid: str) -> dict[str, Any]:
             data["payload"] = payload
             save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
     return data
+
+
+def _timeline_target(folder: Path, payload: dict[str, Any]) -> tuple[Path, str]:
+    film = folder / str(payload.get("film_file") or "final.mp4")
+    if film.is_file() and film.stat().st_size > 1000:
+        return film, "film"
+    voiced = folder / "画面配音.mp4"
+    if voiced.is_file() and voiced.stat().st_size > 1000:
+        return voiced, "master"
+    picture = folder / "画面.mp4"
+    if picture.is_file() and picture.stat().st_size > 1000:
+        return picture, "picture"
+    raise RuntimeError("还没有可处理的成片或画面，先做出画面后再去静音或整理响度")
+
+
+def _backup_timeline_file(folder: Path, target: Path, label: str) -> str:
+    versions = folder / "versions"
+    versions.mkdir(parents=True, exist_ok=True)
+    stamp = now().replace("-", "").replace(":", "").replace(" ", "-")
+    backup = versions / f"{target.stem}-{label}-{stamp}{target.suffix}"
+    backup.write_bytes(target.read_bytes())
+    return str(backup.relative_to(folder)).replace("\\", "/")
+
+
+def remove_silence_timeline(pid: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    folder = _dir(pid)
+    target, which = _timeline_target(folder, payload)
+    backup = _backup_timeline_file(folder, target, "去静音前")
+    temp = target.with_name(target.stem + "-去静音" + target.suffix)
+    if temp.exists():
+        temp.unlink()
+    engine = "本机 FFmpeg"
+    try:
+        from pipeline.skill import run_skill, skill_script
+
+        if skill_script("silence.py"):
+            run_skill("silence.py", [str(target), "-o", str(temp), "--threshold", "-35", "--min-silence", "0.6", "--margin", "0.2", "--overwrite"])
+            if temp.is_file() and temp.stat().st_size > 1000:
+                engine = "ffmpeg-skill"
+    except Exception:  # noqa: BLE001
+        engine = "本机 FFmpeg"
+    if not temp.is_file() or temp.stat().st_size < 1000:
+        from app.toolpath import which_tool
+        import subprocess
+
+        ffmpeg = which_tool("ffmpeg") or "ffmpeg"
+        subprocess.run(
+            [ffmpeg, "-y", "-i", str(target), "-vf", "silenceremove=start_periods=1:start_silence=0.15:start_threshold=-35dB:stop_periods=1:stop_duration=0.6:stop_threshold=-35dB", "-af", "silenceremove=start_periods=1:start_silence=0.15:start_threshold=-35dB:stop_periods=1:stop_duration=0.6:stop_threshold=-35dB", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(temp)],
+            capture_output=True,
+        )
+    if not temp.is_file() or temp.stat().st_size < 1000:
+        raise RuntimeError("去静音没有完成，原文件保留")
+    temp.replace(target)
+    info = {"engine": engine, "target": which, "backup": backup, "updated_at": now()}
+    payload["timeline_tools"] = {**dict(payload.get("timeline_tools") or {}), "desilence": info}
+    if which == "film":
+        payload["film_confirmed"] = False
+        payload["film_modified_note"] = "成片已去静音，时长可能变短。请重新看成片并确认后再导出。"
+    elif which == "master":
+        payload["preview_confirmed"] = False
+        payload["film_confirmed"] = False
+        payload["needs_recut"] = True
+    log_op(project_id=pid, action="去静音", reason=f"处理 {target.name}（{engine}），上一版已保留", target="剪辑时间线台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "去静音", f"处理 {target.name}（{engine}）", "剪辑时间线台")
+    return _persist(row, payload, "timeline", "已去静音")
+
+
+def loudness_timeline(pid: str) -> dict[str, Any]:
+    row = _payload(pid)
+    payload = row["payload"]
+    folder = _dir(pid)
+    target, which = _timeline_target(folder, payload)
+    backup = _backup_timeline_file(folder, target, "响度整理前")
+    temp = target.with_name(target.stem + "-响度" + target.suffix)
+    if temp.exists():
+        temp.unlink()
+    normalize_loudness(target, temp)
+    if not temp.is_file() or temp.stat().st_size < 1000:
+        raise RuntimeError("响度整理没有完成，原文件保留")
+    temp.replace(target)
+    info = {"target": which, "backup": backup, "target_lufs": -14, "true_peak": -1, "engine": edit_engine(), "updated_at": now()}
+    payload["timeline_tools"] = {**dict(payload.get("timeline_tools") or {}), "loudness": info}
+    if which == "film":
+        payload["film_confirmed"] = False
+        payload["film_modified_note"] = "成片已做响度整理，请重新看成片并确认后再导出。"
+    elif which == "master":
+        payload["film_confirmed"] = False
+        payload["needs_recut"] = True
+    log_op(project_id=pid, action="响度整理", reason=f"处理 {target.name}，目标 -14 LUFS / -1 dBTP", target="剪辑时间线台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "响度整理", f"处理 {target.name}，目标 -14 LUFS", "剪辑时间线台")
+    return _persist(row, payload, "timeline", "已响度整理")
 
 
 def _load_vision_files(pid: str) -> dict[str, Any] | None:
