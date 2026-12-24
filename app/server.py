@@ -74,6 +74,7 @@ class SettingsIn(BaseModel):
 class ExportIn(BaseModel):
     sample: bool = True
     watermark_text: str | None = None
+    jianying: bool = False
 
 
 class CueIn(BaseModel):
@@ -409,7 +410,17 @@ def confirm_film(pid: str) -> dict[str, Any]:
 
 @app.post("/api/projects/{pid}/export")
 def export(pid: str, body: ExportIn) -> dict[str, Any]:
-    return _run(proj.export_film, pid, body.sample, body.watermark_text)
+    return _run(proj.export_film, pid, body.sample, body.watermark_text, body.jianying)
+
+
+@app.post("/api/projects/{pid}/jianying-draft")
+def jianying_draft(pid: str) -> dict[str, Any]:
+    return _run(proj.export_jianying_draft, pid)
+
+
+@app.post("/api/projects/{pid}/jianying-install")
+def jianying_install(pid: str) -> dict[str, Any]:
+    return _run(proj.install_jianying_draft, pid)
 
 
 @app.post("/api/projects/{pid}/review-note")

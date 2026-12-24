@@ -513,6 +513,20 @@ def _dispatch(
     if compact in {"确认", "确认剧本", "确认预览", "确认成片", "确认校对", "确认头部", "确认全身", "确认头部渲染图", "确认全身渲染图"} or compact.startswith("确认"):
         return _confirm(project_id, compact, payload), project_id
 
+    if any(word in compact for word in ("剪映草稿", "导出剪映", "装进本机剪映", "装进剪映")):
+        if not payload.get("film_confirmed"):
+            return "成片还没有确认，不能导出剪映草稿。确认点不能跳过。", project_id
+        if any(word in compact for word in ("装进本机剪映", "装进剪映")):
+            proj.install_jianying_draft(project_id)
+            log_op(project_id=project_id, action="装进本机剪映", reason="用户要求写入剪映草稿库", target="剪映草稿")
+            note = (proj.project_view(project_id).get("payload") or {}).get("jianying_install_note") or "已装进本机剪映。"
+            return str(note), project_id
+        proj.export_jianying_draft(project_id)
+        log_op(project_id=project_id, action="导出剪映草稿", reason="用户选择导出剪映草稿", target="剪映草稿")
+        draft = (proj.project_view(project_id).get("payload") or {}).get("jianying_draft") or {}
+        path = draft.get("dir") or "作品导出目录"
+        return f"剪映草稿已写到 {path}。默认不装进剪映，也不代替成片交付。草稿默认不烧水印。", project_id
+
     if "锁定" in compact and "音色" in compact:
         proj.lock_voice(project_id)
         log_op(project_id=project_id, action="锁定音色", reason="用户在对话里锁定音色", target="配音")
@@ -639,7 +653,7 @@ def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
     if compact == "确认成片" or (compact == "确认" and waiting == "film"):
         proj.confirm_film(pid)
         log_op(project_id=pid, action="确认成片", reason="用户在对话里确认成片", target="成片")
-        return "成片已确认。可以在作品页导出。"
+        return "成片已确认。可以在作品页导出。剪映草稿是可选项，默认不导出。"
     if waiting:
         return "现在还不能这样确认。" + _waiting_text(payload)
     return "现在没有等你确认的步骤。" + _progress_reply(pid)
