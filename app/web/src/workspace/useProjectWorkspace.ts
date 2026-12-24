@@ -379,6 +379,10 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     project.value = workspace.value.project;
   }
 
+  async function threeD() {
+    await run(`/api/projects/${projectId.value}/three-d`);
+  }
+
   async function uploadLook(image: string) {
     await run(`/api/projects/${projectId.value}/character-look-upload`, { image });
   }
@@ -566,6 +570,7 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     oneClick,
     saveCombo,
     writePrevis,
+    threeD,
     uploadLook,
     applyDirectorToShot,
     rerunCanvas,

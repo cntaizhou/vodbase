@@ -163,6 +163,10 @@ def _default_style(kind: str) -> str:
         return "平面构图"
     if kind == "social":
         return "社交短片"
+    if kind == "anime":
+        return "动画动漫"
+    if kind == "three":
+        return "立体展示"
     return "商业文字动效"
 
 
@@ -248,16 +252,27 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
 def write_plan_and_script(pid: str) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
-    kind = _writer_kind(str(row.get("kind") or "promo"))
+    work_kind = str(row.get("kind") or "promo")
+    subtype = str(row.get("subtype") or "")
+    kind = _writer_kind(work_kind)
     source = payload.get("idea") or payload.get("novel") or ""
     if not source.strip():
         raise RuntimeError("请先填写想法或导入小说")
-    kind_name = {"promo": "宣传广告", "drama": "微短剧一集", "graphic": "海报或连环画", "social": "社媒视频"}.get(kind, "作品")
-    if kind == "promo":
+    kind_name = {
+        "promo": "宣传广告",
+        "drama": "微短剧一集",
+        "graphic": "海报或连环画",
+        "social": "社媒视频",
+        "anime": "动画动漫",
+        "three": "立体内容（3D 角色）",
+    }.get(work_kind, "作品")
+    if work_kind == "drama":
+        kind_name = {"电影": "电影", "电视剧": "电视剧", "微短剧": "微短剧一集"}.get(subtype, "微短剧一集")
+    if work_kind == "promo":
         plan_need = "宣传广告必须包含卖点、受众、时长、必须出现的文字、创意概念、时长分配（开头吸引、展示卖点、结尾行动号召）、必须出现和禁止出现的表述。"
-    elif kind == "graphic":
+    elif work_kind == "graphic":
         plan_need = "这是海报或连环画，不要写成宣传广告或微短剧。必须写清画幅、画面主体、构图、必须出现的物件，以及纸面是否保持素面。试看画面不超过 1280x720。"
-    elif kind == "social":
+    elif work_kind == "social":
         plan_need = (
             "这是社媒视频，面向社交平台的短时长片子，不要写成微短剧一集或宣传广告。"
             "必须写清画幅、风格、时长，以及开头如何抓住观看。"
@@ -266,6 +281,14 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
         )
         if payload.get("style_prompt"):
             plan_need += "下面这段是风格参考，不要照抄里面的秒数去改分镜规则。"
+    elif work_kind == "anime":
+        plan_need = "这是动画动漫，不要写成真人实拍宣传广告。必须包含故事梗概、角色造型、统一画风、镜头节奏和结尾钩子。"
+    elif work_kind == "three":
+        plan_need = "立体内容要做 3D 角色。必须写清角色外形、发型、服装、配色、三视图和展示动作，供角色三维建模。不要写成长篇剧情。"
+    elif work_kind == "drama" and subtype == "电影":
+        plan_need = "电影剧本必须包含故事梗概、分场大纲、人物小传、开头钩子和结尾收束。"
+    elif work_kind == "drama" and subtype == "电视剧":
+        plan_need = "电视剧必须包含剧集梗概、人物小传、分集提纲、本集钩子和结尾悬念。"
     else:
         plan_need = "微短剧必须包含分集大纲、开头钩子和结尾悬念。"
     plan_prompt = (
@@ -284,7 +307,7 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     payload["plan"] = plan["text"]
     payload["plan_model"] = {"provider": plan["provider"], "model": plan["model"], "tier": plan["tier"], "fallback_note": plan.get("fallback_note")}
     _write(_dir(pid) / "策划.md", payload["plan"])
-    if kind == "promo":
+    if work_kind == "promo":
         script_prompt = (
             "根据下面策划写出确认用广告脚本。先按方法审查并改写一轮，只交一份稿。\n"
             f"策划：\n{payload['plan']}\n输入：{source}\n"
@@ -292,7 +315,7 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             "画面文字必须写完整词句，不要用分号把一个词拆开，不要漏字。例如要写湖畔，不要写成湖；畔；要写一杯清茶，不要写成一杯清。"
             "不要把「广告」或作品类型词写进画面文字。"
         )
-    elif kind == "graphic":
+    elif work_kind == "graphic":
         script_prompt = (
             "根据下面策划写出确认用海报或连环画稿。先按方法审查并改写一轮，只交一份稿。\n"
             f"策划：\n{payload['plan']}\n输入：{source}\n"
@@ -300,17 +323,7 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             "分镜如果要茶杯，必须写清楚茶杯，不要改成圆环或色块。"
             "画面不要出现可读文字和作品类型词。确认过的字只写在后期叠字说明里。"
         )
-    else:
-        script_prompt = (
-            "根据下面策划写出确认用第1集剧本。先按方法审查并改写一轮，只交一份稿。\n"
-            f"策划：\n{payload['plan']}\n输入：{source}\n"
-            f"目标时长约 {payload['duration']} 秒。开头要有钩子，结尾要有悬念。\n"
-            "按镜头写出画面、人物动作、画外音对白或旁白、时长。写实对白默认做成画外音，不要写正脸长台词。\n"
-            "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
-            "不要把品牌名、作品类型词（如微短剧、短剧、广告）写进画面文字，也不要让画面出现可读文字。\n"
-            "对白和旁白写完整中文句，不要漏字。"
-        )
-    if kind == "social":
+    elif work_kind == "social":
         script_prompt = (
             "根据下面策划写出确认用社媒视频稿。先按方法审查并改写一轮，只交一份稿。\n"
             f"策划：\n{payload['plan']}\n输入：{source}\n"
@@ -325,6 +338,54 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
             + "画面描述只写看得见的场景、人物和动作。不要把作品类型词写进画面文字，也不要让画面出现可读文字。\n"
             "画面内文字只写在后期叠字说明里。对白和旁白写完整中文句，不要漏字。"
         )
+    elif work_kind == "anime":
+        script_prompt = (
+            "根据下面策划写出确认用动画动漫稿。先按方法审查并改写一轮，只交一份稿。\n"
+            f"策划：\n{payload['plan']}\n输入：{source}\n"
+            f"目标时长约 {payload['duration']} 秒。\n"
+            "按镜头写出画面、人物动作、旁白或对白、时长。画风要统一，角色造型和策划一致。\n"
+            "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
+            "不要把作品类型词或品牌名写进画面文字，也不要让画面出现可读文字。\n"
+            "对白和旁白写完整中文句，不要漏字。"
+        )
+    elif work_kind == "three":
+        script_prompt = (
+            "根据下面策划写出确认用 3D 角色造型稿。先按方法审查并改写一轮，只交一份稿。\n"
+            f"策划：\n{payload['plan']}\n输入：{source}\n"
+            "写清角色外形、发型、服装、配色、三视图要求和展示动作。只写这个 3D 角色的造型和展示，不要写长篇台词和复杂剧情。\n"
+            "不要写品牌名和作品类型词。"
+        )
+    else:
+        if subtype == "电影":
+            script_prompt = (
+                "根据下面策划写出确认用电影分场剧本。先按方法审查并改写一轮，只交一份稿。\n"
+                f"策划：\n{payload['plan']}\n输入：{source}\n"
+                f"目标时长约 {payload['duration']} 秒。按场次和镜头写出画面、人物动作、画外音对白或旁白、时长。\n"
+                "开头要有钩子，结尾要收束。写实对白默认做成画外音，不要写正脸长台词。\n"
+                "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
+                "不要把品牌名、作品类型词写进画面文字，也不要让画面出现可读文字。\n"
+                "对白和旁白写完整中文句，不要漏字。"
+            )
+        elif subtype == "电视剧":
+            script_prompt = (
+                "根据下面策划写出确认用电视剧分集剧本。先按方法审查并改写一轮，只交一份稿。\n"
+                f"策划：\n{payload['plan']}\n输入：{source}\n"
+                f"目标时长约 {payload['duration']} 秒。按场次和镜头写出画面、人物动作、画外音对白或旁白、时长。\n"
+                "本集开头要有钩子，结尾要有悬念。写实对白默认做成画外音，不要写正脸长台词。\n"
+                "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
+                "不要把品牌名、作品类型词写进画面文字，也不要让画面出现可读文字。\n"
+                "对白和旁白写完整中文句，不要漏字。"
+            )
+        else:
+            script_prompt = (
+                "根据下面策划写出确认用第1集剧本。先按方法审查并改写一轮，只交一份稿。\n"
+                f"策划：\n{payload['plan']}\n输入：{source}\n"
+                f"目标时长约 {payload['duration']} 秒。开头要有钩子，结尾要有悬念。\n"
+                "按镜头写出画面、人物动作、画外音对白或旁白、时长。写实对白默认做成画外音，不要写正脸长台词。\n"
+                "普通镜头尽量不超过 3 秒。画面描述只写看得见的场景、人物和动作。\n"
+                "不要把品牌名、作品类型词（如微短剧、短剧、广告）写进画面文字，也不要让画面出现可读文字。\n"
+                "对白和旁白写完整中文句，不要漏字。"
+            )
     script = call_writer(kind, "成片档", "确认稿", script_prompt, pid)
     payload["script"] = repair_script_titles(
         script["text"],

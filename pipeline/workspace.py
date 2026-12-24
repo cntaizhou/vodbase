@@ -6,8 +6,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from app.db import log_op, now
-from app.paths import DATA, PROJECTS
+from app.db import delete_trash, list_trash, log_op, move_project_to_trash, now, restore_project_from_trash
+from app.paths import DATA, OUTPUTS, PROJECTS
 from app.runtime_ctx import current_account
 from pipeline import project as proj
 from pipeline.capabilities import scan_capabilities
@@ -1009,6 +1009,46 @@ def start_custom(pid: str, body: dict[str, Any] | None = None) -> dict[str, Any]
     _append_schedule(pid, "自定义组合", f"用户勾选 {', '.join(combo.get('user_selected') or []) or '无'}", "能力库")
     write_handoff_index(pid)
     return workspace_view(pid)
+
+
+def trash_list() -> list[dict[str, Any]]:
+    return list_trash()
+
+
+def trash_move(pid: str) -> dict[str, Any]:
+    view = proj.project_view(pid)
+    account = str(view.get("account") or current_account())
+    result = move_project_to_trash(pid)
+    log_op(project_id=pid, account=account, action="移到回收站", reason="用户把作品移到回收站", target=str(view.get("name") or pid))
+    return result
+
+
+def trash_restore(pid: str) -> dict[str, Any]:
+    item = restore_project_from_trash(pid)
+    log_op(project_id=pid, action="从回收站恢复", reason="用户把作品从回收站恢复", target=str(item.get("name") or pid))
+    return {"id": pid, "name": item.get("name") or pid, "restored": True}
+
+
+def trash_purge(pid: str) -> dict[str, Any]:
+    rows = list_trash()
+    item = next((row for row in rows if str(row.get("id")) == str(pid)), None)
+    if not item:
+        # 兼容已恢复或不属于当前账号的条目
+        if not delete_trash(pid):
+            raise KeyError(pid)
+        return {"id": pid, "purged": True}
+    folder = PROJECTS / str(item.get("account") or "local") / pid
+    if folder.exists():
+        import shutil
+
+        shutil.rmtree(folder, ignore_errors=True)
+    out = OUTPUTS / "local" / pid
+    if out.exists():
+        import shutil
+
+        shutil.rmtree(out, ignore_errors=True)
+    delete_trash(pid)
+    return {"id": pid, "purged": True}
 
 
 def capability_library() -> dict[str, Any]:

@@ -276,10 +276,10 @@ def types() -> dict[str, Any]:
         "types": [
             {"id": "drama", "name": "剧情影像", "children": ["电影", "电视剧", "微短剧"], "phase1": True},
             {"id": "promo", "name": "宣传广告", "children": ["商业广告", "产品广告", "企业宣传", "文旅宣传"], "phase1": True},
-            {"id": "anime", "name": "动画动漫", "children": ["动漫", "动画电影", "动画电视剧", "卡通"], "phase1": False},
+            {"id": "anime", "name": "动画动漫", "children": ["动漫", "动画电影", "动画电视剧", "卡通"], "phase1": True},
             {"id": "graphic", "name": "平面作品", "children": ["海报", "连环画"], "phase1": True},
-            {"id": "three", "name": "立体内容", "children": ["3D 角色", "场景", "产品展示"], "phase1": False},
-            {"id": "audio", "name": "声音与译制", "children": ["配音", "字幕", "多语言"], "phase1": False},
+            {"id": "three", "name": "立体内容", "children": ["3D 角色", "场景", "产品展示"], "phase1": True},
+            {"id": "audio", "name": "声音与译制", "children": ["配音", "字幕", "多语言"], "phase1": True},
             {
                 "id": "social",
                 "name": "社媒视频",
@@ -379,6 +379,35 @@ def workspace_flows() -> dict[str, Any]:
 @app.get("/api/workspace/options")
 def workspace_options() -> dict[str, Any]:
     return ws.workspace_options()
+
+
+@app.get("/api/trash")
+def trash_list() -> dict[str, Any]:
+    return {"items": ws.trash_list()}
+
+
+@app.post("/api/projects/{pid}/trash")
+def project_to_trash(pid: str) -> dict[str, Any]:
+    try:
+        return ws.trash_move(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/trash/{pid}/restore")
+def trash_restore(pid: str) -> dict[str, Any]:
+    try:
+        return ws.trash_restore(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "回收站里没有这部作品")) from exc
+
+
+@app.delete("/api/trash/{pid}")
+def trash_purge(pid: str) -> dict[str, Any]:
+    try:
+        return ws.trash_purge(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "回收站里没有这部作品")) from exc
 
 
 @app.post("/api/workspace/flows")
@@ -624,12 +653,15 @@ def character_look_upload(pid: str, body: LookUploadIn) -> dict[str, Any]:
 def three_d(pid: str) -> dict[str, Any]:
     try:
         guard_3d_generation()
-        proj.project_view(pid)
+        view = proj.project_view(pid)
     except KeyError as exc:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except RuntimeError as exc:
         raise HTTPException(400, user_message(exc, "3D 生成没有开始。")) from exc
-    raise HTTPException(400, "立体内容的 3D 生成还没有接通。开始前已经检查过磁盘空间。")
+    payload = view.get("payload") or {}
+    if not payload.get("script_confirmed"):
+        raise HTTPException(400, "请先确认剧本，再做 3D 生成。确认点不能跳过。")
+    return _run(proj.prepare_character_looks, pid)
 
 
 @app.post("/api/projects/{pid}/confirm-character-head")

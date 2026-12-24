@@ -30,16 +30,19 @@
         <button type="button" :disabled="busy" @click="applyProposal">应用到画布</button>
       </div>
     </div>
-    <p v-if="highlightId" class="muted">已定位到 {{ highlightId }}。点镜头节点可以选中，选中的镜头可以整组重跑。</p>
+    <p v-if="highlightId" class="muted">已定位到 {{ highlightId }}。点镜头节点可以选中，也可以按住 Shift 在画布空白处拖动框选镜头，选中的镜头可以整组重跑。</p>
     <p v-if="note" class="muted">{{ note }}</p>
     <div class="canvas-wrap">
       <VueFlow
         v-model:nodes="nodes"
         v-model:edges="edges"
         :node-types="nodeTypes"
+        selection-key-code="Shift"
+        :selection-mode="SelectionMode.Partial"
         fit-view-on-init
         @connect="onConnect"
         @node-click="onNodeClick"
+        @selection-end="syncFromSelected"
       >
         <Background />
         <Controls />
@@ -51,7 +54,7 @@
 <script setup lang="ts">
 import { computed, markRaw, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { VueFlow } from "@vue-flow/core";
+import { SelectionMode, VueFlow } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
 import { Controls } from "@vue-flow/controls";
 import "@vue-flow/core/dist/style.css";
@@ -205,6 +208,14 @@ async function rerunSelected() {
 
 function selectAllShots() {
   picked.value = nodes.value.map((node) => String(node.id)).filter((id) => id.startsWith("shot-"));
+  syncClasses();
+}
+
+function syncFromSelected() {
+  const selected = nodes.value
+    .filter((node: any) => node.selected && String(node.id).startsWith("shot-"))
+    .map((node: any) => String(node.id));
+  if (selected.length) picked.value = selected;
   syncClasses();
 }
 

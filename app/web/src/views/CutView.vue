@@ -2,10 +2,10 @@
   <main class="page">
     <section class="card">
       <div class="banner">
-        <div>现在在：剪辑已有素材</div>
+        <div>现在在：{{ audioMode ? "声音与译制" : "剪辑已有素材" }}</div>
         <div>系统：导入视频后做成可看的成片，停在看成片并确认。</div>
         <div>你现在只需要：选一个视频并导入。</div>
-        <div>下一步：确认成片后才能导出。不能跳过成片确认。</div>
+        <div>下一步：{{ audioMode ? "进入配音字幕台做校对和多语言字幕。" : "确认成片后才能导出。不能跳过成片确认。" }}</div>
       </div>
       <label>作品名称</label>
       <input v-model="name" placeholder="例如：客户已有成片" />
@@ -18,11 +18,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client";
 
+const route = useRoute();
 const router = useRouter();
+const audioMode = computed(() => String(route.query.kind || "") === "audio");
 const name = ref("");
 const file = ref<File | null>(null);
 const error = ref("");
@@ -42,9 +44,10 @@ async function submit() {
       method: "POST",
       body: JSON.stringify({
         name: name.value || file.value.name,
-        kind: "promo",
-        subtype: "产品广告",
-        idea: "剪辑已有素材",
+        kind: audioMode.value ? "audio" : "promo",
+        subtype: audioMode.value ? "多语言" : "产品广告",
+        idea: audioMode.value ? "声音与译制" : "剪辑已有素材",
+        style: audioMode.value ? "声音与译制" : "商业文字动效",
         duration: 18,
         aspect: "16:9",
       }),
@@ -56,7 +59,7 @@ async function submit() {
     if (!res.ok) {
       throw new Error(String(data.detail || "素材没有导入成功"));
     }
-    router.push("/project/" + created.id);
+    router.push(audioMode.value ? `/project/${created.id}/studio/voice` : "/project/" + created.id);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "导入失败";
   } finally {

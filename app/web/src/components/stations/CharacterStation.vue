@@ -4,7 +4,9 @@
     <p class="muted">先锁定角色外形。能做三维时，先看头部渲染图，再看全身渲染图。这些图只作后面生图和生视频的参考，不单独成为一条画面路线。</p>
     <p v-if="!ws.payload.value.script_confirmed" class="muted">确认剧本后才能做角色定妆。</p>
     <p v-if="ws.payload.value.character?.fallback_note" class="muted">{{ ws.payload.value.character.fallback_note }}</p>
-    <button v-if="ws.payload.value.script_confirmed && !ws.payload.value.character?.look_file" @click="ws.makeLooks" :disabled="ws.busy.value">做出角色定妆</button>
+    <button v-if="ws.payload.value.script_confirmed && !ws.payload.value.character?.look_file && ws.payload.value.kind !== 'three'" @click="ws.makeLooks" :disabled="ws.busy.value">做出角色定妆</button>
+    <button v-if="ws.payload.value.script_confirmed && ws.payload.value.kind === 'three'" @click="ws.threeD" :disabled="ws.busy.value">开始 3D 生成</button>
+    <p v-if="ws.payload.value.kind === 'three'" class="muted">立体内容走 3D 角色：确认剧本后，先上传或生成定妆图，再做 3D 生成，先看头部渲染图，再看全身渲染图。</p>
     <div v-if="ws.payload.value.script_confirmed" style="margin-top: 10px">
       <label>也可以手动上传定妆图</label>
       <input type="file" accept="image/png,image/jpeg,image/webp" :disabled="lookBusy" @change="onLookFile" />

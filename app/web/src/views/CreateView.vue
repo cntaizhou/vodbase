@@ -12,7 +12,9 @@
       <select v-model="subtype">
         <option v-for="item in current?.children || []" :key="item" :value="item">{{ childName(item) }}</option>
       </select>
-      <p v-if="!canEnter" class="muted">{{ t("create.later") }}</p>
+      <p v-if="!canEnter" class="muted">
+        {{ typeId === "three" && subtype !== "3D 角色" ? "立体内容先接通 3D 角色；场景和产品展示后面再做。" : t("create.later") }}
+      </p>
       <label>{{ t("create.name") }}</label>
       <input v-model="name" :placeholder="t('create.namePh')" />
       <label>{{ t("create.idea") }}</label>
@@ -100,10 +102,20 @@ const busy = ref(false);
 
 const current = computed(() => types.value.find((item) => item.id === typeId.value));
 const canEnter = computed(() => {
-  if (typeId.value === "promo" || typeId.value === "graphic" || typeId.value === "social") return true;
-  return typeId.value === "drama" && subtype.value === "微短剧";
+  if (typeId.value === "promo" || typeId.value === "graphic" || typeId.value === "social" || typeId.value === "anime") return true;
+  if (typeId.value === "drama") return true;
+  if (typeId.value === "three") return subtype.value === "3D 角色";
+  return false;
 });
 const aspectOptions = computed(() => (typeId.value === "social" ? ["9:16", "16:9", "4:3", "1:1", "3:4"] : ["16:9", "9:16"]));
+const styleByKind: Record<string, string> = {
+  drama: "写实剧情",
+  graphic: "平面构图",
+  social: "社交短片",
+  anime: "动画动漫",
+  three: "立体展示",
+  promo: "商业文字动效",
+};
 
 function defaultAspect(kind: string) {
   return kind === "drama" || kind === "social" ? "9:16" : "16:9";
@@ -142,13 +154,13 @@ async function submit() {
       method: "POST",
       body: JSON.stringify({
         name: name.value,
-        kind: typeId.value === "drama" ? "drama" : typeId.value === "graphic" ? "graphic" : typeId.value === "social" ? "social" : "promo",
+        kind: typeId.value,
         subtype: subtype.value,
         idea: idea.value,
         novel: novel.value,
         duration: duration.value ? Number(duration.value) : null,
         aspect: aspect.value,
-        style: typeId.value === "drama" ? "写实剧情" : typeId.value === "graphic" ? "平面构图" : typeId.value === "social" ? "社交短片" : "商业文字动效",
+        style: styleByKind[typeId.value] || "商业文字动效",
         keep_single_take: keepSingle.value,
         director_preset: directorPreset.value,
         director_borrow: directorBorrow.value,

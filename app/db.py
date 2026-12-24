@@ -100,6 +100,19 @@ def init_db() -> None:
             detail TEXT,
             created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS trash (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            subtype TEXT NOT NULL,
+            status TEXT NOT NULL,
+            step TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            account TEXT NOT NULL DEFAULT 'local',
+            deleted_at TEXT NOT NULL
+        );
         """
     )
     conn.commit()
@@ -354,6 +367,89 @@ def list_vision_reviews(project_id: str, limit: int = 80) -> list[dict[str, Any]
             item["detail"] = {}
         out.append(item)
     return out
+
+
+def move_project_to_trash(pid: str) -> dict[str, Any]:
+    row = get_project(pid)
+    if not row:
+        raise KeyError(pid)
+    payload = row.get("payload")
+    payload_text = payload if isinstance(payload, str) else json.dumps(payload or {}, ensure_ascii=False)
+    deleted_at = now()
+    conn = connect()
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO trash(id, name, kind, subtype, status, step, created_at, updated_at, payload, account, deleted_at)
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            pid,
+            row.get("name") or pid,
+            row.get("kind") or "promo",
+            row.get("subtype") or "",
+            row.get("status") or "",
+            row.get("step") or "",
+            row.get("created_at") or deleted_at,
+            row.get("updated_at") or deleted_at,
+            payload_text,
+            row.get("account") or current_account(),
+            deleted_at,
+        ),
+    )
+    conn.execute("DELETE FROM projects WHERE id=?", (pid,))
+    conn.commit()
+    conn.close()
+    return {"id": pid, "name": row.get("name") or pid, "deleted_at": deleted_at}
+
+
+def list_trash(account: str | None = None) -> list[dict[str, Any]]:
+    wanted = account if account is not None else current_account()
+    conn = connect()
+    rows = conn.execute(
+        "SELECT id, name, kind, subtype, status, step, created_at, updated_at, account, deleted_at FROM trash WHERE account=? ORDER BY deleted_at DESC",
+        (wanted,),
+    ).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def restore_project_from_trash(pid: str) -> dict[str, Any]:
+    conn = connect()
+    row = conn.execute("SELECT * FROM trash WHERE id=?", (pid,)).fetchone()
+    if not row:
+        conn.close()
+        raise KeyError(pid)
+    item = dict(row)
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO projects(id, name, kind, subtype, status, step, created_at, updated_at, payload, account)
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            item["id"],
+            item.get("name") or item["id"],
+            item.get("kind") or "promo",
+            item.get("subtype") or "",
+            item.get("status") or "",
+            item.get("step") or "",
+            item.get("created_at") or now(),
+            item.get("updated_at") or now(),
+            item.get("payload") or "{}",
+            item.get("account") or current_account(),
+        ),
+    )
+    conn.execute("DELETE FROM trash WHERE id=?", (pid,))
+    conn.commit()
+    conn.close()
+    return item
+
+
+def delete_trash(pid: str) -> bool:
+    conn = connect()
+    cur = conn.execute("DELETE FROM trash WHERE id=?", (pid,))
+    conn.commit()
+    conn.close()
+    return cur.rowcount > 0
 
 
 def log_usage(**kwargs: Any) -> None:

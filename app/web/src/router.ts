@@ -7,6 +7,7 @@ import SettingsView from "./views/SettingsView.vue";
 import CutView from "./views/CutView.vue";
 import TemplatesView from "./views/TemplatesView.vue";
 import StudioView from "./views/StudioView.vue";
+import MultilangView from "./views/MultilangView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -19,5 +20,6 @@ export const router = createRouter({
     { path: "/models", component: ModelsView },
     { path: "/settings", component: SettingsView },
     { path: "/cut", component: CutView },
+    { path: "/multilang", component: MultilangView },
   ],
 });

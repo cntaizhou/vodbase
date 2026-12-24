@@ -23,7 +23,7 @@
         <button class="secondary" @click="goKind('social')">{{ t("workbench.social") }}</button>
         <button class="secondary" @click="router.push('/templates')">{{ t("workbench.templates") }}</button>
         <button class="secondary" @click="router.push('/cut')">{{ t("workbench.cut") }}</button>
-        <button class="secondary" disabled>{{ t("workbench.multilang") }}</button>
+        <button class="secondary" @click="router.push('/multilang')">{{ t("workbench.multilang") }}</button>
       </div>
     </section>
     <section class="card">
@@ -53,6 +53,22 @@
         <div class="row">
           <router-link class="btn" :to="'/project/' + item.id + '/studio/home'">{{ t("workbench.continue") }}</router-link>
           <router-link class="btn secondary" :to="'/project/' + item.id">旧版长页</router-link>
+          <button class="secondary" type="button" @click="moveToTrash(item.id)">移到回收站</button>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>回收站</h2>
+      <p class="muted">移到回收站的作品和文件会保留，可以恢复。彻底删除后作品目录和导出文件不能恢复。</p>
+      <p v-if="!trash.length" class="muted">回收站是空的。</p>
+      <div v-for="item in trash" :key="'trash-' + item.id" class="row" style="justify-content: space-between; margin: 8px 0">
+        <div>
+          <strong>{{ item.name }}</strong>
+          <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · 移入时间 {{ item.deleted_at }}</div>
+        </div>
+        <div class="row">
+          <button class="secondary" type="button" @click="restoreTrash(item.id)">恢复</button>
+          <button class="secondary" type="button" @click="purgeTrash(item.id)">彻底删除</button>
         </div>
       </div>
     </section>
@@ -69,11 +85,13 @@ import { childName, kindName, t } from "../i18n";
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
 type ProjectItem = { id: string; name: string; kind?: string; status: string; updated_at: string };
 type FlowItem = { id: string; name: string; enabled: string[] };
+type TrashItem = { id: string; name: string; kind?: string; status: string; deleted_at: string };
 
 const router = useRouter();
 const types = ref<TypeItem[]>([]);
 const projects = ref<ProjectItem[]>([]);
 const flows = ref<FlowItem[]>([]);
+const trash = ref<TrashItem[]>([]);
 const envText = ref(t("workbench.envChecking"));
 const kindFilter = ref("");
 const visibleProjects = computed(() =>
@@ -81,6 +99,10 @@ const visibleProjects = computed(() =>
 );
 
 function go(item: TypeItem) {
+  if (item.id === "audio") {
+    router.push("/cut?kind=audio");
+    return;
+  }
   router.push({ path: "/create", query: { kind: item.id } });
 }
 
@@ -100,10 +122,48 @@ function onChatProject(id: string) {
   if (id) router.push("/project/" + id);
 }
 
+async function loadProjects() {
+  projects.value = await api<ProjectItem[]>("/api/projects");
+}
+
+async function loadTrash() {
+  const data = await api<{ items: TrashItem[] }>("/api/trash");
+  trash.value = data.items || [];
+}
+
+async function moveToTrash(id: string) {
+  if (!window.confirm("把这部作品移到回收站？作品和文件会保留，可以从回收站恢复。")) return;
+  try {
+    await api(`/api/projects/${id}/trash`, { method: "POST" });
+    await Promise.all([loadProjects(), loadTrash()]);
+  } catch (err) {
+    window.alert(err instanceof Error ? err.message : "没有移到回收站");
+  }
+}
+
+async function restoreTrash(id: string) {
+  try {
+    await api(`/api/trash/${id}/restore`, { method: "POST" });
+    await Promise.all([loadProjects(), loadTrash()]);
+  } catch (err) {
+    window.alert(err instanceof Error ? err.message : "没有恢复");
+  }
+}
+
+async function purgeTrash(id: string) {
+  if (!window.confirm("彻底删除后作品目录和导出文件不能恢复，确定吗？")) return;
+  try {
+    await api(`/api/trash/${id}`, { method: "DELETE" });
+    await loadTrash();
+  } catch (err) {
+    window.alert(err instanceof Error ? err.message : "没有彻底删除");
+  }
+}
+
 onMounted(async () => {
   const typeData = await api<{ types: TypeItem[] }>("/api/types");
   types.value = typeData.types;
-  projects.value = await api<ProjectItem[]>("/api/projects");
+  await Promise.all([loadProjects(), loadTrash()]);
   const flowData = await api<{ items: FlowItem[] }>("/api/workspace/flows");
   flows.value = flowData.items || [];
   const env = await api<{ ready: boolean; node: string; python: string; ffmpeg: string; gpu: string }>("/api/env");
