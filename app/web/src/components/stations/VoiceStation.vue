@@ -13,6 +13,33 @@
       </div>
       <p v-if="ws.payload.value.voice_locked" class="muted">已锁定音色：{{ ws.payload.value.locked_voice?.name || ws.payload.value.voice_preview?.voice }}</p>
       <audio v-if="ws.files.value.voice" :src="ws.files.value.voice" controls></audio>
+      <h3>本次使用的音色</h3>
+      <div class="row">
+        <select v-model="voicePicked" style="max-width: 260px">
+          <option value="">默认音色</option>
+          <option v-for="item in voiceItems" :key="item.name" :value="item.name">{{ item.name }}</option>
+        </select>
+        <button class="secondary" type="button" :disabled="savingVoice" @click="saveVoiceChoice">用这个音色</button>
+        <span class="muted">试听和正式配音都按这里的音色；锁定后的音色才用于成片。</span>
+      </div>
+      <p v-if="voiceNote" class="muted">{{ voiceNote }}</p>
+      <h3>本机音色库</h3>
+      <p class="muted">放入 3 到 10 秒清晰人声，再填写这段参考人声里说的原文，就能作为克隆参考音色试听和配音。请使用你有权使用的人声。</p>
+      <div v-for="item in voiceItems" :key="'v-' + item.name" class="row" style="justify-content: space-between; margin: 4px 0">
+        <span>{{ item.name }} <span class="muted">（{{ (item.prompt_text || "").slice(0, 24) }}）</span></span>
+        <button class="secondary" type="button" :disabled="voiceBusy" @click="removeVoice(item.name)">删掉</button>
+      </div>
+      <label>新音色名称</label>
+      <input v-model="voiceName" placeholder="例如：温柔女声" />
+      <label>参考人声原文</label>
+      <input v-model="voicePrompt" placeholder="例如：这杯茶泡得刚刚好。" />
+      <label>参考人声文件</label>
+      <input type="file" accept="audio/wav,audio/mpeg,audio/*" :disabled="voiceBusy" @change="onVoiceFile" />
+      <div class="row" style="margin-top: 8px">
+        <button type="button" :disabled="voiceBusy || !voiceFile" @click="uploadVoice">{{ voiceBusy ? "上传中…" : "加入音色库" }}</button>
+        <span v-if="voiceFile" class="muted">已选：{{ voiceFile.name }}</span>
+      </div>
+      <p v-if="voiceNote" class="muted">{{ voiceNote }}</p>
     </section>
     <section class="card">
       <h2>字幕校对</h2>
@@ -91,6 +118,14 @@ import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
 const languages = ref<Record<string, string>>({});
+const voiceItems = ref<{ name: string; prompt_text?: string; file?: string }[]>([]);
+const voicePicked = ref("");
+const voiceName = ref("");
+const voicePrompt = ref("");
+const voiceFile = ref<File | null>(null);
+const voiceBusy = ref(false);
+const savingVoice = ref(false);
+const voiceNote = ref("");
 const picked = ref<string[]>([]);
 const translating = ref(false);
 const langNote = ref("");
@@ -160,10 +195,84 @@ async function translate() {
   }
 }
 
+async function loadVoices() {
+  const data = await api<{ items: { name: string; prompt_text?: string; file?: string }[] }>("/api/voices");
+  voiceItems.value = data.items || [];
+}
+
+function onVoiceFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  voiceFile.value = input.files?.[0] || null;
+}
+
+function readDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("参考人声读不出来"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadVoice() {
+  if (!voiceFile.value) return;
+  voiceBusy.value = true;
+  voiceNote.value = "";
+  try {
+    const data = await readDataUrl(voiceFile.value);
+    const res = await api<{ items: { name: string; prompt_text?: string; file?: string }[] }>("/api/voices", {
+      method: "POST",
+      body: JSON.stringify({ name: voiceName.value || voiceFile.value.name, prompt_text: voicePrompt.value, data }),
+    });
+    voiceItems.value = res.items || [];
+    voiceNote.value = "参考人声已加入音色库。";
+    voicePrompt.value = "";
+    voiceName.value = "";
+    voiceFile.value = null;
+  } catch (err) {
+    voiceNote.value = err instanceof Error ? err.message : "参考人声没有保存";
+  } finally {
+    voiceBusy.value = false;
+  }
+}
+
+async function removeVoice(name: string) {
+  voiceBusy.value = true;
+  voiceNote.value = "";
+  try {
+    const res = await api<{ items: { name: string; prompt_text?: string; file?: string }[] }>(`/api/voices/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+    });
+    voiceItems.value = res.items || [];
+    voiceNote.value = `已删掉音色「${name}」。`;
+  } catch (err) {
+    voiceNote.value = err instanceof Error ? err.message : "音色没有删除";
+  } finally {
+    voiceBusy.value = false;
+  }
+}
+
+async function saveVoiceChoice() {
+  savingVoice.value = true;
+  voiceNote.value = "";
+  try {
+    const current = ws.workspace.value?.combo;
+    const options = { ...(current?.options || {}), voice_name: voicePicked.value } as Record<string, unknown>;
+    await ws.saveCombo(current?.enabled || [], current?.mode || "oneclick", current?.flow_name || "", options);
+    voiceNote.value = voicePicked.value ? `本次配音改用「${voicePicked.value}」。` : "本次配音使用默认音色。";
+  } catch (err) {
+    voiceNote.value = err instanceof Error ? err.message : "音色选择没有保存";
+  } finally {
+    savingVoice.value = false;
+  }
+}
+
 onMounted(async () => {
   const options = await api<{ languages: Record<string, string> }>("/api/workspace/options");
   languages.value = options.languages || {};
   const wanted = (ws.payload.value.languages_wanted || []) as string[];
   if (wanted.length) picked.value = wanted.filter((code) => code in languages.value);
+  await loadVoices();
+  voicePicked.value = String(((ws.workspace.value?.combo.options || {}) as Record<string, any>).voice_name || "");
 });
 </script>

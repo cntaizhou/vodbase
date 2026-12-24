@@ -144,6 +144,12 @@ class SfxCuesIn(BaseModel):
     items: list[SfxCueIn] = []
 
 
+class VoiceIn(BaseModel):
+    name: str = ""
+    prompt_text: str = ""
+    data: str = ""
+
+
 class FlowIn(BaseModel):
     id: str = ""
     name: str = "未命名流程"
@@ -394,6 +400,27 @@ def workspace_flows() -> dict[str, Any]:
 @app.get("/api/workspace/options")
 def workspace_options() -> dict[str, Any]:
     return ws.workspace_options()
+
+
+@app.get("/api/voices")
+def voices_list() -> dict[str, Any]:
+    return ws.voices_payload()
+
+
+@app.post("/api/voices")
+def voices_add(body: VoiceIn) -> dict[str, Any]:
+    try:
+        return ws.add_voice(body.name, body.prompt_text, body.data)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "参考人声没有保存。")) from exc
+
+
+@app.delete("/api/voices/{name}")
+def voices_delete(name: str) -> dict[str, Any]:
+    try:
+        return ws.delete_voice(name)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "音色没有删除。")) from exc
 
 
 @app.get("/api/trash")

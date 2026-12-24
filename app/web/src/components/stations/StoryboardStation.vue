@@ -66,6 +66,7 @@
         </section>
         <aside class="board-col">
           <h3>试看与校对</h3>
+          <img v-if="current && thumbs[current.id]" :src="thumbs[current.id]" :alt="current.id + ' 试看图'" style="max-width: 100%; border-radius: 8px; background: #f4f1ea; margin-bottom: 8px" />
           <video v-if="ws.files.value.preview" :src="ws.files.value.preview" controls></video>
           <p class="muted">{{ currentReview }}</p>
           <div v-if="currentReviewDetail?.remaining?.length" class="muted">

@@ -75,7 +75,7 @@ RESERVED_ROUTES = [
         "id": "opencreator",
         "name": "多语言译制",
         "status": "预留",
-        "note": "尚未接入。声音与译制先走现有配音字幕台。",
+        "note": "OpenCreator 原项目未接入；多语言字幕翻译和英文配音已由千幕自带功能替代，在配音字幕台使用。",
     },
 ]
 
@@ -280,8 +280,9 @@ def save_combo(pid: str, body: dict[str, Any]) -> dict[str, Any]:
     known = _available_capability_ids()
     disabled = [str(x) for x in (body.get("disabled") or current.get("disabled") or []) if str(x).strip()]
     unavailable = [item for item in enabled if item not in known]
-    options = _sanitize_options(body.get("options") if body.get("options") is not None else current.get("options"))
-    if mode == "oneclick":
+    explicit_options = body.get("options") is not None
+    options = _sanitize_options(body.get("options") if explicit_options else current.get("options"))
+    if mode == "oneclick" and not explicit_options:
         options = _sanitize_options({})
     combo = {
         "mode": mode,
@@ -661,6 +662,28 @@ def export_platforms(pid: str, platforms: list[str] | None = None) -> dict[str, 
     result = _export(pid, platforms)
     write_handoff_index(pid)
     return result
+
+
+def voices_payload() -> dict[str, Any]:
+    from pipeline.voice import list_voices
+
+    return {
+        "items": [{"name": item.get("name"), "prompt_text": item.get("prompt_text"), "file": Path(str(item.get("wav") or "")).name} for item in list_voices()]
+    }
+
+
+def add_voice(name: str, prompt_text: str, data: str) -> dict[str, Any]:
+    from pipeline.voice import add_voice as _add
+
+    _add(name, prompt_text, data)
+    return voices_payload()
+
+
+def delete_voice(name: str) -> dict[str, Any]:
+    from pipeline.voice import delete_voice as _delete
+
+    _delete(name)
+    return voices_payload()
 
 
 def audio_assets(pid: str) -> dict[str, Any]:

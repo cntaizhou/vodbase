@@ -111,6 +111,68 @@ def save_voice(wav: Path, prompt_text: str, name: str = "默认音色") -> None:
     )
 
 
+def add_voice(name: str, prompt_text: str, data: str) -> dict[str, Any]:
+    """保存一段参考人声和对应原文，供本机 GPT-SoVITS 试听和正式配音使用。"""
+    import base64
+    import re as _re
+
+    display = str(name or "").strip() or "我的音色"
+    prompt = str(prompt_text or "").strip()
+    if not prompt:
+        raise RuntimeError("请填写这段参考人声里说的原文，否则不能用来配音。")
+    raw = str(data or "").strip()
+    if not raw:
+        raise RuntimeError("请先选择参考人声文件")
+    suffix = ".wav"
+    if "," in raw and raw.lower().startswith("data:"):
+        header, raw = raw.split(",", 1)
+        if "mpeg" in header.lower() or "mp3" in header.lower():
+            suffix = ".mp3"
+    try:
+        content = base64.b64decode(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("参考人声数据读不出来") from exc
+    if len(content) < 1000:
+        raise RuntimeError("参考人声太短或内容不完整")
+    safe = _re.sub(r"[^\w\u4e00-\u9fff\-]+", "_", display).strip("_") or "voice"
+    if safe == "default":
+        safe = "default_voice"
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    dest = VOICE_DIR / f"{safe}{suffix}"
+    for old in VOICE_DIR.glob(f"{safe}.*"):
+        if old.suffix.lower() in {".wav", ".mp3", ".txt"}:
+            old.unlink()
+    dest.write_bytes(content)
+    dest.with_suffix(".txt").write_text(prompt, encoding="utf-8")
+    return {"name": dest.stem, "file": dest.name, "wav": str(dest.resolve()), "prompt_text": prompt}
+
+
+def delete_voice(name: str) -> list[dict[str, str]]:
+    target = str(name or "").strip()
+    if not target:
+        raise RuntimeError("没有指定要删的音色")
+    voices = list_voices()
+    default_names = set()
+    meta = VOICE_DIR / "default.json"
+    if meta.exists():
+        try:
+            default_names.add(str(json.loads(meta.read_text(encoding="utf-8")).get("name") or "默认音色"))
+        except Exception:  # noqa: BLE001
+            default_names.add("默认音色")
+    matched = next((item for item in voices if item.get("name") == target), None)
+    if not matched:
+        raise RuntimeError("找不到这个音色")
+    if target in default_names:
+        raise RuntimeError("默认音色不能删除，可以上传新音色并改用新音色。")
+    wav = Path(matched["wav"])
+    if wav.exists():
+        wav.unlink()
+    sidecar = wav.with_suffix(".txt")
+    if sidecar.exists():
+        sidecar.unlink()
+    return list_voices()
+
+
 def _api_alive() -> bool:
     try:
         response = httpx.get(f"http://{API_HOST}:{API_PORT}/docs", timeout=2.0, trust_env=False)
