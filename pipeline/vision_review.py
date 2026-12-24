@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -101,6 +102,75 @@ def _wants_teacup(shot: dict[str, Any]) -> bool:
     return any(word in visual for word in ("茶杯", "杯子", "一杯茶", "热茶"))
 
 
+def forbids_picture_text(payload: dict[str, Any] | None = None) -> bool:
+    payload = payload or {}
+    text = "\n".join(
+        [
+            str(payload.get("script") or ""),
+            str(payload.get("idea") or ""),
+            str(payload.get("plan") or ""),
+        ]
+    )
+    return any(
+        word in text
+        for word in (
+            "不要出字",
+            "画面不要出字",
+            "画面内无文字",
+            "画面内不出现任何",
+            "不出现任何文字",
+            "不出现任何可读文字",
+            "不要出现可读文字",
+            "画面不要出现可读文字",
+        )
+    )
+
+
+def _is_sample_watermark(text: str) -> bool:
+    compact = re.sub(r"\s+", "", text or "")
+    return compact in {"样片请勿外传", "样片", "请勿外传"} or "样片请勿外传" in compact
+
+
+def _packaged_title_issues(pid: str, shot: dict[str, Any], payload: dict[str, Any] | None, preview: bool) -> list[dict[str, str]]:
+    if not forbids_picture_text(payload):
+        return []
+    title = str(shot.get("screen_title") or "").strip()
+    html_path = _shot_dir(pid, str(shot.get("id") or "")) / "index.html"
+    if html_path.exists():
+        match = re.search(r'<h1 id="title">([^<]*)</h1>', html_path.read_text(encoding="utf-8"))
+        if match:
+            title = (match.group(1) or title).strip() or title
+    if not title or _is_sample_watermark(title):
+        return []
+    return [
+        {
+            "kind": "text",
+            "detail": f"包装画面出了额外标题「{title}」。确认稿要求画面不要出字，不能加上这几个字。",
+            "fix": "overlay",
+            "source": "包装画面",
+        }
+    ]
+
+
+def _drop_false_issues(
+    issues: list[dict[str, Any]],
+    *,
+    vertical: bool,
+    paper_clean: bool,
+) -> list[dict[str, Any]]:
+    kept = []
+    for item in issues:
+        detail = str(item.get("detail") or "")
+        if (not vertical) and "没有正立" in detail:
+            continue
+        if paper_clean and "纸面有字迹或浅淡痕迹" in detail and not any(
+            word in detail for word in ("小山", "茶杯", "千幕", "标题", "缺")
+        ):
+            continue
+        kept.append(item)
+    return kept
+
+
 def _thumb_rgb(path: Path):
     import numpy as np
 
@@ -157,6 +227,12 @@ def _paper_trace_report(path: Path, graphic: bool = False) -> dict[str, Any]:
         median = float(np.median(roi_gray[roi_mask]))
         flat = roi_gray.astype(np.float32) / (blur + 1) * median
         dark = (flat < median - 7) & roi_mask
+        if graphic:
+            roi_sat = sat[y : y + box_h, x : x + box_w]
+            roi_val = value[y : y + box_h, x : x + box_w]
+            objects = ((roi_sat >= 40) | (roi_val < 170) | (roi_gray < median - 18)).astype(np.uint8) * 255
+            objects = cv2.dilate(objects, np.ones((11, 11), np.uint8))
+            dark = dark & (objects == 0)
         stroke_map = dark.astype(np.uint8) * 255
         stroke_n, _, stroke_stats, _ = cv2.connectedComponentsWithStats(stroke_map, 8)
         stroke = 0
@@ -169,6 +245,13 @@ def _paper_trace_report(path: Path, graphic: bool = False) -> dict[str, Any]:
                 continue
             if stroke_w > box_w * 0.5 or stroke_h > box_h * 0.5:
                 continue
+            if graphic:
+                stroke_x = int(stroke_stats[stroke_i, cv2.CC_STAT_LEFT])
+                stroke_y = int(stroke_stats[stroke_i, cv2.CC_STAT_TOP])
+                if stroke_x <= 3 or stroke_y <= 3 or stroke_x + stroke_w >= box_w - 3 or stroke_y + stroke_h >= box_h - 3:
+                    continue
+                if min(stroke_w, stroke_h) <= 2 and max(stroke_w, stroke_h) >= 12:
+                    continue
             stroke += stroke_area
             comps += 1
         sheets.append(
@@ -192,7 +275,7 @@ def _local_issues(
 ) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     try:
-        inspect_still_for_packaging(path, vertical=vertical)
+        inspect_still_for_packaging(path, vertical=vertical, preview=False)
     except RuntimeError as exc:
         issues.append({"kind": "content", "detail": str(exc), "fix": "remake"})
     if not black_shot and _mean_luma(path) < 8:
@@ -417,6 +500,7 @@ def review_shot(
     kind: str,
     vertical: bool,
     black_shot: bool,
+    allow_fix: bool = True,
 ) -> dict[str, Any]:
     shot_id = str(shot.get("id") or "")
     stage = "preview" if preview else "generate"
@@ -468,12 +552,14 @@ def review_shot(
         f"作品类型：{kind}。镜头：{shot_id}。时长：{shot.get('duration')} 秒。\n"
         f"分镜画面：{shot.get('visual') or ''}\n"
         f"分镜对白或旁白：{shot.get('dialogue') or shot.get('subtitle') or ''}\n"
-        f"剧本摘录：{(payload.get('script') or '')[:800]}\n"
+        f"确认稿：{(payload.get('script') or '')[:1200]}\n"
         f"视觉设定：{(payload.get('visual_bible') or payload.get('plan') or '')[:500]}\n"
-        "这张图是未包装静帧。只根据这一张图判断画面内容："
+        "这张图是未包装静帧。要同时对照确认稿和分镜判断画面内容："
+        "确认稿写了必须出现的物件，即使分镜漏写，画面里没有也要记下来。"
         "人物和物体位置大小构图、是否和角色设定一致、场景时间和动作是否符合剧本、"
-        "有没有多余肢体、文字乱码、黑帧。竖屏必须正立。信纸和白纸保持素面。"
+        "有没有多余肢体、文字乱码、黑帧。竖屏必须正立。横屏正立图不要写成没有正立。信纸和白纸保持素面。"
         "纸上浅淡字迹、铅笔线、印章、圆环痕迹或印刷底纹，都算纸面不素。"
+        "浅米白纸面上看不到字迹时，不要写成纸面有字迹或浅淡痕迹。"
         "分镜要茶杯时，画面必须能看出茶杯，不能只是圆环或色块。\n"
         "不要把别的图里才有的物件写进这张静帧的问题。没看见的不要写。\n"
         "静帧做不到的热气写字动画，不要当成必须重出图的理由。\n"
@@ -485,8 +571,12 @@ def review_shot(
     pack_prompt = (
         f"作品类型：{kind}。镜头：{shot_id}。\n"
         f"分镜画面：{shot.get('visual') or ''}\n"
+        f"确认稿：{(payload.get('script') or '')[:1200]}\n"
         "下面这些图是包装后的镜头画面，不是未包装静帧。"
+        "要同时对照确认稿和分镜。"
         "后期叠上的确认字、字幕、宣传边框和装饰，不算画面内容错误。"
+        "规定的样片水印不算画面出字。"
+        "确认稿要求画面不要出字时，额外标题不能加上；如果包装画面上有这样的字，要写进剩下问题。"
         "如果包装画面里多出分镜没有的物件，或纸面不素，要写明这是包装画面里看到的。"
         "不要把未包装静帧里没有的问题写成静帧问题。没看见的不要写。\n"
         "输出 JSON：ok(true/false), score(0到100), issues([{kind, detail, fix}]). "
@@ -516,10 +606,18 @@ def review_shot(
             log_vision_review(project_id=pid, shot_id=shot_id, stage=stage, round_no=round_no, ok=False, skipped=False, model=model["id"], summary=record["note"])
             _write_record(pid, record)
             return record
-        still_issues = _tag_issues(_keep_real_issues(list(local) + list(judged.get("issues") or [])), "静帧")
+        paper_clean = True
+        if _needs_plain_paper(shot, payload):
+            paper_clean = not _paper_trace_report(still, graphic=str(kind or "") == "graphic")["traced"]
+        still_issues = _drop_false_issues(
+            _tag_issues(_keep_real_issues(list(local) + list(judged.get("issues") or [])), "静帧"),
+            vertical=vertical,
+            paper_clean=paper_clean,
+        )
         pack_issues: list[dict[str, Any]] = []
-        pack_frames = _packaged_frames(pid, shot, preview)
+        pack_frames = _existing_pack_frames(pid, shot, preview) if not allow_fix else _packaged_frames(pid, shot, preview)
         pack_ok = True
+        local_pack = _packaged_title_issues(pid, shot, payload, preview)
         if pack_frames:
             packed = None
             for _attempt in range(2):
@@ -532,8 +630,17 @@ def review_shot(
                 pack_issues = [{"kind": "content", "detail": f"包装画面：看图校对没有完成：{last_error}", "fix": "none", "source": "包装画面"}]
                 pack_ok = False
             else:
-                pack_issues = _tag_issues(_keep_real_issues(list(packed.get("issues") or [])), "包装画面")
+                pack_issues = _drop_false_issues(
+                    _tag_issues(_keep_real_issues(list(packed.get("issues") or [])), "包装画面"),
+                    vertical=vertical,
+                    paper_clean=paper_clean,
+                )
                 pack_ok = judge_ok(bool(packed.get("ok")), pack_issues, [])
+        if local_pack:
+            pack_issues = _tag_issues(local_pack, "包装画面") + [
+                item for item in pack_issues if "额外标题" not in str(item.get("detail") or "")
+            ]
+            pack_ok = False
         issues = still_issues + pack_issues
         score = float(judged.get("score") or (90 if judged.get("ok") else 40))
         ok = judge_ok(bool(judged.get("ok")), still_issues, local) and pack_ok and not pack_issues
@@ -567,7 +674,7 @@ def review_shot(
             record["note"] = "看图校对通过。"
             _write_record(pid, record)
             return record
-        if round_no >= MAX_ROUNDS:
+        if (not allow_fix) or round_no >= MAX_ROUNDS:
             break
         fix = "remake"
         kinds = {str(item.get("kind") or "") for item in issues}
@@ -582,7 +689,7 @@ def review_shot(
                 backup = still.with_name(f"still-校对前-{round_no + 1}.png")
                 shutil.copy2(still, backup)
                 _crop_reframe(still, vertical)
-                inspect_still_for_packaging(still, vertical=vertical)
+                inspect_still_for_packaging(still, vertical=vertical, preview=False)
                 rerender(pid, shot, preview)
             elif fix == "overlay":
                 rerender(pid, shot, preview)
@@ -593,14 +700,17 @@ def review_shot(
             remaining.append({"kind": "content", "detail": f"自动修正没有完成：{exc}", "fix": "none", "source": "静帧"})
             break
 
-    _restore_best(pid, shot_id)
-    try:
-        rerender(pid, shot, preview)
-    except Exception:
-        pass
+    if allow_fix:
+        _restore_best(pid, shot_id)
+        try:
+            rerender(pid, shot, preview)
+        except Exception:
+            pass
     record["ok"] = last_ok
     record["fixes_done"] = fixes_done
-    if fixes_done >= MAX_ROUNDS:
+    if not allow_fix:
+        record["note"] = "按现有画面重写校对，没有重出图。仍有问题，已保留较好的一版。"
+    elif fixes_done >= MAX_ROUNDS:
         record["note"] = "同一镜头已经自动修正和复核 2 轮，仍有问题，已保留较好的一版。"
     elif fixes_done == 0:
         record["note"] = "自动修正还没有做成，仍有问题，已保留较好的一版。"
@@ -633,7 +743,7 @@ def _keep_real_issues(issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
         detail = str(item.get("detail") or "")
         kind = str(item.get("kind") or "")
         overlay_only = any(word in detail for word in skip_words) and not any(
-            word in detail for word in ("包装盒", "茶罐", "吊牌", "多余", "乱码", "黑帧", "肢体")
+            word in detail for word in ("包装盒", "茶罐", "吊牌", "多余", "乱码", "黑帧", "肢体", "额外标题", "不要出字", "千幕")
         )
         if overlay_only and kind in {"text", "continuity", "composition", "content"}:
             continue
@@ -654,7 +764,26 @@ def _write_record(pid: str, record: dict[str, Any]) -> None:
     write_json(path, data)
 
 
-def review_project(pid: str, payload: dict[str, Any], *, preview: bool, remake, rerender, kind: str, vertical: bool, is_black) -> dict[str, Any]:
+def _existing_pack_frames(pid: str, shot: dict[str, Any], preview: bool) -> list[Path]:
+    folder = _shot_dir(pid, str(shot.get("id") or "")) / "校对帧"
+    prefix = "preview" if preview else "final"
+    frames = [folder / f"{prefix}-{index}.png" for index in range(3)]
+    existing = [path for path in frames if path.exists() and path.stat().st_size > 1000]
+    return existing or _packaged_frames(pid, shot, preview)
+
+
+def review_project(
+    pid: str,
+    payload: dict[str, Any],
+    *,
+    preview: bool,
+    remake,
+    rerender,
+    kind: str,
+    vertical: bool,
+    is_black,
+    allow_fix: bool = True,
+) -> dict[str, Any]:
     shots = payload.get("storyboard") or []
     results = []
     skipped_note = ""
@@ -673,6 +802,7 @@ def review_project(pid: str, payload: dict[str, Any], *, preview: bool, remake, 
             kind=kind,
             vertical=vertical,
             black_shot=is_black(shot, kind),
+            allow_fix=allow_fix,
         )
         if not previous_ok and result.get("ok") is False:
             result["note"] = (result.get("note") or "") + " 相邻镜头前后可能不一致。"

@@ -382,6 +382,9 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         "visual 才写画面和动效说明。"
         "普通镜头尽量不超过 3 秒。宣传广告大约 6 到 8 个镜头。微短剧一集大约 23 到 30 个镜头。"
         "海报通常 1 到 2 个画面，连环画按分格写。分镜要茶杯时，visual 必须写出茶杯，不能改成圆环。"
+        "分镜不能丢掉确认稿里已经写明的内容。确认稿写了左格或右格的必须出现物件时，对应分镜画面必须保留这些物件。"
+        "两格连环画如果一镜画出整页，左右两格的物件都要写进这一镜，不能只写其中一格。"
+        "确认稿要求画面不要出字时，不要补标题，也不要写「千幕」。"
         "微短剧对白默认写成画外音。画面描述不要写品牌字，也不要写作品类型词。只输出 JSON。\n"
         f"确认稿：\n{payload['script']}"
     )
@@ -407,6 +410,7 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         dialogue = str(item.get("dialogue") or "").strip()
         item["dialogue"] = "" if is_silent(dialogue) else dialogue
         normalized.append(item)
+    normalized = keep_confirmed_script(str(payload.get("script") or ""), normalized, str(row.get("kind") or ""))
     assigned = [assign_route(shot, {"kind": row["kind"], "style": payload.get("style"), "idea": payload.get("idea")}) for shot in normalized]
     payload["storyboard"] = assigned
     folder = _dir(pid)
@@ -481,6 +485,14 @@ def _aligned_shots(payload: dict[str, Any], name: str = "", kind: str = "promo")
         if kind not in {"promo", "graphic"}:
             screens = [item for item in ((beat or {}).get("screens") or []) if item and not is_type_title(item)]
             shot["screen_title"] = screens[0] if screens else ""
+        if kind == "graphic":
+            from pipeline.onscreen import screen_catalog
+            from pipeline.vision_review import forbids_picture_text
+
+            screens = screen_catalog(script)
+            if forbids_picture_text(payload) or not screens:
+                shot["screen_title"] = ""
+                shot["screen_caption"] = ""
         aligned.append(shot)
     return aligned
 
@@ -489,6 +501,79 @@ def is_type_title(text: str) -> bool:
     from pipeline.onscreen import is_type_or_badge
 
     return is_type_or_badge(text)
+
+
+def _script_panel_blocks(script: str) -> list[tuple[str, str]]:
+    text = script or ""
+    labels = ("左格", "右格", "左幅", "右幅")
+    found: list[tuple[str, str]] = []
+    for label in labels:
+        match = re.search(
+            rf"{label}\s*[:：]?\s*([\s\S]*?)(?=\n(?:左格|右格|左幅|右幅|画面关系|整体)\b|$)",
+            text,
+        )
+        if match:
+            found.append((label, match.group(1)))
+    return found
+
+
+def _panel_objects(block: str) -> list[str]:
+    objects: list[str] = []
+    must = re.search(r"必须出现物件：([^\n]+)", block or "")
+    if must:
+        for part in re.split(r"[、，,]", must.group(1)):
+            item = part.strip(" 。；;")
+            if item and item not in {"浅色纸面", "浅米白纸底", "纸面"} and item not in objects:
+                objects.append(item)
+        return objects
+    subject = re.search(r"画面主体：([^\n]+)", block or "")
+    if subject:
+        item = subject.group(1).strip(" 。；;")
+        if item:
+            objects.append(item)
+            return objects
+    if "茶杯" in (block or "") or "杯子" in (block or ""):
+        objects.append("深色茶杯" if "深色" in (block or "") or "深墨" in (block or "") else "茶杯")
+    if "小山" in (block or "") or re.search(r"(?<![火])山", block or ""):
+        objects.append("小山")
+    return objects
+
+
+def keep_confirmed_script(script: str, shots: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
+    if kind != "graphic":
+        return shots
+    blocks = _script_panel_blocks(script)
+    if not blocks:
+        return shots
+    by_label = {label: _panel_objects(block) for label, block in blocks}
+    all_objects: list[str] = []
+    for objects in by_label.values():
+        for item in objects:
+            if item not in all_objects:
+                all_objects.append(item)
+    kept = []
+    for shot in shots:
+        item = dict(shot)
+        visual = str(item.get("visual") or "")
+        whole = any(word in visual for word in ("两格", "整页", "左右"))
+        if whole:
+            needed = all_objects
+        elif any(word in visual for word in ("左格", "左幅")):
+            needed = by_label.get("左格") or by_label.get("左幅") or []
+        elif any(word in visual for word in ("右格", "右幅")):
+            needed = by_label.get("右格") or by_label.get("右幅") or []
+        else:
+            needed = all_objects
+        missing = [obj for obj in needed if obj and obj not in visual]
+        if missing:
+            extra = []
+            for label, objects in by_label.items():
+                lost = [obj for obj in objects if obj in missing]
+                if lost:
+                    extra.append(f"{label}保留" + "、".join(lost))
+            item["visual"] = visual.rstrip("。") + "。" + "。".join(extra) + "。"
+        kept.append(item)
+    return kept
 
 
 def _durations_from_storyboard_md(path: Path) -> dict[str, float]:
@@ -573,6 +658,11 @@ def _package_existing_still(pid: str, shot: dict[str, Any], preview: bool, shot_
     title = str(shot.get("screen_title") or "")
     if row.get("kind") == "promo":
         title = title or str(shot.get("subtitle") or shot_id)
+    if row.get("kind") == "graphic":
+        from pipeline.vision_review import forbids_picture_text
+
+        if forbids_picture_text(payload):
+            title = ""
     seconds = float(shot.get("duration") or 2.4)
     still = shot_dir / "still.png"
     if not still.exists():
@@ -606,6 +696,11 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     title = str(shot.get("screen_title") or "")
     if row.get("kind") == "promo":
         title = title or str(shot.get("subtitle") or shot_id)
+    if row.get("kind") == "graphic":
+        from pipeline.vision_review import forbids_picture_text
+
+        if forbids_picture_text(payload):
+            title = ""
     subtitle = ""
     seconds = float(shot.get("duration") or 2.4)
     route = shot.get("route")
@@ -631,7 +726,7 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
                 aspect=str(payload.get("aspect") or "16:9"),
             )
             still_path = still["path"]
-            inspect_still_for_packaging(Path(still_path), vertical=height > width)
+            inspect_still_for_packaging(Path(still_path), vertical=height > width, preview=preview)
             still_model = still["model"]
             still_call = still["call_id"]
             still_name = str(Path(still["path"]).name)

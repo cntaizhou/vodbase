@@ -64,17 +64,17 @@ def _ok(name: str, passed: bool, detail: str) -> dict[str, Any]:
     return {"name": name, "ok": passed, "detail": detail}
 
 
-def _expect_reject(path: Path, vertical: bool) -> tuple[bool, str]:
+def _expect_reject(path: Path, vertical: bool, preview: bool = False) -> tuple[bool, str]:
     try:
-        inspect_still_for_packaging(path, vertical)
+        inspect_still_for_packaging(path, vertical, preview=preview)
     except RuntimeError as exc:
         return True, str(exc)
     return False, "没有拦住，画面进入了包装"
 
 
-def _expect_pass(path: Path, vertical: bool) -> tuple[bool, str]:
+def _expect_pass(path: Path, vertical: bool, preview: bool = False) -> tuple[bool, str]:
     try:
-        inspect_still_for_packaging(path, vertical)
+        inspect_still_for_packaging(path, vertical, preview=preview)
     except RuntimeError as exc:
         return False, str(exc)
     return True, "通过"
@@ -159,9 +159,9 @@ def run_check() -> dict[str, Any]:
         )
     )
 
-    results.append(_ok("竖屏预览尺寸", request_still_size("9:16", True) == "800x1424", request_still_size("9:16", True)))
+    results.append(_ok("竖屏预览尺寸", request_still_size("9:16", True) == "405x720", request_still_size("9:16", True)))
     results.append(_ok("竖屏正式尺寸", request_still_size("9:16", False) == "1080x1920", request_still_size("9:16", False)))
-    results.append(_ok("横屏预览尺寸", request_still_size("16:9", True) == "1424x800", request_still_size("16:9", True)))
+    results.append(_ok("横屏预览尺寸", request_still_size("16:9", True) == "1280x720", request_still_size("16:9", True)))
     results.append(_ok("横屏正式尺寸", request_still_size("16:9", False) == "1920x1080", request_still_size("16:9", False)))
     results.append(_ok("竖屏成片画幅", frame_size({"aspect": "9:16"}, False)[:2] == (1080, 1920), str(frame_size({"aspect": "9:16"}, False))))
     results.append(_ok("横屏成片画幅", frame_size({"aspect": "16:9"}, False)[:2] == (1920, 1080), str(frame_size({"aspect": "16:9"}, False))))
@@ -722,8 +722,91 @@ def run_check() -> dict[str, Any]:
     results.append(
         _ok(
             "剩下问题按实际看过的图分开记",
-            "包装画面" in vision_src and "只根据这一张图判断" in vision_src and "自动修正还没有做成" in vision_src,
+            "包装画面" in vision_src and "要同时对照确认稿和分镜" in vision_src and "自动修正还没有做成" in vision_src,
             "静帧和包装画面分开校对，提前结束写实际轮数",
+        )
+    )
+    oversized = Path(tempfile.mkdtemp(prefix="qianmu-preview-")) / "oversize.png"
+    Image.new("RGB", (1424, 800), (245, 240, 230)).save(oversized)
+    rejected, detail = _expect_reject(oversized, False, preview=True)
+    results.append(_ok("试看画面超过 1280×720 要拦住", rejected and "1280" in detail, detail))
+    upright_land = _project("e929c30ed2") / "shots" / "1" / "still.png"
+    passed, detail = _expect_pass(upright_land, False, preview=False)
+    results.append(_ok("横屏正立图不能当成没有正立", passed, detail))
+    e929_local = _local_issues(
+        upright_land,
+        {"visual": "浅米白纸底，左格深色茶杯"},
+        False,
+        False,
+        {"script": (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8")},
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "浅米白纸面看不到字迹时不能写成纸面有痕迹",
+            not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in e929_local),
+            "；".join(str(item.get("detail") or "") for item in e929_local) or "没有纸面痕迹",
+        )
+    )
+    from pipeline.project import keep_confirmed_script
+
+    dropped = keep_confirmed_script(
+        (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8"),
+        [{"id": "1", "visual": "浅米白纸底，整页左右两格等宽。左格内，深色茶杯。"}],
+        "graphic",
+    )
+    results.append(
+        _ok(
+            "分镜要保留确认稿右格小山",
+            "小山" in str(dropped[0].get("visual") or ""),
+            str(dropped[0].get("visual") or ""),
+        )
+    )
+    view_src = (ROOT / "app" / "web" / "src" / "views" / "ProjectView.vue").read_text(encoding="utf-8")
+    results.append(
+        _ok(
+            "第一次待确认剧本不能写成回改后重新确认",
+            "确认眼前这份剧本" in view_src and "待重新确认剧本" in view_src,
+            "页面按待确认和待重新确认分开提示",
+        )
+    )
+    from pipeline.capabilities import named_capability_reply
+
+    trial_dir = ROOT / "skills" / "window-note-trial"
+    trial_dir.mkdir(parents=True, exist_ok=True)
+    (trial_dir / "SKILL.md").write_text(
+        "---\nname: 窗边便签试读\n---\n\n# 窗边便签试读\n\n能做什么：读窗边便签上的字，并说明便签适合贴在窗边做什么。\n适合：对话里按名字询问这份说明。\n限制：不能改作品，也不能绕开确认。\n",
+        encoding="utf-8",
+    )
+    try:
+        named = named_capability_reply("窗边便签试读这个技能是做什么的？请按技能说明回答。") or ""
+        results.append(
+            _ok(
+                "按技能名能读到新放入的说明",
+                "窗边便签试读" in named and "窗边便签" in named and "没有" not in named[:12],
+                named[:180],
+            )
+        )
+    finally:
+        (trial_dir / "SKILL.md").unlink(missing_ok=True)
+        trial_dir.rmdir()
+    e929_view = project_view("e929c30ed2")
+    e929_review = ((e929_view.get("payload") or {}).get("vision_review") or {})
+    e929_text = "；".join(
+        str(item.get("detail") or item)
+        for shot in e929_review.get("shots") or []
+        for item in (shot.get("remaining") or [])
+    )
+    results.append(
+        _ok(
+            "连环画试看剩下问题写出右格没山和额外标题",
+            str(e929_view.get("status") or "").startswith("待确认预览")
+            and (e929_view.get("payload") or {}).get("preview_confirmed") is False
+            and "山" in e929_text
+            and "千幕" in e929_text
+            and "纸面有字迹或浅淡痕迹" not in e929_text
+            and "没有正立" not in e929_text,
+            e929_text or str(e929_review),
         )
     )
 

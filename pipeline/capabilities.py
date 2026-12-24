@@ -204,12 +204,66 @@ def capability_brief(limit: int = 24) -> str:
     data = scan_capabilities(force=True)
     lines = ["千幕能力清单："]
     shown = 0
+    hidden = 0
     for item in data["items"]:
         name = str(item.get("name") or "").strip()
         if not name or set(name) <= {"-"}:
             continue
+        if shown >= limit:
+            hidden += 1
+            continue
         lines.append(f"- {name}：{item['can']}。限制：{item['limits']}。状态：{item['status']}。")
         shown += 1
-        if shown >= limit:
-            break
+    if hidden:
+        lines.append(f"另外还有 {hidden} 项已扫描到。摘要没有列出的，也可以按名字问我。")
+    else:
+        lines.append("已扫描到的技能都可以按名字问我。")
     return "\n".join(lines)
+
+
+def _skill_text(item: dict[str, Any]) -> str:
+    doc = str(item.get("doc") or "").strip()
+    if not doc:
+        return ""
+    path = ROOT / doc
+    if not path.exists() or not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="ignore").strip()
+
+
+def named_capability_reply(text: str) -> str | None:
+    spoken = text or ""
+    compact = spoken.replace(" ", "")
+    data = scan_capabilities(force=True)
+    ranked = sorted(
+        data.get("items") or [],
+        key=lambda item: len(str(item.get("name") or "")),
+        reverse=True,
+    )
+    for item in ranked:
+        name = str(item.get("name") or "").strip()
+        if not name or set(name) <= {"-"}:
+            continue
+        if name not in spoken and name.replace(" ", "") not in compact:
+            continue
+        asking = any(word in compact for word in ("技能", "做什么", "是什么", "怎么用", "说明", "能力"))
+        if not asking and compact not in {name, name.replace(" ", "")}:
+            continue
+        detail = _skill_text(item)
+        lines = [
+            f"「{name}」在能力清单里。",
+            f"能做什么：{item.get('can') or name}。",
+            f"适合：{item.get('fit') or '按说明用于对应环节'}。",
+            f"限制：{item.get('limits') or '不能绕开调度规则'}。",
+            f"状态：{item.get('status') or '可用'}。",
+        ]
+        if detail:
+            body = detail
+            if body.startswith("---"):
+                end = body.find("\n---", 3)
+                if end != -1:
+                    body = body[end + 4 :].strip()
+            lines.append("说明原文：")
+            lines.append(body[:1800] if body else detail[:1800])
+        return "\n".join(lines)
+    return None

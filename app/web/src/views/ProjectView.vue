@@ -37,7 +37,7 @@
 
     <section class="card">
       <h2>确认剧本</h2>
-      <p v-if="!payload.script_confirmed && payload.script" class="muted">回改后要重新确认剧本。确认前不能正式生成。</p>
+      <p v-if="!payload.script_confirmed && payload.script" class="muted">{{ scriptConfirmHint }}</p>
       <textarea v-model="script" rows="14" @input="dirty = true"></textarea>
       <p v-if="payload.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ payload.spoken_seconds }} 秒。目标时长 {{ payload.duration }} 秒。系统不编造语速。</p>
       <div class="row" style="margin-top: 10px">
@@ -233,8 +233,15 @@ const stepText = computed(() => {
   };
   return map[project.value?.step || ""] || project.value?.step || "";
 });
+const needsReconfirm = computed(() => (project.value?.status || "") === "待重新确认剧本");
+const scriptConfirmHint = computed(() =>
+  needsReconfirm.value ? "回改后要重新确认剧本。确认前不能正式生成。" : "请确认眼前这份剧本。确认前不能正式生成。"
+);
 const userNeed = computed(() => {
-  if (!payload.value.script_confirmed) return payload.value.script ? "回改后重新确认剧本" : "看一遍剧本，可以改字，满意后点确认剧本";
+  if (!payload.value.script_confirmed) {
+    if (!payload.value.script) return "看一遍剧本，可以改字，满意后点确认剧本";
+    return needsReconfirm.value ? "回改后重新确认剧本" : "确认眼前这份剧本";
+  }
   if (payload.value.needs_recut) return "重新粗剪，然后重做字幕并再校对";
   if (payload.value.needs_reproofread) return "重做字幕时间轴并再校对";
   if (!payload.value.preview_confirmed) return "看试看画面，满意后点确认预览";

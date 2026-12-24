@@ -18,7 +18,7 @@ from app.db import (
 from app.errors import user_message
 from models.store import pick_models, provider_keys
 from pipeline import project as proj
-from pipeline.capabilities import capability_brief, scan_capabilities
+from pipeline.capabilities import capability_brief, named_capability_reply, scan_capabilities
 from pipeline.runtime import (
     claim_run,
     clear_stop,
@@ -409,6 +409,10 @@ def _dispatch(
 
     if any(word in compact for word in ("能做什么", "有哪些功能", "能力清单", "会什么")):
         return "我是陈景天。我按千幕的能力清单办事，不能绕开规则，也不能跳过确认。\n" + capability_brief(12), project_id
+
+    named = named_capability_reply(text)
+    if named:
+        return named, project_id
 
     if "习惯" in compact:
         habits = list_habits()
