@@ -159,6 +159,7 @@ async function submit() {
     });
     await api(`/api/projects/${created.id}/write`, { method: "POST" });
     const mode = String(route.query.mode || "");
+    const flowId = String(route.query.flow || "");
     if (mode === "oneclick") {
       await api(`/api/projects/${created.id}/one-click`, { method: "POST" });
       router.push(`/project/${created.id}/studio/home`);
@@ -167,7 +168,7 @@ async function submit() {
     if (mode === "custom") {
       await api(`/api/projects/${created.id}/custom-combo`, {
         method: "POST",
-        body: JSON.stringify({ mode: "custom", enabled: [] }),
+        body: JSON.stringify({ mode: "custom", enabled: [], flow_id: flowId }),
       });
       router.push(`/project/${created.id}/studio/capabilities`);
       return;

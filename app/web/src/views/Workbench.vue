@@ -27,6 +27,17 @@
       </div>
     </section>
     <section class="card">
+      <h2>我的流程</h2>
+      <p v-if="!flows.length" class="muted">还没有保存流程。进入作品的「能力库与我的流程」，勾选能力后可以保存为我的流程。</p>
+      <div v-for="item in flows" :key="item.id" class="row" style="justify-content: space-between; margin: 8px 0">
+        <div>
+          <strong>{{ item.name }}</strong>
+          <div class="muted">{{ item.enabled.length }} 项能力 · 自定义组合</div>
+        </div>
+        <button class="secondary" type="button" @click="startFlow(item)">用这个流程开始</button>
+      </div>
+    </section>
+    <section class="card">
       <h2>{{ t("workbench.mine") }}</h2>
       <label>{{ t("workbench.filter") }}</label>
       <select v-model="kindFilter">
@@ -57,10 +68,12 @@ import { childName, kindName, t } from "../i18n";
 
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
 type ProjectItem = { id: string; name: string; kind?: string; status: string; updated_at: string };
+type FlowItem = { id: string; name: string; enabled: string[] };
 
 const router = useRouter();
 const types = ref<TypeItem[]>([]);
 const projects = ref<ProjectItem[]>([]);
+const flows = ref<FlowItem[]>([]);
 const envText = ref(t("workbench.envChecking"));
 const kindFilter = ref("");
 const visibleProjects = computed(() =>
@@ -79,6 +92,10 @@ function goMode(mode: string) {
   router.push({ path: "/create", query: { kind: "promo", mode } });
 }
 
+function startFlow(item: FlowItem) {
+  router.push({ path: "/create", query: { kind: "promo", mode: "custom", flow: item.id } });
+}
+
 function onChatProject(id: string) {
   if (id) router.push("/project/" + id);
 }
@@ -87,6 +104,8 @@ onMounted(async () => {
   const typeData = await api<{ types: TypeItem[] }>("/api/types");
   types.value = typeData.types;
   projects.value = await api<ProjectItem[]>("/api/projects");
+  const flowData = await api<{ items: FlowItem[] }>("/api/workspace/flows");
+  flows.value = flowData.items || [];
   const env = await api<{ ready: boolean; node: string; python: string; ffmpeg: string; gpu: string }>("/api/env");
   envText.value = env.ready
     ? t("workbench.envReady", { gpu: env.gpu })

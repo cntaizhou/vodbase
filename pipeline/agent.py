@@ -454,6 +454,11 @@ def _dispatch(
     if named:
         return named, project_id
 
+    if project_id and any(word in compact for word in ("我的组合", "能力组合", "选了哪些能力", "用了哪些能力", "按什么组合")):
+        from pipeline import workspace as ws
+
+        return ws.combo_brief(project_id), project_id
+
     asking_template = any(word in compact for word in ("模板", "风格库", "有没有某种风格"))
     asking_preset = any(word in compact for word in ("导演预设", "风格预设", "布光", "机位", "美学配方", "防翻车", "有没有某种拍法"))
     starting_work = any(word in compact for word in ("做一条", "做一部", "做个", "新建", "开始做"))
@@ -536,9 +541,13 @@ def _dispatch(
     if _looks_like_final(text):
         if is_running(project_id):
             return "这部作品正在制作，没有再开一轮，也没有重复调用生成。", project_id
-        log_op(project_id=project_id, action="最终指令", reason=text[:80], target=view.get("name") or project_id)
+        from pipeline import workspace as ws
+
+        brief = ws.combo_brief(project_id)
+        log_op(project_id=project_id, action="最终指令", reason=f"{brief} {text[:60]}", target=view.get("name") or project_id)
+        ws._append_schedule(project_id, "最终指令", f"{brief} {text[:60]}", "主工作台")
         _start_autorun(project_id)
-        return "收到。我按你的最终指令往下做，到确认点、费用上限或必须由你决定的地方会停。你可以随时插话或说停。", project_id
+        return f"收到。{brief}我按你的最终指令往下做，到确认点、费用上限或必须由你决定的地方会停。你可以随时插话或说停。", project_id
 
     if payload.get("script") and wants_script_edit(text):
         if is_running(project_id):

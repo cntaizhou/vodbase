@@ -245,6 +245,23 @@ def builtin_items() -> list[dict[str, Any]]:
     ]
 
 
+CAPABILITY_META: dict[str, dict[str, Any]] = {
+    "writer": {"stage": "编剧", "source": "千幕", "license": "自有", "closable": True, "entry": "writer"},
+    "character-3d": {"stage": "角色三维", "source": "character-3d、character-rig-craft、Blender", "license": "MPL-2.0 / MIT / GPL", "closable": True, "entry": "character"},
+    "storyboard": {"stage": "分镜", "source": "千幕", "license": "自有", "closable": True, "entry": "storyboard"},
+    "dispatch": {"stage": "画面", "source": "千幕", "license": "自有", "closable": True, "entry": "generate"},
+    "voice": {"stage": "配音", "source": "千幕、GPT-SoVITS、FunASR", "license": "MIT / MIT；权重另有协议", "closable": True, "entry": "voice"},
+    "vision": {"stage": "校对", "source": "千幕", "license": "自有", "closable": False, "entry": "generate"},
+    "command-api": {"stage": "指挥", "source": "千幕", "license": "自有", "closable": False, "entry": "home"},
+    "director-presets": {"stage": "导演", "source": "千幕自写，只借鉴 omniailab-ai-director 类别结构", "license": "自写规则，不复制原文", "closable": True, "entry": "director"},
+    "anti-crash": {"stage": "校对", "source": "千幕自写", "license": "自写规则", "closable": False, "entry": "director"},
+    "jianying-draft": {"stage": "导出", "source": "pyJianYingDraft", "license": "Apache-2.0", "closable": True, "entry": "export"},
+    "style-templates": {"stage": "视觉设定", "source": "awesome-muse-prompts", "license": "MIT", "closable": True, "entry": "assets"},
+    "hyperframes": {"stage": "画面", "source": "HyperFrames", "license": "Apache-2.0", "closable": True, "entry": "generate"},
+}
+SKILL_META = {"stage": "技能", "source": "skills/ 本地技能说明", "license": "见技能说明", "closable": True, "entry": "capabilities"}
+
+
 def _fingerprint() -> str:
     parts = []
     if SKILLS.exists():
@@ -280,6 +297,12 @@ def scan_capabilities(force: bool = False) -> dict[str, Any]:
         for m in pick_vision_models("成片档")[:6]
     ]
     items = builtin_items() + _skill_items()
+    for item in items:
+        meta = CAPABILITY_META.get(str(item.get("id")), SKILL_META)
+        for key, value in meta.items():
+            item.setdefault(key, value)
+        item.setdefault("available", item.get("status") == "可用")
+        item.setdefault("unavailable_reason", "" if item.get("status") == "可用" else "这项能力当前不可用，系统会改用备用做法。")
     snapshot = {
         "items": items,
         "models": [

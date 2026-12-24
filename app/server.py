@@ -112,6 +112,19 @@ class StationIn(BaseModel):
     station: str = "home"
 
 
+class LookUploadIn(BaseModel):
+    image: str = ""
+
+
+class CanvasRerunIn(BaseModel):
+    shot_ids: list[str] = []
+    text: str = ""
+
+
+class DirectorShotIn(BaseModel):
+    shot_id: str = ""
+
+
 class NoteIn(BaseModel):
     text: str = ""
     time: float = 0
@@ -385,6 +398,34 @@ def project_seed_canvas(pid: str) -> dict[str, Any]:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
 
 
+@app.post("/api/projects/{pid}/canvas/rerun")
+def project_canvas_rerun(pid: str, body: CanvasRerunIn) -> dict[str, Any]:
+    try:
+        return ws.canvas_rerun(pid, body.shot_ids, body.text)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "选中的镜头没有重跑。")) from exc
+
+
+@app.get("/api/projects/{pid}/previs")
+def project_previs(pid: str) -> dict[str, Any]:
+    try:
+        return ws.previs_info(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/previs")
+def project_write_previs(pid: str) -> dict[str, Any]:
+    try:
+        return ws.write_previs(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "预演结果没有写入作品。")) from exc
+
+
 @app.get("/api/projects/{pid}/combo")
 def project_combo(pid: str) -> dict[str, Any]:
     try:
@@ -456,6 +497,11 @@ def confirm_script(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/character-looks")
 def character_looks(pid: str) -> dict[str, Any]:
     return _run(proj.prepare_character_looks, pid)
+
+
+@app.post("/api/projects/{pid}/character-look-upload")
+def character_look_upload(pid: str, body: LookUploadIn) -> dict[str, Any]:
+    return _run(ws.upload_character_look, pid, body.image)
 
 
 @app.post("/api/projects/{pid}/three-d")
@@ -715,6 +761,16 @@ def project_director_lock(pid: str, body: DirectorLockIn) -> dict[str, Any]:
         return proj.set_director_lock(pid, body.model_dump())
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "风格预设没有写上。")) from exc
+
+
+@app.post("/api/projects/{pid}/apply-director-shot")
+def project_apply_director_shot(pid: str, body: DirectorShotIn) -> dict[str, Any]:
+    try:
+        return ws.apply_director_to_shot(pid, body.shot_id)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "导演预设没有润色这一镜。")) from exc
 
 
 @app.get("/api/templates")

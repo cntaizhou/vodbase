@@ -58,6 +58,7 @@ import DirectorStation from "../components/stations/DirectorStation.vue";
 import ExportStation from "../components/stations/ExportStation.vue";
 import GenerateStation from "../components/stations/GenerateStation.vue";
 import OverviewStation from "../components/stations/OverviewStation.vue";
+import PrevisStation from "../components/stations/PrevisStation.vue";
 import StoryboardStation from "../components/stations/StoryboardStation.vue";
 import TimelineStation from "../components/stations/TimelineStation.vue";
 import VoiceStation from "../components/stations/VoiceStation.vue";
@@ -82,6 +83,7 @@ const stationComponents: Record<string, unknown> = {
   writer: WriterStation,
   assets: AssetsStation,
   character: CharacterStation,
+  previs: PrevisStation,
   storyboard: StoryboardStation,
   director: DirectorStation,
   canvas: CanvasStation,
@@ -100,6 +102,7 @@ const stationHints: Record<string, string> = {
   writer: "想法、结构、剧本都在这里写。确认剧本后才往下走。",
   assets: "角色、场景、道具、音色和风格模板从同一部作品读取。",
   character: "先做出定妆。能做三维时，先确认头部渲染图，再确认全身渲染图。",
+  previs: "白模搭景、走位和机位预演。没有 Blender 时明确改用二维定妆、连戏锁和分镜试看。",
   storyboard: "左中右三栏加底部缩略图。分镜和试看写进同一份交接文件。",
   director: "在这里定导演、布光、美学预设。防翻车纪律全程开启。",
   canvas: "节点是能力和镜头，连线是引用关系。保存后和分镜同源。",

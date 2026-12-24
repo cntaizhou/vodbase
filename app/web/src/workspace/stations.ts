@@ -3,6 +3,7 @@ export type StationId =
   | "writer"
   | "assets"
   | "character"
+  | "previs"
   | "storyboard"
   | "director"
   | "canvas"
@@ -18,7 +19,8 @@ export const STATIONS: StationItem[] = [
   { id: "home", code: "W0", name: "主工作台", next: "writer" },
   { id: "writer", code: "W1", name: "编剧台", next: "assets" },
   { id: "assets", code: "W2", name: "数字资产台", next: "character" },
-  { id: "character", code: "W3", name: "三维资产台", next: "storyboard" },
+  { id: "character", code: "W3", name: "三维资产台", next: "previs" },
+  { id: "previs", code: "W12", name: "预演台", next: "storyboard" },
   { id: "storyboard", code: "W4", name: "分镜台", next: "director" },
   { id: "director", code: "W5", name: "导演拍摄台", next: "generate" },
   { id: "canvas", code: "W6", name: "画布台", next: "generate" },

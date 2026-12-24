@@ -1,0 +1,67 @@
+<template>
+  <div>
+    <section class="card">
+      <h2>预演台</h2>
+      <p class="muted">在这里查看白模搭景、走位和机位预演的接线情况。预演结果写入作品目录，和分镜同源。</p>
+      <div class="banner">
+        <div>本机 Blender：{{ previs.available ? "可用" : "未检测到" }}</div>
+        <div v-if="previs.blender" class="muted">{{ previs.blender }}</div>
+        <div v-if="previs.note">{{ previs.note }}</div>
+      </div>
+      <p class="muted"><strong>备用做法：</strong>{{ previs.fallback }}</p>
+      <div class="row">
+        <button type="button" :disabled="ws.busy.value" @click="save">把预演结果写入作品</button>
+        <router-link class="btn secondary" :to="stationPath('character')">去三维资产台</router-link>
+        <router-link class="btn secondary" :to="stationPath('storyboard')">去分镜台</router-link>
+      </div>
+      <p v-if="note" class="muted">{{ note }}</p>
+      <p v-if="previs.saved" class="muted">已经写入 {{ previs.file }}，可在右侧本台产出看到。</p>
+    </section>
+    <section class="card">
+      <h2>本作品镜头预演清单</h2>
+      <p v-if="!previs.shots.length" class="muted">还没有分镜。分镜写好后，这里会列出每个镜头的时长、画面、运镜和走位。</p>
+      <div v-for="shot in previs.shots" :key="shot.id" class="cue-row">
+        <strong>{{ shot.id }} · {{ shot.duration }} 秒</strong>
+        <p>{{ shot.visual }}</p>
+        <p v-if="shot.camera" class="muted">运镜：{{ shot.camera }}</p>
+        <p class="muted">走位：{{ shot.blocking }}</p>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
+import { useWorkspace } from "../../workspace/context";
+
+const ws = useWorkspace();
+const route = useRoute();
+const note = ref("");
+const previs = computed(
+  () =>
+    ws.workspace.value?.previs || {
+      available: false,
+      blender: "",
+      note: "预演信息还没有读出来。",
+      fallback: "没有 Blender 时，改用二维定妆、连戏锁和分镜试看。",
+      shots: [],
+      saved: false,
+      file: "预演.json",
+    },
+);
+
+function stationPath(station: string) {
+  return `/project/${route.params.id}/studio/${station}`;
+}
+
+async function save() {
+  note.value = "";
+  try {
+    await ws.writePrevis();
+    note.value = "预演结果已写入作品。";
+  } catch (err) {
+    note.value = err instanceof Error ? err.message : "预演结果没有写入作品";
+  }
+}
+</script>

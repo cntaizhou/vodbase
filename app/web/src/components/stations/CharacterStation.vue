@@ -5,6 +5,11 @@
     <p v-if="!ws.payload.value.script_confirmed" class="muted">确认剧本后才能做角色定妆。</p>
     <p v-if="ws.payload.value.character?.fallback_note" class="muted">{{ ws.payload.value.character.fallback_note }}</p>
     <button v-if="ws.payload.value.script_confirmed && !ws.payload.value.character?.look_file" @click="ws.makeLooks" :disabled="ws.busy.value">做出角色定妆</button>
+    <div v-if="ws.payload.value.script_confirmed" style="margin-top: 10px">
+      <label>也可以手动上传定妆图</label>
+      <input type="file" accept="image/png,image/jpeg,image/webp" :disabled="lookBusy" @change="onLookFile" />
+      <p v-if="lookNote" class="muted">{{ lookNote }}</p>
+    </div>
     <div v-if="ws.files.value.character_look" style="margin-top: 10px">
       <div class="muted">定妆图</div>
       <img :src="ws.files.value.character_look" alt="角色定妆" style="max-width: 240px; background: #f4f1ea" />
@@ -34,7 +39,33 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
+const lookBusy = ref(false);
+const lookNote = ref("");
+
+async function onLookFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  lookBusy.value = true;
+  lookNote.value = "";
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("定妆图读不出来"));
+      reader.readAsDataURL(file);
+    });
+    await ws.uploadLook(dataUrl);
+    lookNote.value = "定妆图已上传。三维头部和全身确认规则不变。";
+  } catch (err) {
+    lookNote.value = err instanceof Error ? err.message : "定妆图没有上传";
+  } finally {
+    lookBusy.value = false;
+    input.value = "";
+  }
+}
 </script>

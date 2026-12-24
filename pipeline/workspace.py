@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import uuid
 from pathlib import Path
@@ -22,7 +23,8 @@ STATIONS: list[dict[str, Any]] = [
     {"id": "home", "code": "W0", "name": "主工作台", "next": "writer"},
     {"id": "writer", "code": "W1", "name": "编剧台", "next": "assets"},
     {"id": "assets", "code": "W2", "name": "数字资产台", "next": "character"},
-    {"id": "character", "code": "W3", "name": "三维资产台", "next": "storyboard"},
+    {"id": "character", "code": "W3", "name": "三维资产台", "next": "previs"},
+    {"id": "previs", "code": "W12", "name": "预演台", "next": "storyboard"},
     {"id": "storyboard", "code": "W4", "name": "分镜台", "next": "director"},
     {"id": "director", "code": "W5", "name": "导演拍摄台", "next": "generate"},
     {"id": "canvas", "code": "W6", "name": "画布台", "next": "generate"},
@@ -42,8 +44,11 @@ HANDOFF_FILES = [
     ("图片提示词.md", "分镜台 / 数字资产台"),
     ("视频提示词.md", "分镜台 / 数字资产台"),
     ("镜头任务.json", "画面生成台"),
+    ("预演.md", "预演台"),
+    ("预演.json", "预演台"),
     ("画布.json", "画布台"),
     ("能力组合.json", "能力库"),
+    ("调度记录.json", "主工作台"),
     ("剪辑单.md", "剪辑时间线台"),
 ]
 
@@ -161,6 +166,17 @@ def _sanitize_enabled(raw: Any) -> list[str]:
     return enabled
 
 
+def _append_schedule(pid: str, action: str, reason: str, station: str = "") -> None:
+    path = _folder(pid) / "调度记录.json"
+    data = _read_json(path, {"items": []})
+    items = data.get("items") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        items = []
+    items.insert(0, {"time": now(), "action": action, "reason": reason, "station": station})
+    items = items[:200]
+    _write_json(path, {"updated_at": now(), "items": items})
+
+
 def load_combo(pid: str) -> dict[str, Any]:
     path = _folder(pid) / "能力组合.json"
     data = _read_json(
@@ -168,6 +184,8 @@ def load_combo(pid: str) -> dict[str, Any]:
         {
             "mode": "oneclick",
             "enabled": [],
+            "user_selected": [],
+            "system_added": [],
             "flow_id": "",
             "flow_name": "",
             "locked": sorted(LOCKED_CAPABILITIES),
@@ -175,7 +193,10 @@ def load_combo(pid: str) -> dict[str, Any]:
             "confirm_locked": True,
         },
     )
-    data["enabled"] = _sanitize_enabled(data.get("enabled") or [])
+    raw_enabled = data.get("enabled") or []
+    data["enabled"] = _sanitize_enabled(raw_enabled)
+    data.setdefault("user_selected", [item for item in raw_enabled if item not in LOCKED_CAPABILITIES])
+    data.setdefault("system_added", [item for item in data["enabled"] if item not in raw_enabled])
     data["locked"] = sorted(LOCKED_CAPABILITIES)
     data["qc_locked"] = True
     data["confirm_locked"] = True
@@ -189,9 +210,19 @@ def save_combo(pid: str, body: dict[str, Any]) -> dict[str, Any]:
     mode = str(body.get("mode") or current.get("mode") or "oneclick")
     if mode not in {"oneclick", "custom"}:
         mode = "oneclick"
+    raw_enabled = body.get("enabled") if "enabled" in body else current.get("enabled")
+    raw_list = [str(item) for item in (raw_enabled or []) if str(item).strip()]
+    user_selected = []
+    for item in raw_list:
+        if item not in user_selected:
+            user_selected.append(item)
+    enabled = _sanitize_enabled(raw_list)
+    system_added = [item for item in LOCKED_CAPABILITIES if item not in user_selected]
     combo = {
         "mode": mode,
-        "enabled": _sanitize_enabled(body.get("enabled") if "enabled" in body else current.get("enabled")),
+        "enabled": enabled,
+        "user_selected": user_selected,
+        "system_added": sorted(system_added),
         "flow_id": str(body.get("flow_id") or current.get("flow_id") or ""),
         "flow_name": str(body.get("flow_name") or current.get("flow_name") or ""),
         "updated_at": now(),
@@ -201,9 +232,35 @@ def save_combo(pid: str, body: dict[str, Any]) -> dict[str, Any]:
         "note": "确认点、看图校对和防翻车纪律不能关闭。未勾选的环节由系统按默认规则补齐。",
     }
     _write_json(path, combo)
-    log_op(project_id=pid, action="保存能力组合", reason=f"模式 {mode}", target="能力库")
+    reason = f"模式 {mode}；用户勾选 {', '.join(user_selected) or '无'}；系统补齐 {', '.join(combo['system_added']) or '无'}"
+    log_op(project_id=pid, action="保存能力组合", reason=reason, target="能力库")
+    _append_schedule(pid, "保存能力组合", reason, "能力库")
     write_handoff_index(pid)
     return combo
+
+
+def combo_brief(pid: str) -> str:
+    combo = load_combo(pid)
+    data = scan_capabilities()
+    names = {str(item.get("id")): str(item.get("name") or item.get("id")) for item in data.get("items") or []}
+
+    def show(items: list[str]) -> str:
+        return "、".join(names.get(item, item) for item in items)
+
+    must_on = "、".join(names.get(item, item) for item in sorted(LOCKED_CAPABILITIES))
+    if str(combo.get("mode")) == "custom":
+        chosen = [item for item in combo.get("user_selected") or [] if item not in LOCKED_CAPABILITIES]
+        added = [
+            item
+            for item in combo.get("enabled") or []
+            if item not in LOCKED_CAPABILITIES and item not in chosen
+        ]
+        flow = f"「{combo.get('flow_name')}」" if combo.get("flow_name") else ""
+        return (
+            f"按自定义组合{flow}执行：你选了 {show(chosen) or '系统默认'}；"
+            f"系统补齐 {show(added) or '无'}；必开且不能关：{must_on}、各确认点。"
+        )
+    return f"按一键生成默认组合执行：由系统按调度规则选择能力；必开且不能关：{must_on}、各确认点。"
 
 
 def load_canvas(pid: str) -> dict[str, Any]:
@@ -267,6 +324,51 @@ def seed_canvas_from_storyboard(pid: str) -> dict[str, Any]:
         {"id": "e-assets-sb", "source": "cap-assets", "target": "cap-storyboard"},
         {"id": "e-sb-gen", "source": "cap-storyboard", "target": "cap-generate"},
     ]
+    assets = payload.get("locked_assets") or payload.get("assets") or []
+    asset_kinds = {"character": "角色", "scene": "场景", "prop": "道具"}
+    asset_index = 0
+    for row in assets if isinstance(assets, list) else []:
+        if not isinstance(row, dict):
+            continue
+        asset_id = str(row.get("id") or row.get("name") or f"asset-{asset_index}")
+        kind = asset_kinds.get(str(row.get("kind") or ""), str(row.get("kind") or "资产"))
+        node_id = f"asset-{asset_index}"
+        nodes.append(
+            {
+                "id": node_id,
+                "type": "default",
+                "position": {"x": 40, "y": 240 + asset_index * 80},
+                "data": {
+                    "label": f"{kind} · {row.get('name') or row.get('desc') or asset_id}",
+                    "kind": str(row.get("kind") or "asset"),
+                    "kindLabel": kind,
+                    "asset_id": asset_id,
+                },
+            }
+        )
+        edges.append({"id": f"e-{node_id}-sb", "source": node_id, "target": "cap-storyboard"})
+        asset_index += 1
+    if asset_index == 0 and (payload.get("character") or {}).get("look_file"):
+        nodes.append(
+            {
+                "id": "asset-character-look",
+                "type": "default",
+                "position": {"x": 40, "y": 240},
+                "data": {"label": "角色定妆", "kind": "character", "kindLabel": "角色", "asset_id": "character-look"},
+            }
+        )
+        edges.append({"id": "e-asset-character-sb", "source": "asset-character-look", "target": "cap-storyboard"})
+        asset_index = 1
+    if payload.get("voice_locked") or payload.get("voice_preview_done"):
+        nodes.append(
+            {
+                "id": "node-voice",
+                "type": "default",
+                "position": {"x": 520, "y": 220},
+                "data": {"label": "配音", "kind": "voice", "kindLabel": "配音"},
+            }
+        )
+        edges.append({"id": "e-gen-voice", "source": "cap-generate", "target": "node-voice"})
     y = 220
     for shot in payload.get("storyboard") or []:
         shot_id = str(shot.get("id") or "")
@@ -287,6 +389,147 @@ def seed_canvas_from_storyboard(pid: str) -> dict[str, Any]:
         edges.append({"id": f"e-sb-{shot_id}", "source": "cap-storyboard", "target": f"shot-{shot_id}"})
         y += 80
     return save_canvas(pid, {"nodes": nodes, "edges": edges})
+
+
+def canvas_rerun(pid: str, shot_ids: list[str] | None = None, text: str = "") -> dict[str, Any]:
+    ids = []
+    for item in shot_ids or []:
+        value = str(item).strip()
+        if value and value not in ids:
+            ids.append(value)
+    if not ids:
+        raise RuntimeError("先在画布上选中要重跑的镜头节点")
+    view = proj.project_view(pid)
+    payload = view.get("payload") or {}
+    if not payload.get("preview_confirmed"):
+        raise RuntimeError("预览还没有确认，不能整组重跑镜头。确认预览后再重跑。")
+    note = str(text or "").strip() or "按当前镜头提示词重跑"
+    done: list[str] = []
+    errors: list[str] = []
+    for shot_id in ids:
+        try:
+            proj.redraw_shot(pid, shot_id, note)
+            done.append(shot_id)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{shot_id}：{exc}")
+    log_op(project_id=pid, action="画布整组重跑", reason=f"重跑 {', '.join(done) or '无'}；{note[:60]}", target="画布台")
+    _append_schedule(pid, "画布整组重跑", f"镜头 {', '.join(ids)}；{note[:60]}", "画布台")
+    return {"ok": not errors, "done": done, "errors": errors, "shot_ids": ids}
+
+
+def previs_info(pid: str) -> dict[str, Any]:
+    from pipeline.character3d import blender_executable
+
+    view = proj.project_view(pid)
+    payload = view.get("payload") or {}
+    exe = blender_executable()
+    shots = []
+    for shot in payload.get("storyboard") or []:
+        shots.append(
+            {
+                "id": str(shot.get("id") or ""),
+                "duration": shot.get("duration") or 0,
+                "visual": str(shot.get("visual") or ""),
+                "camera": str(shot.get("camera") or ""),
+                "blocking": str(shot.get("blocking") or shot.get("director_note") or "站位与走位沿用分镜描述。"),
+            }
+        )
+    saved = _read_json(_folder(pid) / "预演.json", {})
+    return {
+        "available": bool(exe),
+        "blender": str(exe) if exe else "",
+        "note": "" if exe else "没有检测到 Blender，预演台只读展示分镜和定妆参考；实际制作改用二维定妆和连戏锁。",
+        "fallback": "没有 Blender 或三维失败时，改用二维定妆、连戏锁和分镜试看，不中断作品。",
+        "shots": shots,
+        "saved": bool(isinstance(saved, dict) and saved.get("shots")),
+        "file": "预演.json",
+    }
+
+
+def write_previs(pid: str) -> dict[str, Any]:
+    info = previs_info(pid)
+    folder = _folder(pid)
+    path_json = folder / "预演.json"
+    _save_previous(path_json)
+    record = {
+        "updated_at": now(),
+        "available": info["available"],
+        "blender": info["blender"],
+        "note": info["note"],
+        "fallback": info["fallback"],
+        "shots": info["shots"],
+    }
+    _write_json(path_json, record)
+    lines = ["# 预演", "", f"更新时间：{record['updated_at']}", ""]
+    lines.append(f"- 本机 Blender：{'可用' if info['available'] else '未检测到'}")
+    if info["note"]:
+        lines.append(f"- 说明：{info['note']}")
+    lines.append(f"- 备用做法：{info['fallback']}")
+    lines.append("")
+    for shot in info["shots"]:
+        lines.append(f"## {shot['id']} · {shot['duration']} 秒")
+        lines.append(f"- 画面：{shot['visual']}")
+        if shot["camera"]:
+            lines.append(f"- 运镜：{shot['camera']}")
+        lines.append(f"- 走位：{shot['blocking']}")
+        lines.append("")
+    (folder / "预演.md").write_text("\n".join(lines), encoding="utf-8")
+    log_op(project_id=pid, action="写入预演", reason=f"预演 {len(info['shots'])} 个镜头", target="预演台")
+    _append_schedule(pid, "写入预演", f"预演 {len(info['shots'])} 个镜头", "预演台")
+    write_handoff_index(pid)
+    return workspace_view(pid, "previs")
+
+
+def upload_character_look(pid: str, image: str) -> dict[str, Any]:
+    raw = str(image or "").strip()
+    if not raw:
+        raise RuntimeError("请先选择定妆图")
+    if "," in raw and raw.lower().startswith("data:"):
+        header, raw = raw.split(",", 1)
+        suffix = ".png" if "png" in header.lower() else ".jpg"
+    else:
+        suffix = ".png"
+    try:
+        data = base64.b64decode(raw, validate=False)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("定妆图数据读不出来") from exc
+    if len(data) < 64:
+        raise RuntimeError("定妆图内容不完整")
+    folder = _folder(pid)
+    target_dir = folder / "角色"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    uploaded = target_dir / f"上传定妆{suffix}"
+    uploaded.write_bytes(data)
+    row = proj.project_view(pid)
+    payload = row.get("payload") or {}
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("剧本还没有确认，还不能做角色定妆")
+    proj.prepare_character_looks(pid, look_path=str(uploaded))
+    log_op(project_id=pid, action="上传定妆图", reason="用户在三维资产台手动上传定妆图", target="角色")
+    return proj.project_view(pid)
+
+
+def apply_director_to_shot(pid: str, shot_id: str) -> dict[str, Any]:
+    from pipeline.director_presets import baseline_for, lock_visible_text
+
+    view = proj.project_view(pid)
+    payload = view.get("payload") or {}
+    shots = [dict(item) for item in (payload.get("storyboard") or [])]
+    shot = next((item for item in shots if str(item.get("id")) == str(shot_id)), None)
+    if not shot:
+        raise RuntimeError("找不到这个镜头")
+    lock = payload.get("director_lock") or {}
+    visible = lock_visible_text(lock)
+    source = str(lock.get("primary_name") or lock.get("source") or "")
+    if not visible:
+        base = baseline_for(str(view.get("kind") or "promo"))
+        visible = str(base.get("visible") or "").strip()
+        source = str(base.get("nameZh") or "作品类型基线")
+    shot["director_note"] = visible or "按当前作品类型基线"
+    shot["director_source"] = source or "作品类型基线"
+    proj.replace_storyboard(pid, shots)
+    log_op(project_id=pid, action="用导演预设润色本镜", reason=f"镜头 {shot_id} 写入导演预设", target="导演拍摄台")
+    return proj.project_view(pid)
 
 
 def _shot_thumbs(pid: str, view: dict[str, Any]) -> dict[str, str]:
@@ -454,6 +697,7 @@ def send_next(pid: str, station_id: str) -> dict[str, Any]:
         write_shot_prompts(pid)
     write_handoff_index(pid)
     log_op(project_id=pid, action="送入下一步", reason=f"从{station['name']}送出", target=station.get("next") or "主工作台")
+    _append_schedule(pid, "送入下一步", f"从{station['name']}送出", station.get("next") or "home")
     return workspace_view(pid, station_id)
 
 
@@ -478,6 +722,8 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
         "flows": load_flows(),
         "capabilities": scan_capabilities(),
         "reserved": RESERVED_ROUTES,
+        "previs": previs_info(pid),
+        "schedule": (_read_json(_folder(pid) / "调度记录.json", {"items": []}).get("items") or [])[:20],
         "disk": disk_status(),
         "cost_limit": cost_limit_value(),
         "confirm": {
@@ -501,8 +747,18 @@ def start_oneclick(pid: str) -> dict[str, Any]:
     if not payload.get("script"):
         proj.write_plan_and_script(pid)
         log_op(project_id=pid, action="一键生成", reason="还没有剧本，先写出策划和稿，停在确认剧本", target="编剧台")
-    else:
-        log_op(project_id=pid, action="一键生成", reason="已接到现有调度。确认点不停。", target="主工作台")
+        _append_schedule(pid, "一键生成", "先写出策划和稿，停在确认剧本", "编剧台")
+        write_handoff_index(pid)
+        return workspace_view(pid)
+    if not payload.get("script_confirmed"):
+        log_op(project_id=pid, action="一键生成", reason="剧本还没有确认，停在确认剧本。确认点不停。", target="编剧台")
+        _append_schedule(pid, "一键生成", "剧本还没有确认，停在确认剧本", "编剧台")
+        write_handoff_index(pid)
+        return workspace_view(pid)
+    from pipeline.agent import handle_message
+
+    handle_message("就按这个做", pid, source="一键生成")
+    _append_schedule(pid, "一键生成", "已交给现有调度自动往下做，确认点停下", "主工作台")
     write_handoff_index(pid)
     return workspace_view(pid)
 
@@ -513,43 +769,62 @@ def start_custom(pid: str, body: dict[str, Any] | None = None) -> dict[str, Any]
         flow = next((item for item in load_flows() if str(item.get("id")) == str(body.get("flow_id"))), None)
         if flow:
             body = {**flow, **body, "enabled": body.get("enabled") or flow.get("enabled")}
-    save_combo(pid, {**body, "mode": "custom"})
+    combo = save_combo(pid, {**body, "mode": "custom"})
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
     if not payload.get("script"):
         proj.write_plan_and_script(pid)
     log_op(project_id=pid, action="自定义组合", reason="勾选结果已交给调度器。确认点和质检不能关。", target="能力库")
+    _append_schedule(pid, "自定义组合", f"用户勾选 {', '.join(combo.get('user_selected') or []) or '无'}", "能力库")
     write_handoff_index(pid)
     return workspace_view(pid)
 
 
 def capability_library() -> dict[str, Any]:
+    from pipeline.character3d import blender_executable
+
     data = scan_capabilities()
     items = list(data.get("items") or [])
     grouped: dict[str, list[dict[str, Any]]] = {}
-    station_map = {
-        "writer": "编剧台",
-        "character-3d": "三维资产台",
-        "storyboard": "分镜台",
-        "dispatch": "画面生成台",
-        "voice": "配音字幕台",
-        "vision": "画面生成台",
-        "director-presets": "导演拍摄台",
-        "anti-crash": "导演拍摄台",
-        "style-templates": "数字资产台",
-        "hyperframes": "画面生成台",
-        "jianying-draft": "导出台",
-        "command-api": "主工作台",
-    }
+    station_names = {str(item["id"]): str(item["name"]) for item in STATIONS}
+    blender_ok = bool(blender_executable())
+    vision_models = list(data.get("vision_preview") or []) + list(data.get("vision_final") or [])
+    vision_ok = any(bool(model.get("has_key")) for model in vision_models)
+    enriched: list[dict[str, Any]] = []
     for item in items:
-        item = dict(item)
-        item["station"] = station_map.get(str(item.get("id")), "能力库")
-        item["locked"] = str(item.get("id")) in LOCKED_CAPABILITIES
-        grouped.setdefault(item["station"], []).append(item)
+        row = dict(item)
+        entry = str(row.get("entry") or "capabilities")
+        row["station_id"] = entry
+        row["station"] = station_names.get(entry, "能力库")
+        row["locked"] = str(row.get("id")) in LOCKED_CAPABILITIES
+        row["closable"] = bool(row.get("closable", True)) and not row["locked"]
+        if row.get("id") == "character-3d" and not blender_ok:
+            row["available"] = False
+            row["unavailable_reason"] = "没有检测到 Blender，改用二维定妆和连戏锁"
+        elif row.get("id") == "vision" and not vision_ok:
+            row["available"] = False
+            row["unavailable_reason"] = "没有配置能看图的模型，不做画面内容校对"
+        elif row.get("status") != "可用":
+            row["available"] = False
+            row["unavailable_reason"] = row.get("unavailable_reason") or f"状态：{row.get('status')}"
+        else:
+            row["available"] = bool(row.get("available", True))
+        enriched.append(row)
+        grouped.setdefault(row["station"], []).append(row)
+    fallback_map = {
+        "cinetic": "先用现有 HyperFrames 画面包装；完整套件接通后再替换。",
+        "lemo": "先用生图、分镜和默认风格路线。",
+        "reelcue": "配乐音效先用现有配音与剪辑，接入不顺可跳过。",
+        "opencreator": "多语言先用现有配音字幕台处理。",
+    }
+    reserved = [
+        {**item, "available": False, "closable": False, "fallback": fallback_map.get(str(item.get("id")), "先用现有能力替代。")}
+        for item in RESERVED_ROUTES
+    ]
     return {
-        "items": items,
+        "items": enriched,
         "grouped": grouped,
-        "reserved": RESERVED_ROUTES,
+        "reserved": reserved,
         "locked": sorted(LOCKED_CAPABILITIES),
         "flows": load_flows(),
         "qc_locked": True,

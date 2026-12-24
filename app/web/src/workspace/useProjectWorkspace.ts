@@ -29,10 +29,20 @@ export type WorkspaceView = {
   assets: { id: string; kind: string; name: string; url: string; station: string }[];
   thumbs: Record<string, string>;
   canvas: { nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] };
-  combo: { mode: string; enabled: string[]; flow_id?: string; flow_name?: string };
+  combo: { mode: string; enabled: string[]; user_selected?: string[]; system_added?: string[]; flow_id?: string; flow_name?: string };
   flows: { id: string; name: string; enabled: string[] }[];
   capabilities: { items: { id: string; name: string; can: string; status: string; limits?: string }[] };
   reserved: { id: string; name: string; status: string; note: string }[];
+  previs?: {
+    available: boolean;
+    blender: string;
+    note: string;
+    fallback: string;
+    shots: { id: string; duration: number; visual: string; camera: string; blocking: string }[];
+    saved: boolean;
+    file: string;
+  };
+  schedule?: { time: string; action: string; reason: string; station: string }[];
   confirm: Record<string, boolean>;
   qc_locked: boolean;
   confirm_locked: boolean;
@@ -341,16 +351,36 @@ export function createProjectWorkspace(projectId: Ref<string>) {
       workspace.value = await api<WorkspaceView>(`/api/projects/${projectId.value}/one-click`, { method: "POST" });
       project.value = workspace.value.project;
       script.value = String(payload.value.script || script.value);
-      await api("/api/agent/chat", {
-        method: "POST",
-        body: JSON.stringify({ text: "就按这个做", project_id: projectId.value }),
-      });
       await load(true);
+      await loadWorkspace("home");
     } catch (err) {
       error.value = err instanceof Error ? err.message : "一键生成没有接上";
     } finally {
       busy.value = false;
     }
+  }
+
+  async function writePrevis() {
+    workspace.value = await api<WorkspaceView>(`/api/projects/${projectId.value}/previs`, { method: "POST" });
+    project.value = workspace.value.project;
+  }
+
+  async function uploadLook(image: string) {
+    await run(`/api/projects/${projectId.value}/character-look-upload`, { image });
+  }
+
+  async function applyDirectorToShot(shotId: string) {
+    await run(`/api/projects/${projectId.value}/apply-director-shot`, { shot_id: shotId });
+  }
+
+  async function rerunCanvas(shotIds: string[], text: string) {
+    const result = await api<{ ok: boolean; done: string[]; errors: string[] }>(`/api/projects/${projectId.value}/canvas/rerun`, {
+      method: "POST",
+      body: JSON.stringify({ shot_ids: shotIds, text }),
+    });
+    await load(true);
+    await loadWorkspace("canvas");
+    return result;
   }
 
   async function saveCombo(enabled: string[], mode = "custom", flowName = "") {
@@ -475,6 +505,10 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     sendNext,
     oneClick,
     saveCombo,
+    writePrevis,
+    uploadLook,
+    applyDirectorToShot,
+    rerunCanvas,
   };
 }
 

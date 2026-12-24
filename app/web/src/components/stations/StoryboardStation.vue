@@ -22,6 +22,12 @@
           <p class="muted" v-if="current.dialogue">对白或旁白：{{ current.dialogue }}</p>
           <p class="muted" v-if="current.subtitle">字幕：{{ current.subtitle }}</p>
           <p class="muted" v-if="current.camera">运镜：{{ current.camera }}</p>
+          <p class="muted" v-if="current.director_note">导演预设：{{ current.director_note }}</p>
+          <div class="row" style="margin-top: 8px">
+            <button class="secondary" type="button" :disabled="ws.busy.value" @click="applyDirector(current.id)">用导演预设润色本镜</button>
+            <router-link class="btn secondary" :to="canvasPath(current.id)">在画布中看这一镜</router-link>
+          </div>
+          <p v-if="cooperationNote" class="muted">{{ cooperationNote }}</p>
           <div v-if="!ws.payload.value.preview_confirmed" style="margin-top: 8px">
             <label>{{ t("project.templateId") }}</label>
             <input v-model="ws.shotTemplate[current.id]" />
@@ -65,11 +71,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
+const route = useRoute();
+const cooperationNote = ref("");
+
+function canvasPath(shotId: string) {
+  return `/project/${route.params.id}/studio/canvas?shot=${encodeURIComponent(shotId)}`;
+}
+
+async function applyDirector(shotId: string) {
+  cooperationNote.value = "";
+  try {
+    await ws.applyDirectorToShot(shotId);
+    cooperationNote.value = `已把导演预设写回镜头 ${shotId}。`;
+  } catch (err) {
+    cooperationNote.value = err instanceof Error ? err.message : "导演预设没有润色这一镜";
+  }
+}
 const thumbs = computed(() => ws.workspace.value?.thumbs || {});
 const assets = computed(() => ws.workspace.value?.assets || []);
 const current = computed(() => {
