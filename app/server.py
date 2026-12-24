@@ -233,6 +233,21 @@ def confirm_script(pid: str) -> dict[str, Any]:
     return _run(proj.confirm_script, pid)
 
 
+@app.post("/api/projects/{pid}/character-looks")
+def character_looks(pid: str) -> dict[str, Any]:
+    return _run(proj.prepare_character_looks, pid)
+
+
+@app.post("/api/projects/{pid}/confirm-character-head")
+def confirm_character_head(pid: str) -> dict[str, Any]:
+    return _run(proj.confirm_character_head, pid)
+
+
+@app.post("/api/projects/{pid}/confirm-character-body")
+def confirm_character_body(pid: str) -> dict[str, Any]:
+    return _run(proj.confirm_character_body, pid)
+
+
 @app.post("/api/projects/{pid}/storyboard")
 def storyboard(pid: str) -> dict[str, Any]:
     return _run(proj.build_storyboard, pid)

@@ -47,7 +47,38 @@
       </div>
     </section>
 
-    <section class="card" v-if="payload.script_confirmed && !payload.existing_media">
+    <section class="card" v-if="payload.script_confirmed && !payload.existing_media && characterNeeded">
+      <h2>角色定妆</h2>
+      <p class="muted">先锁定角色外形。能做三维时，先看头部渲染图，再看全身渲染图。这些图只作后面生图和生视频的参考，不单独成为一条画面路线。</p>
+      <p v-if="payload.character?.fallback_note" class="muted">{{ payload.character.fallback_note }}</p>
+      <button v-if="!payload.character?.look_file" @click="makeLooks" :disabled="busy">做出角色定妆</button>
+      <div v-if="files.character_look" style="margin-top: 10px">
+        <div class="muted">定妆图</div>
+        <img :src="files.character_look" alt="角色定妆" style="max-width: 240px; background: #f4f1ea" />
+      </div>
+      <div v-if="files.character_head && !payload.character?.head_confirmed" style="margin-top: 10px">
+        <div class="muted">请先确认头部渲染图</div>
+        <img :src="files.character_head" alt="头部渲染" style="max-width: 240px; background: #f4f1ea" />
+        <div class="row" style="margin-top: 8px">
+          <button @click="confirmHead" :disabled="busy">确认头部</button>
+        </div>
+      </div>
+      <div v-if="payload.character?.head_confirmed && files.character_body && !payload.character?.body_confirmed" style="margin-top: 10px">
+        <div class="muted">请再确认全身渲染图</div>
+        <img :src="files.character_body" alt="全身渲染" style="max-width: 240px; background: #f4f1ea" />
+        <div class="row" style="margin-top: 8px">
+          <button @click="confirmBody" :disabled="busy">确认全身</button>
+        </div>
+      </div>
+      <div v-if="characterRenders.length" class="row" style="margin-top: 10px; flex-wrap: wrap">
+        <div v-for="item in characterRenders" :key="item.url" style="margin: 6px">
+          <div class="muted">{{ item.name }}</div>
+          <img :src="item.url" :alt="item.name" style="max-width: 140px; background: #f4f1ea" />
+        </div>
+      </div>
+    </section>
+
+    <section class="card" v-if="payload.script_confirmed && !payload.existing_media && characterReady">
       <h2>分镜和试看</h2>
       <button v-if="!payload.storyboard?.length" @click="makeStoryboard" :disabled="busy">写出分镜</button>
       <div v-if="payload.storyboard?.length">
@@ -189,10 +220,12 @@ import AgentChat from "../components/AgentChat.vue";
 
 type Project = {
   id: string;
+  kind?: string;
   status: string;
   step: string;
   payload: Record<string, unknown>;
   files: Record<string, string>;
+  character_renders?: { name: string; url: string }[];
   voice_status?: { ready?: boolean; reason?: string };
   vision_reviews?: { id: number; created_at: string; shot_id: string; summary: string; skipped?: number }[];
 };
@@ -219,11 +252,27 @@ let timer: number | undefined;
 
 const payload = computed(() => (project.value?.payload || {}) as Record<string, any>);
 const files = computed(() => project.value?.files || {});
+const characterNeeded = computed(() => {
+  if (payload.value.character?.needed) return true;
+  if (payload.value.character?.mode === "skip") return false;
+  if (["drama", "animation"].includes(String(project.value?.kind || ""))) return true;
+  const text = `${payload.value.script || ""} ${payload.value.idea || ""}`;
+  return ["人物", "角色", "女主", "男主", "女生", "男生"].some((word) => text.includes(word));
+});
+const characterReady = computed(() => {
+  const info = payload.value.character || {};
+  if (!characterNeeded.value) return true;
+  if (info.mode === "2d" && info.look_file) return true;
+  if (info.mode === "skip") return true;
+  return Boolean(info.head_confirmed && info.body_confirmed);
+});
+const characterRenders = computed(() => (project.value?.character_renders || []) as { name: string; url: string }[]);
 
 const stepText = computed(() => {
   const map: Record<string, string> = {
     input: "第 1 步，共 7 步：开始",
     script: "第 3 步，共 7 步：确认剧本",
+    character: "确认剧本之后：角色定妆",
     storyboard: "第 4 步，共 7 步：看分镜和试看",
     preview: "第 4 步，共 7 步：看分镜和试看",
     generate: "第 5 步，共 7 步：正式生成",
@@ -244,6 +293,10 @@ const userNeed = computed(() => {
   }
   if (payload.value.needs_recut) return "重新粗剪，然后重做字幕并再校对";
   if (payload.value.needs_reproofread) return "重做字幕时间轴并再校对";
+  if (payload.value.character?.head_ready && !payload.value.character?.head_confirmed && payload.value.character?.mode === "3d") return "先看头部渲染图，满意后点确认头部";
+  if (payload.value.character?.body_ready && !payload.value.character?.body_confirmed && payload.value.character?.mode === "3d") return "再看全身渲染图，满意后点确认全身";
+  if (characterNeeded.value && !characterReady.value) return "先做出角色定妆";
+  if (!payload.value.storyboard?.length) return "角色参考已确认，可以写出分镜";
   if (!payload.value.preview_confirmed) return "看试看画面，满意后点确认预览";
   if (!files.value.picture && !payload.value.existing_media) return "开始正式生成画面";
   if (!payload.value.voice_preview_done && !payload.value.existing_media) return "先试听配音";
@@ -258,6 +311,9 @@ const userNeed = computed(() => {
 const nextText = computed(() => {
   if (!payload.value.script_confirmed) return "确认后才会写分镜，并且还不会正式生成";
   if (payload.value.needs_recut || payload.value.needs_reproofread) return "完成重剪和再校对之前，这次成片确认作废";
+  if (payload.value.character?.mode === "3d" && !payload.value.character?.head_confirmed) return "确认头部后才做全身";
+  if (payload.value.character?.mode === "3d" && !payload.value.character?.body_confirmed) return "确认全身后才写分镜和出镜头";
+  if (!payload.value.storyboard?.length) return "写出分镜并做出试看";
   if (!payload.value.preview_confirmed) return "确认预览后才正式生成";
   if (!files.value.picture && !payload.value.existing_media) return "开始正式生成画面";
   if (!payload.value.voice_preview_done && !payload.value.existing_media) return "先试听配音";
@@ -348,6 +404,9 @@ async function run(path: string, body?: unknown) {
 const saveScript = () => run(`/api/projects/${route.params.id}/script`, { text: script.value });
 const revert = () => run(`/api/projects/${route.params.id}/revert`);
 const confirmScript = () => run(`/api/projects/${route.params.id}/confirm-script`);
+const makeLooks = () => run(`/api/projects/${route.params.id}/character-looks`);
+const confirmHead = () => run(`/api/projects/${route.params.id}/confirm-character-head`);
+const confirmBody = () => run(`/api/projects/${route.params.id}/confirm-character-body`);
 const makeStoryboard = () => run(`/api/projects/${route.params.id}/storyboard`);
 const makePreview = () => run(`/api/projects/${route.params.id}/preview`);
 const confirmPreview = () => run(`/api/projects/${route.params.id}/confirm-preview`);

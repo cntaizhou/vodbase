@@ -807,6 +807,41 @@ def run_check() -> dict[str, Any]:
     finally:
         (trial_dir / "SKILL.md").unlink(missing_ok=True)
         trial_dir.rmdir()
+    from pipeline.character3d import blender_executable, characters_ready, needs_character_assets
+    from pipeline.dispatch import assign_route
+
+    results.append(
+        _ok(
+            "角色三维不改画面路线",
+            assign_route({"shot_type": "剧情表演", "visual": "人物站在窗边"}, {"kind": "drama"}).get("route") == "HyperFrames",
+            str(assign_route({"shot_type": "剧情表演", "visual": "人物站在窗边"}, {"kind": "drama"})),
+        )
+    )
+    results.append(
+        _ok(
+            "宣传广告无人物时不做角色三维",
+            not needs_character_assets("promo", {"script": "一杯茶放在桌上", "idea": "湖畔茶"}),
+            "promo",
+        )
+    )
+    results.append(_ok("微短剧需要角色定妆", needs_character_assets("drama", {"script": "她推开门"}), "drama"))
+    skill_png = list((ROOT / "skills" / "character-3d").rglob("*.png")) + list((ROOT / "skills" / "character-3d").rglob("*.pdf"))
+    results.append(_ok("character-3d 示例美术没有当作项目素材", not skill_png, str(skill_png[:3])))
+    results.append(
+        _ok(
+            "技能说明已接入",
+            (ROOT / "skills" / "character-3d" / "SKILL.md").is_file() and (ROOT / "skills" / "character-rig-craft" / "SKILL.md").is_file(),
+            "character-3d / character-rig-craft",
+        )
+    )
+    blender = blender_executable()
+    portable = ROOT / "runtime" / "blender" / "blender.exe"
+    if portable.is_file():
+        results.append(_ok("Blender 优先使用开发目录便携版", blender == portable, str(blender)))
+    two_d = {"needed": True, "mode": "2d", "look_file": "角色/定妆.png"}
+    results.append(_ok("没有三维时二维定妆可以继续出镜头", characters_ready({"character": two_d}), str(two_d)))
+    waiting_head = {"needed": True, "mode": "3d", "head_ready": True, "head_confirmed": False}
+    results.append(_ok("头部未确认不能进入镜头", not characters_ready({"character": waiting_head}), str(waiting_head)))
     e929_view = project_view("e929c30ed2")
     e929_review = ((e929_view.get("payload") or {}).get("vision_review") or {})
     e929_text = "；".join(

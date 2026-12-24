@@ -241,6 +241,13 @@ def _waiting_text(payload: dict[str, Any]) -> str:
         return ""
     if payload.get("script") and not payload.get("script_confirmed"):
         return "现在停在确认剧本。你看过后可以说确认。"
+    from pipeline.character3d import character_waiting
+
+    waiting_character = character_waiting(payload)
+    if waiting_character == "head":
+        return "现在停在确认头部渲染图。你看过头部后可以说确认。"
+    if waiting_character == "body":
+        return "现在停在确认全身渲染图。你看过全身后可以说确认。"
     if payload.get("preview_file") and not payload.get("preview_confirmed"):
         return "现在停在确认预览。你看过试看后可以说确认。"
     if payload.get("film_file") and not payload.get("film_confirmed"):
@@ -302,6 +309,11 @@ def _looks_like_skip(text: str) -> bool:
 def _current_confirm(payload: dict[str, Any]) -> str:
     if payload.get("script") and not payload.get("script_confirmed"):
         return "script"
+    from pipeline.character3d import character_waiting
+
+    waiting_character = character_waiting(payload)
+    if waiting_character:
+        return waiting_character
     if payload.get("preview_file") and not payload.get("preview_confirmed"):
         return "preview"
     if payload.get("subtitles_ready") and not payload.get("proofread_done"):
@@ -436,7 +448,7 @@ def _dispatch(
         extra = ""
         if project_id:
             extra = _progress_reply(project_id)
-        return "确认点不能跳过。剧本、预览和成片还是要你确认。费用上限也还有效。" + extra, project_id
+        return "确认点不能跳过。剧本、角色头部、角色全身、预览和成片还是要你确认。费用上限也还有效。" + extra, project_id
 
     if not project_id:
         return _start_or_continue(spoken, prepared)
@@ -452,7 +464,7 @@ def _dispatch(
         _start_autorun(project_id)
         return "我继续往下做。到确认点会停下来。", project_id
 
-    if compact in {"确认", "确认剧本", "确认预览", "确认成片", "确认校对"} or compact.startswith("确认"):
+    if compact in {"确认", "确认剧本", "确认预览", "确认成片", "确认校对", "确认头部", "确认全身", "确认头部渲染图", "确认全身渲染图"} or compact.startswith("确认"):
         return _confirm(project_id, compact, payload), project_id
 
     if "锁定" in compact and "音色" in compact:
@@ -543,7 +555,25 @@ def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
         proj.confirm_script(pid)
         log_op(project_id=pid, action="确认剧本", reason="用户在对话里确认剧本", target="剧本")
         _start_autorun(pid)
+        view = proj.project_view(pid)
+        from pipeline.character3d import needs_character_assets
+
+        if needs_character_assets(str(view.get("kind") or "promo"), view.get("payload") or {}):
+            return "剧本已确认。我先做角色定妆。如果做成了三维角色，会先给你看头部渲染图，再看全身渲染图。做好后停下来等你确认。"
         return "剧本已确认。我接着写分镜并做试看，做好后停下来等你确认预览。"
+    if compact in {"确认头部", "确认头部渲染图"} or (compact == "确认" and waiting == "head"):
+        proj.confirm_character_head(pid)
+        log_op(project_id=pid, action="确认头部渲染图", reason="用户确认头部后再做全身", target="角色三维")
+        payload = proj.project_view(pid).get("payload") or {}
+        if (payload.get("character") or {}).get("mode") == "2d":
+            _start_autorun(pid)
+            return "头部这一步没有做成三维，已改用原来的二维定妆和连戏锁，作品继续往下做。"
+        return "头部已确认。全身渲染图已经出来，请看过后说确认。"
+    if compact in {"确认全身", "确认全身渲染图"} or (compact == "确认" and waiting == "body"):
+        proj.confirm_character_body(pid)
+        log_op(project_id=pid, action="确认全身渲染图", reason="用户确认全身后才生成镜头", target="角色三维")
+        _start_autorun(pid)
+        return "全身已确认。多角度渲染图会作为角色参考，我接着写分镜并做试看。"
     if compact == "确认预览" or (compact == "确认" and waiting == "preview"):
         proj.confirm_preview(pid)
         log_op(project_id=pid, action="确认预览", reason="用户在对话里确认预览", target="预览")
@@ -608,7 +638,7 @@ def _autorun(pid: str) -> None:
             view = proj.project_view(pid)
             payload = view.get("payload") or {}
             waiting = _current_confirm(payload)
-            if waiting in {"script", "preview", "film"}:
+            if waiting in {"script", "head", "body", "preview", "film"}:
                 note = _waiting_text(payload)
                 _append(pid, "agent", note or "做到确认点了，请你确认。")
                 log_op(project_id=pid, action="停在确认点", reason=note, target=waiting)
@@ -624,6 +654,25 @@ def _autorun(pid: str) -> None:
             if not payload.get("script_confirmed"):
                 _append(pid, "agent", "请先确认剧本。确认前我不会往后做。")
                 return
+            from pipeline.character3d import character_waiting, characters_ready, needs_character_assets
+
+            kind_now = str(view.get("kind") or "promo")
+            if needs_character_assets(kind_now, payload) and not characters_ready(payload):
+                if not (payload.get("character") or {}).get("look_file"):
+                    proj.prepare_character_looks(pid)
+                    log_op(project_id=pid, action="做出角色定妆", reason="剧本确认后先定妆，再决定是否做三维角色", target="角色")
+                    payload = proj.project_view(pid).get("payload") or {}
+                waiting = character_waiting(payload)
+                if waiting == "head":
+                    _append(pid, "agent", "头部渲染图已经出来。请先确认头部，再看全身。")
+                    log_op(project_id=pid, action="停在确认点", reason="先确认头部渲染图", target="head")
+                    return
+                if waiting == "body":
+                    _append(pid, "agent", "全身渲染图已经出来。请确认全身。")
+                    log_op(project_id=pid, action="停在确认点", reason="再确认全身渲染图", target="body")
+                    return
+                if (payload.get("character") or {}).get("mode") == "2d":
+                    _append(pid, "agent", (payload.get("character") or {}).get("fallback_note") or "这次改用二维定妆和连戏锁，作品继续做。")
             if not payload.get("storyboard"):
                 proj.build_storyboard(pid)
                 log_op(project_id=pid, action="写出分镜", reason="剧本确认后按规则写分镜", target="分镜")
