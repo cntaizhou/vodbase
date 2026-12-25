@@ -168,3 +168,102 @@ def make_clip(
     except Exception:  # noqa: BLE001
         pass
     return promo_view(pid)
+
+
+def export_promo_specs(pid: str, source: str = "", aspects: list[str] | None = None) -> dict[str, Any]:
+    """把已确认的宣发片段（或成片）一次导出横、竖、方等多种平台画幅，写入作品「宣发/规格」。"""
+    from pipeline.studio_extra import PLATFORM_SIZES
+
+    view = proj.project_view(pid)
+    payload = view.get("payload") or {}
+    if not payload.get("film_confirmed"):
+        raise RuntimeError("成片还没有确认，不能做正式宣发。先看成片并确认成片。")
+    folder = proj._dir(pid)
+    raw_source = str(source or "").strip().replace("\\", "/")
+    if raw_source:
+        candidate = (folder / raw_source).resolve()
+        if folder.resolve() not in candidate.parents and candidate != folder.resolve():
+            raise RuntimeError("宣发文件必须在作品目录内")
+        if not candidate.is_file():
+            raise RuntimeError("找不到要导出的宣发文件")
+        src = candidate
+    else:
+        promo_dir = folder / "宣发"
+        clips = sorted(promo_dir.glob("*.mp4")) if promo_dir.is_dir() else []
+        film = _film_path(folder, payload)
+        if clips:
+            src = clips[0]
+        elif film.is_file():
+            src = film
+        else:
+            raise RuntimeError("还没有可导出的宣发片段或成片")
+    wanted = [str(item).strip() for item in (aspects or ["16:9", "9:16", "1:1"]) if str(item).strip()]
+    if not wanted:
+        raise RuntimeError("请至少选择一个画幅")
+    bad = [item for item in wanted if item not in PLATFORM_SIZES]
+    if bad:
+        raise RuntimeError("不支持的画幅：" + "、".join(bad))
+    out_dir = folder / "宣发" / "规格"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ffmpeg = _ffmpeg()
+    items: list[dict[str, Any]] = []
+    total = 0.0
+    try:
+        from pipeline.assemble import media_duration
+
+        total = float(media_duration(src) or 0)
+    except Exception:  # noqa: BLE001
+        total = 0.0
+    for aspect in wanted:
+        width, height = PLATFORM_SIZES[aspect]
+        dest = out_dir / f"{src.stem}-{aspect.replace(':', 'x')}.mp4"
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(src),
+            "-vf",
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0xf4f1ea,setsar=1,fps=30,format=yuv420p",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "22",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            str(dest),
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=600)
+        if proc.returncode != 0 or not dest.is_file() or dest.stat().st_size < 1000:
+            raise RuntimeError("宣发规格没有导出成功：" + (proc.stderr or "")[-300:])
+        items.append(
+            {
+                "aspect": aspect,
+                "width": width,
+                "height": height,
+                "file": str(dest.relative_to(folder)).replace("\\", "/"),
+                "bytes": dest.stat().st_size,
+            }
+        )
+    result = {
+        "source": str(src.relative_to(folder)).replace("\\", "/"),
+        "seconds": round(total, 2),
+        "items": items,
+        "note": "按已有平台规格一次导出横、竖、方和其他已选画幅；成片未确认前不能导出宣发文件。",
+        "updated_at": now(),
+    }
+    payload["promo_specs"] = result
+    proj._persist(view, payload, str(view.get("step") or "export"), str(view.get("status") or ""))
+    log_op(project_id=pid, action="导出宣发多规格", reason=f"{src.name}：{len(items)} 个画幅", target="导出台")
+    try:
+        from pipeline.workspace import _append_schedule
+
+        _append_schedule(pid, "导出宣发多规格", f"{src.name}：{len(items)} 个画幅", "导出台")
+    except Exception:  # noqa: BLE001
+        pass
+    return result

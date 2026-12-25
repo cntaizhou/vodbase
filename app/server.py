@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -34,7 +35,23 @@ from pipeline import jobs as job_lib
 from pipeline import watermarks as wm_lib
 from pipeline import workspace as ws
 
-HOST = os.environ.get("QIANMU_HOST", "127.0.0.1").strip() or "127.0.0.1"
+def _configured_host() -> str:
+    env_host = os.environ.get("QIANMU_HOST", "").strip()
+    if env_host:
+        return env_host
+    try:
+        settings_path = ROOT / "config" / "settings.local.json"
+        if settings_path.is_file():
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+            value = str(data.get("listen_host") or "").strip()
+            if value in {"127.0.0.1", "0.0.0.0"}:
+                return value
+    except Exception:  # noqa: BLE001
+        pass
+    return "127.0.0.1"
+
+
+HOST = _configured_host()
 PORT = int(os.environ.get("QIANMU_PORT", "8765") or 8765)
 
 
@@ -258,6 +275,7 @@ class SettingsIn(BaseModel):
     trash_retention_days: int | None = None
     preferred_text_models: dict[str, str] | None = None
     onboarding_done: bool | None = None
+    listen_host: str | None = None
 
 
 class BackupIn(BaseModel):
@@ -573,6 +591,19 @@ def startup() -> None:
     ensure_account_key("local")
     RUNTIME.mkdir(parents=True, exist_ok=True)
     (RUNTIME / "qianmu.pid").write_text(str(os.getpid()), encoding="utf-8")
+
+    def _warm_ace_step() -> None:
+        try:
+            from pipeline import ace_music
+
+            if ace_music.install_state().get("installed"):
+                ace_music.ensure_api(timeout=360)
+        except Exception:  # noqa: BLE001
+            pass
+
+    import threading
+
+    threading.Thread(target=_warm_ace_step, name="ace-step-warmup", daemon=True).start()
 
 
 @app.get("/api/health")
@@ -928,6 +959,10 @@ def settings_public(data: dict[str, Any]) -> dict[str, Any]:
 
     data["agent_key"] = public_key_info(current_account())
     data["disk"] = disk_status()
+    data.setdefault("listen_host", "127.0.0.1")
+    data["listen_host_active"] = HOST
+    data["lan_urls"] = _lan_urls() if HOST == "0.0.0.0" else []
+    data["listen_host_note"] = "仅本机访问" if HOST != "0.0.0.0" else "已允许同一局域网用局域网地址访问（仍需登录）"
     try:
         data["output_dir_resolved"] = str(output_root().relative_to(ROOT)).replace("\\", "/") + "/"
     except Exception:  # noqa: BLE001
@@ -977,6 +1012,11 @@ def update_settings(body: SettingsIn) -> dict[str, Any]:
         if days < 0 or days > 3650:
             raise HTTPException(400, "回收站保留天数要在 0 到 3650 之间。")
         data["trash_retention_days"] = days
+    if "listen_host" in data:
+        host_value = str(data.get("listen_host") or "127.0.0.1").strip()
+        if host_value not in {"127.0.0.1", "0.0.0.0"}:
+            raise HTTPException(400, "监听地址只能是 127.0.0.1（仅本机）或 0.0.0.0（局域网可访问）。")
+        data["listen_host"] = host_value
     if "preferred_text_models" in data:
         pref = data.get("preferred_text_models") or {}
         data["preferred_text_models"] = {
@@ -2080,14 +2120,25 @@ def lemo_styles(q: str = "") -> dict[str, Any]:
 class BgmIn(BaseModel):
     mood: str = "calm"
     seconds: float | None = None
+    engine: str = "ace-step"
+
+
+@app.get("/api/ace-music/status")
+def ace_music_status() -> dict[str, Any]:
+    from pipeline import ace_music
+
+    return ace_music.install_state()
 
 
 @app.post("/api/projects/{pid}/bgm/generate")
 def project_bgm_generate(pid: str, body: BgmIn) -> dict[str, Any]:
-    from pipeline import bgm_gen
+    from pipeline import ace_music, bgm_gen
 
+    engine = str(body.engine or "ace-step").strip().lower()
     try:
-        return bgm_gen.generate_bgm(pid, body.mood, body.seconds)
+        if engine in {"local", "synth"}:
+            return bgm_gen.generate_bgm(pid, body.mood, body.seconds)
+        return ace_music.generate_ace_music(pid, body.mood, body.seconds)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "配乐没有生成。")) from exc
 
@@ -2100,6 +2151,21 @@ def project_comic_compose(pid: str) -> dict[str, Any]:
         return comic_page.compose_comic_pages(pid)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "整页没有拼成。")) from exc
+
+
+class PromoSpecsIn(BaseModel):
+    source: str = ""
+    aspects: list[str] = ["16:9", "9:16", "1:1"]
+
+
+@app.post("/api/projects/{pid}/promo-specs")
+def project_promo_specs(pid: str, body: PromoSpecsIn) -> dict[str, Any]:
+    from pipeline import promo as promo_lib
+
+    try:
+        return promo_lib.export_promo_specs(pid, body.source, body.aspects)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "宣发规格没有导出。")) from exc
 
 
 @app.post("/api/projects/{pid}/generate")

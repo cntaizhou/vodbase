@@ -151,6 +151,27 @@
           </div>
           <video :src="clip.url" controls preload="metadata" style="max-width: 360px"></video>
         </div>
+        <hr class="divider" />
+        <strong>{{ t("exp.promoSpecsTitle") }}</strong>
+        <p class="muted" style="font-size: 12px">{{ t("exp.promoSpecsHint") }}</p>
+        <div class="row" style="align-items: flex-end">
+          <div>
+            <label style="margin-top: 0">{{ t("exp.promoSpecsSource") }}</label>
+            <t-select v-model="promoSpecSource" style="width: 220px">
+              <t-option value="">{{ t("exp.promoSpecsFilm") }}</t-option>
+              <t-option v-for="clip in promo.clips" :key="'src-' + clip.name" :value="'宣发/' + clip.name">{{ clip.name }}</t-option>
+            </t-select>
+          </div>
+          <div class="row" style="gap: 10px; padding-bottom: 4px">
+            <label v-for="item in specAspects" :key="'sa-' + item" class="field-check">
+              <input type="checkbox" style="width: auto" :checked="promoSpecAspects.includes(item)" @change="togglePromoSpec(item)" />
+              <span>{{ item }}</span>
+            </label>
+          </div>
+          <t-button variant="outline" :disabled="promoSpecsBusy || !promoSpecAspects.length" @click="exportPromoSpecsNow">{{ promoSpecsBusy ? t("common.loading") : t("exp.promoSpecsBtn") }}</t-button>
+        </div>
+        <p v-if="promoSpecsNote" class="muted">{{ promoSpecsNote }}</p>
+        <p v-if="promoSpecsFiles.length" class="muted">{{ t("exp.promoSpecsList", { list: promoSpecsFiles.join("、") }) }}</p>
       </template>
     </section>
 
@@ -438,6 +459,27 @@ const promoEndShot = ref("");
 const promoBusy = ref(false);
 const promoNote = ref("");
 const langOptions = ref<Record<string, string>>({});
+const specAspects = ["16:9", "9:16", "1:1", "4:3", "3:4"];
+const promoSpecAspects = ref<string[]>(["16:9", "9:16", "1:1"]);
+const promoSpecSource = ref("");
+const promoSpecsBusy = ref(false);
+const promoSpecsNote = ref("");
+const promoSpecsFiles = computed<string[]>(() => (((ws.payload.value.promo_specs?.items || []) as any[]).map((item) => `${item.aspect} ${item.width}×${item.height}`)));
+function togglePromoSpec(item: string) {
+  promoSpecAspects.value = promoSpecAspects.value.includes(item) ? promoSpecAspects.value.filter((v) => v !== item) : [...promoSpecAspects.value, item];
+}
+async function exportPromoSpecsNow() {
+  promoSpecsBusy.value = true;
+  promoSpecsNote.value = "";
+  try {
+    const result = (await ws.exportPromoSpecs(promoSpecSource.value, promoSpecAspects.value)) as { items?: unknown[] };
+    promoSpecsNote.value = t("exp.promoSpecsDone", { n: (result.items || []).length });
+  } catch (err) {
+    promoSpecsNote.value = err instanceof Error ? err.message : t("exp.promoSpecsFailed");
+  } finally {
+    promoSpecsBusy.value = false;
+  }
+}
 const comicBusy = ref(false);
 const comicNote = ref("");
 const comicPages = computed<{ page: number; file: string; url: string; panels?: string[] }[]>(() => ((ws.payload.value.comic_pages?.pages || []) as any[]));

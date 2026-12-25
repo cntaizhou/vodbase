@@ -133,6 +133,16 @@ def main() -> int:
     check("Lemo-Opuscar 风格目录与渲染模块", (ROOT / "references" / "lemo-opuscar" / "catalog.json").is_file() and (ROOT / "pipeline" / "lemo.py").is_file())
     check("本机合成配乐与连环画整页模块", (ROOT / "pipeline" / "bgm_gen.py").is_file() and (ROOT / "pipeline" / "comic_page.py").is_file())
     check("GLB/VRM 上传接口已注册", "/character-model" in server_src and "/character-vrm" in server_src)
+    check(
+        "ACE-Step 1.5 原模型配乐接入",
+        (ROOT / "pipeline" / "ace_music.py").is_file()
+        and all(t in read("pipeline/ace_music.py") for t in ("acestep/api_server.py", "/release_task", "/query_result", "/v1/audio"))
+        and "/api/ace-music/status" in server_src
+        and 'engine: str = "ace-step"' in server_src,
+    )
+    check("宣发多规格一次导出", "def export_promo_specs" in read("pipeline/promo.py") and "/promo-specs" in server_src)
+    check("模型管理仅管理员可见并可生成测试", "adminOnlyTitle" in read("app/web/src/views/ModelsView.vue") and "generateTestBtn" in read("app/web/src/views/ModelsView.vue") and "generate-image" in client_src)
+    check("局域网访问开关可在设置页保存", "listen_host" in server_src and "listen_host" in store_src and "settings.lanTitle" in read("app/web/src/views/SettingsView.vue"))
 
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):

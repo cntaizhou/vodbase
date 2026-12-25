@@ -1,5 +1,13 @@
 <template>
   <main class="page models-page">
+    <section v-if="authChecked && !isAdmin" class="card" style="max-width: 560px; margin: 40px auto; text-align: center">
+      <h1>{{ t("models.adminOnlyTitle") }}</h1>
+      <p class="muted">{{ t("models.adminOnlyHint") }}</p>
+      <div class="actions-bar" style="justify-content: center">
+        <router-link class="btn" to="/">{{ t("models.adminOnlyBack") }}</router-link>
+      </div>
+    </section>
+    <template v-if="isAdmin || !authChecked">
     <section class="mp-hero">
       <span class="mp-hero-badge">{{ t("models.plazaBadge") }}</span>
       <h1 class="mp-title">{{ t("models.plazaTitle") }}</h1>
@@ -251,6 +259,7 @@
             </template>
             <template v-else>
               <t-button variant="outline" size="small" :disabled="testingProvider === item.id || !item.has_key || item.deleted" @click="testProviderConnection(item)">{{ testingProvider === item.id ? t("models.testing") : t("models.testBtn") }}</t-button>
+              <t-button variant="outline" size="small" :disabled="testingProvider === item.id || !item.has_key || item.deleted" @click="testProviderGenerate(item)">{{ t("models.generateTestBtn") }}</t-button>
               <t-button variant="outline" size="small" @click="startEditProvider(item)">{{ t("common.edit") }}</t-button>
               <t-button variant="outline" size="small" @click="toggleProvider(item)">{{ item.enabled ? t("common.disable") : t("common.enable") }}</t-button>
               <t-button theme="danger" variant="outline" size="small" :disabled="item.deleted" @click="deleteProvider(item.id)">{{ t("common.delete") }}</t-button>
@@ -323,6 +332,7 @@
         </label>
       </div>
     </t-dialog>
+    </template>
   </main>
 </template>
 
@@ -373,6 +383,8 @@ const PROVIDER_GLYPH: Record<string, string> = {
 };
 
 const data = ref<Config | null>(null);
+const isAdmin = ref(false);
+const authChecked = ref(false);
 const provider = ref("unicom");
 const key = ref("");
 const checkText = ref("");
@@ -761,6 +773,31 @@ async function removeModel(modelId: string) {
   }
 }
 
+async function testProviderGenerate(item: Provider) {
+  if (!item.has_key) {
+    note.value = t("models.testNoKey");
+    return;
+  }
+  if (!(await confirmDialog({ body: t("models.generateTestConfirm", { name: item.name }), danger: true }))) return;
+  testingProvider.value = item.id;
+  note.value = "";
+  try {
+    const result = await api<{ ok: boolean; method?: string; called?: boolean; model?: string; detail?: string; reason?: string; elapsed_ms?: number }>(
+      `/api/models/providers/${encodeURIComponent(item.id)}/test?generate=true`,
+      { method: "POST" },
+    );
+    if (result.ok) {
+      note.value = `${item.name}：${t("models.generateTestOk", { detail: `${result.detail || ""}${result.model ? ` (${result.model})` : ""}${result.elapsed_ms ? ` · ${Math.round(result.elapsed_ms / 100) / 10}s` : ""}` })}`;
+    } else {
+      note.value = `${item.name}：${t("models.generateTestFail")} · ${result.reason || result.detail || ""}`;
+    }
+  } catch (err) {
+    note.value = `${item.name}：${t("models.generateTestFail")} · ${err instanceof Error ? err.message : ""}`;
+  } finally {
+    testingProvider.value = "";
+  }
+}
+
 async function testProviderConnection(item: Provider) {
   if (!item.has_key) {
     note.value = t("models.testNoKey");
@@ -801,7 +838,16 @@ async function checkUnicom() {
   }
 }
 
-onMounted(load);
+onMounted(async () => {
+  try {
+    const me = await api<{ authenticated?: boolean; account?: { role?: string } }>("/api/auth/me");
+    isAdmin.value = me.account?.role === "admin";
+  } catch {
+    isAdmin.value = false;
+  }
+  authChecked.value = true;
+  if (isAdmin.value) await load();
+});
 </script>
 
 <style scoped>

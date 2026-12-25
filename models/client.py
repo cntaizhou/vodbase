@@ -391,7 +391,7 @@ def test_provider(provider_id: str, generate: bool = False) -> dict[str, Any]:
         ),
         None,
     )
-    if text_model:
+    if text_model and not generate:
         try:
             result = chat(
                 provider_id,
@@ -421,9 +421,64 @@ def test_provider(provider_id: str, generate: bool = False) -> dict[str, Any]:
                 "detail": "文本接口测试没有通过",
             }
 
-    # 非文本服务商（例如 Vidu）：不默认真正生成，只检查地址可达与密钥存在
+    # 非文本服务商（例如 Vidu / 火山图片）：不默认真正生成；用户明确点「生成测试」才真正调用一次
     if generate:
-        return {"ok": True, "provider": provider_id, "called": False, "method": "generate-skipped", "detail": "该服务商没有文本接口，未自动发起付费生成；请在分镜预览或正式生成中使用", "key_mask": mask}
+        image_candidates = [
+            m
+            for m in effective_models()
+            if m.get("provider") == provider_id
+            and m.get("enabled", True)
+            and "图片" in (m.get("capabilities") or [])
+            and (m.get("call_id") or m.get("id"))
+        ]
+        # 生成测试优先用试看档（更便宜）的图片模型
+        image_candidates.sort(key=lambda m: 0 if "试看档" in (m.get("tiers") or []) else 1)
+        image_model = image_candidates[0] if image_candidates else None
+        if provider_id == "volcengine" and image_model:
+            from app.paths import RUNTIME
+
+            out_dir = RUNTIME / "tmp"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            out = out_dir / "provider-generate-test"
+            try:
+                result = generate_image(
+                    provider_id,
+                    image_model,
+                    "一张简洁的米白色纸面，中间放一只深色茶杯，画面不要文字。",
+                    str(out),
+                    size="1024x1024",
+                    timeout=120,
+                )
+                return {
+                    "ok": True,
+                    "provider": provider_id,
+                    "called": True,
+                    "method": "generate-image",
+                    "model": image_model.get("id"),
+                    "call_id": result.get("call_id") or "",
+                    "path": result.get("path") or "",
+                    "elapsed_ms": result.get("elapsed_ms"),
+                    "key_mask": result.get("key_mask") or mask,
+                    "detail": "图片生成测试已完成（会按图片模型计费一次）",
+                }
+            except Exception as exc:  # noqa: BLE001
+                return {
+                    "ok": False,
+                    "provider": provider_id,
+                    "called": True,
+                    "method": "generate-image",
+                    "model": image_model.get("id"),
+                    "reason": str(exc)[:240],
+                    "detail": "图片生成测试没有通过",
+                }
+        return {
+            "ok": True,
+            "provider": provider_id,
+            "called": False,
+            "method": "generate-skipped",
+            "detail": "该服务商本机没有可用的图片模型可做安全的生成测试；请在分镜预览、正式生成或时间线使用视频/语音模型",
+            "key_mask": mask,
+        }
     try:
         with httpx.Client(timeout=20) as client:
             res = client.get(base)

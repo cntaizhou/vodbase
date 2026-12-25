@@ -75,6 +75,7 @@
       </div>
       <div class="cue-row" style="margin-bottom: 10px">
         <strong>{{ t("tl.bgmSynthTitle") }}</strong>
+        <p class="muted" style="font-size: 12px">{{ t("tl.aceBgmHint") }}</p>
         <p class="muted" style="font-size: 12px">{{ t("tl.bgmSynthHint") }}</p>
         <div class="row" style="align-items: flex-end">
           <div>
@@ -86,7 +87,8 @@
               <t-option value="tense">{{ t("tl.bgmMood.tense") }}</t-option>
             </t-select>
           </div>
-          <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value || bgmBusy" @click="runBgmSynth">{{ bgmBusy ? t("common.loading") : t("tl.bgmGenerate") }}</t-button>
+          <t-button theme="primary" variant="base" type="button" :disabled="ws.busy.value || bgmBusy" @click="runBgmSynth('ace-step')">{{ bgmBusy ? t("common.loading") : t("tl.aceBgmGenerate") }}</t-button>
+          <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value || bgmBusy" @click="runBgmSynth('local')">{{ t("tl.bgmGenerate") }}</t-button>
         </div>
         <p v-if="bgmNote" class="muted">{{ bgmNote }}</p>
       </div>
@@ -215,13 +217,14 @@ function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
-async function runBgmSynth() {
+async function runBgmSynth(engine: "ace-step" | "local" = "ace-step") {
   bgmBusy.value = true;
-  bgmNote.value = "";
+  bgmNote.value = engine === "local" ? "" : t("tl.aceBgmWorking");
   try {
-    const result = await ws.generateBgm(bgmMood.value);
-    const data = result as { name?: string; seconds?: number; mood_label?: string };
-    bgmNote.value = t("tl.bgmGenerated", { name: data.name || "", n: Math.round(data.seconds || 0), mood: data.mood_label || bgmMood.value });
+    const result = await ws.generateBgm(bgmMood.value, engine);
+    const data = (result as any)?.bgm_generated && (result as any)?.bgm_generated?.name ? (result as any).bgm_generated : (result as any);
+    const info = data as { name?: string; seconds?: number; mood_label?: string };
+    bgmNote.value = t("tl.bgmGenerated", { name: info.name || "", n: Math.round(info.seconds || 0), mood: info.mood_label || bgmMood.value });
   } catch (err) {
     bgmNote.value = err instanceof Error ? err.message : t("tl.bgmGenerateFailed");
   } finally {

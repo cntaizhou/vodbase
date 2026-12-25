@@ -693,13 +693,32 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     await loadWorkspace("generate");
   }
 
-  async function generateBgm(mood: string) {
+  async function exportPromoSpecs(source: string, aspects: string[]) {
+    busy.value = true;
+    error.value = "";
+    try {
+      const result = await api(`/api/projects/${projectId.value}/promo-specs`, {
+        method: "POST",
+        body: JSON.stringify({ source, aspects }),
+      });
+      await load(true);
+      await loadWorkspace("export");
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "宣发规格没有导出";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function generateBgm(mood: string, engine: "ace-step" | "local" = "ace-step") {
     busy.value = true;
     error.value = "";
     try {
       const result = await api(`/api/projects/${projectId.value}/bgm/generate`, {
         method: "POST",
-        body: JSON.stringify({ mood }),
+        body: JSON.stringify({ mood, engine }),
       });
       await load(true);
       await loadWorkspace("timeline");
@@ -1007,6 +1026,7 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     generateShotVideo,
     compressModel,
     generateBgm,
+    exportPromoSpecs,
     composeComicPages,
     generateShotCinetic,
     generateShotLemo,

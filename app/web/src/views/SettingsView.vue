@@ -111,6 +111,18 @@
         <input v-model.number="trashRetentionDays" type="number" min="0" max="3650" />
         <p class="muted" style="font-size: 12px">{{ t("settings.trashHint", { n: trashCount }) }}</p>
       </div>
+      <div class="form-grid" style="margin-top: 8px">
+        <div>
+          <label>{{ t("settings.lanTitle") }}</label>
+          <t-select v-model="listenHost" :disabled="!isAdmin">
+            <t-option value="127.0.0.1">{{ t("settings.lanLocal") }}</t-option>
+            <t-option value="0.0.0.0">{{ t("settings.lanAll") }}</t-option>
+          </t-select>
+          <p class="muted" style="font-size: 12px">{{ t("settings.lanHint") }}</p>
+          <p class="muted" style="font-size: 12px">{{ t("settings.lanActive", { host: settingsState.listen_host_active || "127.0.0.1" }) }}</p>
+          <p v-if="settingsState.lan_urls?.length" class="muted" style="font-size: 12px">{{ t("settings.lanUrls", { list: settingsState.lan_urls.join("、") }) }}</p>
+        </div>
+      </div>
       <div class="actions-bar">
         <t-button theme="primary" variant="base" @click="save">{{ t("common.save") }}</t-button>
       </div>
@@ -343,6 +355,8 @@ const language = ref("zh-CN");
 const costLimit = ref("");
 const message = ref("");
 const outputDir = ref("outputs/");
+const listenHost = ref("127.0.0.1");
+const settingsState = reactive<{ listen_host_active?: string; lan_urls?: string[] }>({});
 const outputDirResolved = ref("outputs/");
 const defaultAspect = ref("16:9");
 const defaultPlatforms = ref<string[]>(["16:9", "9:16", "1:1", "4:3", "3:4"]);
@@ -427,6 +441,9 @@ type SettingsData = {
   trash_count?: number;
   agent_key?: { account?: string; key_masked?: string };
   disk?: { free_mb?: number; suggest?: string };
+  listen_host?: string;
+  listen_host_active?: string;
+  lan_urls?: string[];
 };
 
 async function loadSettings() {
@@ -436,6 +453,9 @@ async function loadSettings() {
   costLimit.value = data.cost_limit == null ? "" : String(data.cost_limit);
   outputDir.value = data.output_dir || "outputs";
   outputDirResolved.value = data.output_dir_resolved || "outputs/";
+  listenHost.value = data.listen_host || "127.0.0.1";
+  settingsState.listen_host_active = data.listen_host_active || "127.0.0.1";
+  settingsState.lan_urls = data.lan_urls || [];
   allowedAspects.value = data.allowed_aspects || allowedAspects.value;
   defaultAspect.value = data.default_aspect || "16:9";
   defaultPlatforms.value = data.default_platforms?.length ? data.default_platforms : ["16:9", "9:16", "1:1", "4:3", "3:4"];
@@ -760,9 +780,11 @@ async function save() {
         default_aspect: defaultAspect.value,
         default_platforms: defaultPlatforms.value,
         trash_retention_days: Number(trashRetentionDays.value || 0),
+        ...(isAdmin.value ? { listen_host: listenHost.value } : {}),
       }),
     });
     outputDirResolved.value = saved.output_dir_resolved || outputDirResolved.value;
+    settingsState.listen_host_active = saved.listen_host_active || settingsState.listen_host_active;
     outputDir.value = saved.output_dir || outputDir.value;
     trashCount.value = saved.trash_count || 0;
     setLanguage(language.value);

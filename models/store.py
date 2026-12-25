@@ -465,6 +465,7 @@ def load_settings() -> dict[str, Any]:
         "cost_limit": None,
         "preferred_text_models": {"preview": "", "final": ""},
         "onboarding_done": False,
+        "listen_host": "127.0.0.1",
     }
     if SETTINGS.exists():
         default.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
