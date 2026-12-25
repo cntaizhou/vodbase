@@ -58,6 +58,7 @@ import DirectorStation from "../components/stations/DirectorStation.vue";
 import ExportStation from "../components/stations/ExportStation.vue";
 import GenerateStation from "../components/stations/GenerateStation.vue";
 import OverviewStation from "../components/stations/OverviewStation.vue";
+import PostizStation from "../components/stations/PostizStation.vue";
 import PrevisStation from "../components/stations/PrevisStation.vue";
 import StoryboardStation from "../components/stations/StoryboardStation.vue";
 import TimelineStation from "../components/stations/TimelineStation.vue";
@@ -93,6 +94,7 @@ const stationComponents: Record<string, unknown> = {
   voice: VoiceStation,
   timeline: TimelineStation,
   export: ExportStation,
+  publish: PostizStation,
   capabilities: CapabilitiesStation,
 };
 const currentComponent = computed(() => stationComponents[station.value] || OverviewStation);

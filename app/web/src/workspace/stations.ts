@@ -14,6 +14,7 @@ export type StationId =
   | "voice"
   | "timeline"
   | "export"
+  | "publish"
   | "capabilities";
 
 export type StationItem = { id: StationId; code: string; name: string; next: string };
@@ -31,7 +32,8 @@ export const STATIONS: StationItem[] = [
   { id: "code", code: "W13", name: "代码动画台", next: "voice" },
   { id: "voice", code: "W8", name: "配音字幕台", next: "timeline" },
   { id: "timeline", code: "W9", name: "剪辑时间线台", next: "export" },
-  { id: "export", code: "W10", name: "导出台", next: "" },
+  { id: "export", code: "W10", name: "导出台", next: "publish" },
+  { id: "publish", code: "W14", name: "海外发布", next: "" },
   { id: "capabilities", code: "W11", name: "能力库与我的流程", next: "writer" },
 ];
 

@@ -82,6 +82,10 @@
         {{ t("exp.package") }}: <a :href="packageInfo.url" target="_blank">{{ packageInfo.file }}</a> ({{ packageInfo.entries.length }} {{ t("exp.files") }}{{ packageInfo.promo_included ? t("exp.promoIncluded") : "" }})
       </p>
       <p v-if="costInfo" class="muted">{{ t("overview.exportCost") }}: <a :href="costInfo.url" target="_blank">{{ costInfo.file }}</a></p>
+      <div class="row" style="margin-top: 10px">
+        <router-link class="btn secondary" :to="`/project/${ws.projectId.value}/studio/publish`">{{ t("postiz.exportLink") }}</router-link>
+        <span class="muted">{{ t("postiz.gateNote") }}</span>
+      </div>
     </section>
 
     <section class="card">

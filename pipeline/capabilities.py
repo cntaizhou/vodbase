@@ -606,6 +606,21 @@ def builtin_items() -> list[dict[str, Any]]:
             "status": "可用",
             "changes_route": False,
         },
+        {
+            "id": "postiz",
+            "name": "海外发布（Postiz）",
+            "kind": "功能",
+            "can": "在成片确认、宣发确认并导出之后，由作品所有者核对帖子，把已确认宣发内容交给本机自托管 Postiz 存草稿、立即发布或排期",
+            "fit": "已确认并导出的宣发内容的海外发帖和排期",
+            "limits": "只做发帖和排期，不是广告买量；宣发确认不等于已经发布；审阅人不能确认发布或排期；没有抖音、小红书、B 站、视频号通道，不接国内非官方上传",
+            "depends": "本机 Docker、Postiz 官方容器（PostgreSQL + Redis + Temporal）和 Postiz API 密钥",
+            "input": "已确认成片和已导出的宣发文件",
+            "output": "Postiz 草稿/已发布/已排期帖子；作品记录 postiz_posts",
+            "fallback": "Postiz 未启动、未填密钥或未连接频道时说明原因，不假装已经发布",
+            "doc": "pipeline/postiz.py",
+            "status": "可用",
+            "changes_route": False,
+        },
     ]
 
 
@@ -616,6 +631,7 @@ CAPABILITY_META: dict[str, dict[str, Any]] = {
     "dispatch": {"stage": "画面", "source": "千幕", "license": "自有", "closable": True, "entry": "generate"},
     "voice": {"stage": "配音", "source": "千幕、GPT-SoVITS、FunASR", "license": "MIT / MIT；权重另有协议", "closable": True, "entry": "voice"},
     "vision": {"stage": "校对", "source": "千幕", "license": "自有", "closable": False, "entry": "generate"},
+    "postiz": {"stage": "发布", "source": "Postiz（gitroomhq/postiz-app）", "license": "AGPL-3.0", "closable": True, "entry": "publish"},
     "command-api": {"stage": "指挥", "source": "千幕", "license": "自有", "closable": False, "entry": "home"},
     "director-presets": {"stage": "导演", "source": "千幕自写，只借鉴 omniailab-ai-director 类别结构", "license": "自写规则，不复制原文", "closable": True, "entry": "director"},
     "anti-crash": {"stage": "校对", "source": "千幕自写", "license": "自写规则", "closable": False, "entry": "director"},

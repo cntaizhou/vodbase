@@ -148,6 +148,21 @@ class BackupIn(BaseModel):
     note: str = ""
 
 
+class PostizConfigIn(BaseModel):
+    base_url: str | None = None
+    api_key: str | None = None
+    clear_key: bool = False
+    enabled: bool | None = None
+
+
+class PostizPublishIn(BaseModel):
+    action: str = "now"
+    integration_id: str = ""
+    content: str = ""
+    media: str = ""
+    schedule_at: str = ""
+
+
 class ExportIn(BaseModel):
     sample: bool = True
     watermark_text: str | None = None
@@ -568,6 +583,80 @@ def delete_model_route(model_id: str) -> dict[str, Any]:
         return delete_model(model_id)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/postiz/status")
+def postiz_status() -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    return {"status": postiz_lib.status(), "config": postiz_lib.public_config(), "install": postiz_lib.install_state()}
+
+
+@app.post("/api/postiz/install")
+def postiz_install() -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    return postiz_lib.start_install_async()
+
+
+@app.post("/api/postiz/start")
+def postiz_start() -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    try:
+        return postiz_lib.up_postiz()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "Postiz 没有启动。")) from exc
+
+
+@app.post("/api/postiz/stop")
+def postiz_stop() -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    try:
+        return postiz_lib.down_postiz()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "Postiz 没有停止。")) from exc
+
+
+@app.post("/api/postiz/config")
+def postiz_config(body: PostizConfigIn) -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    try:
+        saved = postiz_lib.save_config(body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"config": saved}
+
+
+@app.post("/api/postiz/test")
+def postiz_test() -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    return postiz_lib.test_connection()
+
+
+@app.get("/api/projects/{pid}/publish")
+def project_publish_view(pid: str) -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    try:
+        return postiz_lib.project_publish_view(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/publish")
+def project_publish(pid: str, body: PostizPublishIn) -> dict[str, Any]:
+    from pipeline import postiz as postiz_lib
+
+    try:
+        return postiz_lib.publish_project(pid, body.model_dump())
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "海外发布没有提交。")) from exc
 
 
 @app.post("/api/unicom/check")

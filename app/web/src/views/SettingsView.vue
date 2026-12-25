@@ -96,6 +96,42 @@
       </div>
     </section>
     <section class="card">
+      <h2>{{ t("postiz.settingsTitle") }}</h2>
+      <p class="muted">{{ t("postiz.settingsHint") }}</p>
+      <div v-if="postizStatus" class="banner">
+        <div>
+          {{ t("postiz.serviceLine", {
+            installed: postizStatus.installed ? t("postiz.yes") : t("postiz.no"),
+            running: postizStatus.running ? t("postiz.yes") : t("postiz.no"),
+            reachable: postizStatus.reachable ? t("postiz.yes") : t("postiz.no"),
+            url: postizStatus.url || postizConfig?.base_url || "http://127.0.0.1:4007",
+          }) }}
+        </div>
+        <div class="muted">{{ t("postiz.dataLine", { dir: postizStatus.data_dir || "runtime/postiz" }) }}</div>
+        <div class="muted">{{ postizStatus.postgres }} · {{ postizStatus.redis }} · {{ postizStatus.temporal }}</div>
+        <div class="muted">{{ t("postiz.licenseLine", { license: postizStatus.license || "AGPL-3.0" }) }} · {{ postizStatus.repo }}</div>
+        <div v-if="postizInstall?.state && postizInstall.state !== 'idle'" class="muted">
+          {{ t("postiz.installState", { state: postizInstall.state }) }}<span v-if="postizInstall.error"> · {{ postizInstall.error }}</span>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 8px; flex-wrap: wrap">
+        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('install')">{{ t("postiz.installBtn") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('start')">{{ t("postiz.startBtn") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('stop')">{{ t("postiz.stopBtn") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="loadPostiz">{{ t("common.refresh") }}</button>
+      </div>
+      <p class="muted">{{ postizMessage }}</p>
+      <label style="margin-top: 10px">{{ t("postiz.baseUrl") }}</label>
+      <input v-model="postizBaseUrl" placeholder="http://127.0.0.1:4007" style="max-width: 320px" />
+      <label style="margin-top: 8px">{{ t("postiz.apiKey") }}</label>
+      <div class="row">
+        <input v-model="postizKey" type="password" autocomplete="off" :placeholder="postizConfig?.api_key_masked ? t('postiz.keyKeep', { mask: postizConfig.api_key_masked }) : t('postiz.keyPh')" style="max-width: 320px" />
+        <button class="secondary" type="button" :disabled="postizBusy" @click="savePostizConfig">{{ t("common.save") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="testPostiz">{{ t("postiz.testBtn") }}</button>
+      </div>
+      <p class="muted">{{ t("postiz.keyNote") }}</p>
+    </section>
+    <section class="card">
       <h2>{{ t("settings.fontsTitle") }}</h2>
       <p class="muted">{{ t("settings.fontsHint") }}</p>
       <div v-for="item in fontItems" :key="item.id" style="margin: 6px 0">
@@ -222,6 +258,24 @@ const diskSuggest = ref("");
 const cleanupMessage = ref("");
 const serviceBusy = ref(false);
 const serviceMessage = ref("");
+const postizStatus = ref<{
+  installed?: boolean;
+  running?: boolean;
+  reachable?: boolean;
+  url?: string;
+  data_dir?: string;
+  license?: string;
+  repo?: string;
+  postgres?: string;
+  redis?: string;
+  temporal?: string;
+} | null>(null);
+const postizInstall = ref<{ state?: string; error?: string } | null>(null);
+const postizConfig = ref<{ base_url?: string; api_key_masked?: string; has_key?: boolean } | null>(null);
+const postizBaseUrl = ref("http://127.0.0.1:4007");
+const postizKey = ref("");
+const postizBusy = ref(false);
+const postizMessage = ref("");
 const watermarks = ref<{ id: string; name: string; kind: string; text?: string }[]>([]);
 const selected = ref("");
 const textName = ref("");
@@ -432,6 +486,7 @@ onMounted(async () => {
   await loadWatermarks();
   await loadBackups();
   await loadFonts();
+  await loadPostiz();
   habits.value = await api("/api/habits");
 });
 
@@ -474,6 +529,76 @@ async function regenKey() {
   agentMasked.value = data.key_masked || "";
   agentAccount.value = data.account || agentAccount.value;
   keyMessage.value = t("settings.agentRegenDone");
+}
+
+async function loadPostiz() {
+  try {
+    const data = await api<{
+      status: typeof postizStatus.value;
+      config: typeof postizConfig.value;
+      install: typeof postizInstall.value;
+    }>("/api/postiz/status");
+    postizStatus.value = data.status || null;
+    postizConfig.value = data.config || null;
+    postizInstall.value = data.install || null;
+    postizBaseUrl.value = data.config?.base_url || data.status?.url || "http://127.0.0.1:4007";
+  } catch (err) {
+    postizMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  }
+}
+
+async function postizAction(kind: "install" | "start" | "stop") {
+  if (kind === "stop" && !window.confirm(t("postiz.confirmStop"))) return;
+  postizBusy.value = true;
+  postizMessage.value = "";
+  try {
+    let data: { note?: string } = {};
+    if (kind === "install") data = await api("/api/postiz/install", { method: "POST" });
+    else if (kind === "start") data = await api("/api/postiz/start", { method: "POST" });
+    else data = await api("/api/postiz/stop", { method: "POST" });
+    postizMessage.value = data.note || t("postiz.actionDone");
+    await loadPostiz();
+  } catch (err) {
+    postizMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    postizBusy.value = false;
+  }
+}
+
+async function savePostizConfig() {
+  postizBusy.value = true;
+  postizMessage.value = "";
+  try {
+    const body: Record<string, unknown> = { base_url: postizBaseUrl.value };
+    if (postizKey.value.trim()) body.api_key = postizKey.value.trim();
+    const data = await api<{ config: typeof postizConfig.value }>("/api/postiz/config", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    postizConfig.value = data.config || null;
+    postizKey.value = "";
+    postizMessage.value = t("postiz.configSaved");
+    await loadPostiz();
+  } catch (err) {
+    postizMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    postizBusy.value = false;
+  }
+}
+
+async function testPostiz() {
+  postizBusy.value = true;
+  postizMessage.value = "";
+  try {
+    const data = await api<{ ok: boolean; error?: string; integrations?: { name?: string }[] }>("/api/postiz/test", { method: "POST" });
+    postizMessage.value = data.ok
+      ? t("postiz.testOk", { n: data.integrations?.length || 0 })
+      : t("postiz.testFail", { error: data.error || "" });
+  } catch (err) {
+    postizMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    postizBusy.value = false;
+  }
 }
 
 async function stopService() {

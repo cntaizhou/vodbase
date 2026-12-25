@@ -145,12 +145,13 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | animation-skills | https://github.com/Hmzbo/animation-skills | MIT / Apache-2.0（仅取 Motion Canvas、Three.js、Manim、WebGPU 着色器四套） | 只借鉴功能和管线思路并登记到代码动画台，不硬拷外部源码；排除 remotion（非 OSI 开源）和 gsap-motion（带竞业条款） |
 | Frame Atlas（画风预设结构参考） | — | 未复制任何代码、图片或原文案 | 只借鉴「媒介-色板-材质光影-提示词模板-动态建议-负面」的结构，全部为千幕原创 |
 | vue-sonner / @tanstack/vue-table / embla-carousel-vue / @floating-ui/vue / @number-flow/vue | npm | MIT | 前端组件与微交互依赖 |
+| Postiz | https://github.com/gitroomhq/postiz-app | AGPL-3.0 | 本机自托管海外发布（发帖与排期）。官方 Docker 镜像运行，不嵌入千幕前端；PostgreSQL、Redis、Temporal 数据都在 `runtime/postiz/`，没有改成 SQLite；Windows 本机实跑情况见开发日志 |
 
 六套自带字体放在 `assets/fonts/` 对应子目录，每套旁边附自己的 `NOTICE.txt` 和非密钥许可证全文（`LICENSE.txt` / `LICENSE` / `OFL.txt`）。系统按用途自动选用，导出前授权说明写 SIL Open Font License 1.1。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，也不放进 `assets/fonts/` 或提交 Git。
 
 GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本机实际取用的代码若来自当前维护仓库，会在开发日志写明来源和版本。
 
-现在不接入：Postiz、social-auto-upload、script-to-shootable-storyboard、trimesh。
+现在不接入：social-auto-upload、script-to-shootable-storyboard、trimesh。Postiz 已按用户要求在本机自托管接入（只做海外发帖和排期，不含国内自媒体）。
 
 ## 主工作台与分工作台
 

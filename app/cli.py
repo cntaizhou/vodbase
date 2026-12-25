@@ -54,6 +54,14 @@ def main(argv: list[str] | None = None) -> int:
     restore_backup.add_argument("name", help="备份文件名或编号")
     restore_backup.add_argument("--no-restart", action="store_true", help="恢复后不自动重启服务")
 
+    postiz = sub.add_parser("postiz", help="海外发布 Postiz 本机服务")
+    postiz_sub = postiz.add_subparsers(dest="postiz_cmd")
+    postiz_sub.add_parser("status", help="查看 Postiz 状态")
+    postiz_sub.add_parser("install", help="拉取镜像并安装启动 Postiz")
+    postiz_sub.add_parser("up", help="启动 Postiz")
+    postiz_sub.add_parser("down", help="停止 Postiz")
+    postiz_sub.add_parser("test", help="测试 Postiz API 连接")
+
     args = parser.parse_args(argv)
     if args.cmd == "run":
         ensure_dirs()
@@ -82,6 +90,26 @@ def main(argv: list[str] | None = None) -> int:
         if args.backup_cmd == "restore":
             _print(backup_lib.restore_backup(args.name, restart=not args.no_restart))
             return 0
+    if args.cmd == "postiz":
+        ensure_dirs()
+        init_db()
+        from pipeline import postiz as postiz_lib
+
+        try:
+            if args.postiz_cmd == "install":
+                _print(postiz_lib.install_postiz(auto_start=True))
+            elif args.postiz_cmd == "up":
+                _print(postiz_lib.up_postiz())
+            elif args.postiz_cmd == "down":
+                _print(postiz_lib.down_postiz())
+            elif args.postiz_cmd == "test":
+                _print(postiz_lib.test_connection())
+            else:
+                _print({"status": postiz_lib.status(), "config": postiz_lib.public_config(), "install": postiz_lib.install_state()})
+            return 0
+        except Exception as exc:  # noqa: BLE001
+            _print({"ok": False, "error": str(exc)})
+            return 1
     if args.cmd != "agent" or not args.agent_cmd:
         parser.print_help()
         return 2
