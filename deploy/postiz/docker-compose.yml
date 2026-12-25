@@ -8,7 +8,9 @@ name: qianmu-postiz
 
 services:
   postiz:
-    image: ghcr.io/gitroomhq/postiz-app:latest
+    # 本机中文本地化镜像：由官方 ghcr.io/gitroomhq/postiz-app:latest 修补后重新构建并 docker commit 得到，
+    # 说明和补丁脚本见 deploy/postiz/README-zh.md 与 deploy/postiz/zh-patch/。
+    image: qianmu-postiz-zh:latest
     container_name: qianmu-postiz-app
     restart: unless-stopped
     environment:
