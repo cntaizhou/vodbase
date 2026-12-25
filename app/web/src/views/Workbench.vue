@@ -1,71 +1,89 @@
 <template>
   <main class="page">
     <FirstRunGuide v-if="showGuide" @done="onGuideDone" />
-    <AgentChat @updated="onChatProject" />
-    <section class="card">
-      <div class="banner">{{ envText }}</div>
-      <div v-if="noModels" class="banner row" style="justify-content: space-between; flex-wrap: wrap">
-        <span>{{ t("guide.noModelBanner") }}</span>
-        <button class="secondary" type="button" @click="showGuide = true">{{ t("guide.openGuide") }}</button>
+
+    <div class="wb-hero">
+      <section class="card wb-hero-main">
+        <div class="eyebrow">{{ t("workbench.eyebrow") }}</div>
+        <h1>{{ t("workbench.title") }}</h1>
+        <p class="muted lead">{{ t("workbench.lead") }}</p>
+        <div class="banner" style="margin-top: 12px">{{ envText }}</div>
+        <div v-if="noModels" class="banner row" style="justify-content: space-between; flex-wrap: wrap">
+          <span>{{ t("guide.noModelBanner") }}</span>
+          <button class="secondary small" type="button" @click="showGuide = true">{{ t("guide.openGuide") }}</button>
+        </div>
+        <div class="mode-buttons">
+          <button class="cta" @click="goMode('oneclick')">{{ t("overview.oneClick") }} <span aria-hidden="true">→</span></button>
+          <button class="secondary" @click="goMode('custom')">{{ t("overview.customCombo") }}</button>
+          <span class="muted" style="font-size: 12.5px">{{ t("wb.modeHint") }}</span>
+        </div>
+        <div class="eyebrow" style="margin-top: 18px; color: var(--muted)">{{ t("workbench.quickTitle") }}</div>
+        <div class="quick-links">
+          <button class="quick-link" type="button" @click="goKind('promo')">{{ t("workbench.writer") }}</button>
+          <button class="quick-link" type="button" @click="goKind('promo')">{{ t("workbench.promo") }}</button>
+          <button class="quick-link" type="button" @click="goKind('graphic')">{{ t("workbench.graphic") }}</button>
+          <button class="quick-link" type="button" @click="goKind('social')">{{ t("workbench.social") }}</button>
+          <button class="quick-link" type="button" @click="router.push('/cut')">{{ t("workbench.cut") }}</button>
+          <button class="quick-link" type="button" @click="router.push('/multilang')">{{ t("workbench.multilang") }}</button>
+          <button class="quick-link" type="button" @click="router.push('/templates')">{{ t("workbench.templates") }}</button>
+          <button class="quick-link" type="button" @click="router.push('/assets-library')">{{ t("nav.assets") }}</button>
+        </div>
+      </section>
+
+      <div class="wb-side">
+        <AgentChat @updated="onChatProject" />
       </div>
-      <h1>{{ t("workbench.title") }}</h1>
-      <p class="muted">{{ t("workbench.lead") }}</p>
-      <div class="row" style="margin-bottom: 14px">
-        <button @click="goMode('oneclick')">{{ t("overview.oneClick") }}</button>
-        <button class="secondary" @click="goMode('custom')">{{ t("overview.customCombo") }}</button>
-        <span class="muted">{{ t("wb.modeHint") }}</span>
+    </div>
+
+    <section class="card wb-types">
+      <div class="section-head">
+        <h2>{{ t("workbench.typesTitle") }}</h2>
+        <span class="muted" style="font-size: 12.5px">{{ t("workbench.typesHint") }}</span>
       </div>
-      <div class="grid six">
-        <button v-for="item in types" :key="item.id" class="card" @click="go(item)">
-          {{ kindName(item.id, item.name) }}
-          <div class="muted">{{ item.children.map(childName).join("、") }}</div>
+      <div class="type-grid">
+        <button v-for="item in types" :key="item.id" class="type-card" @click="go(item)">
+          <span class="type-top">
+            <span class="type-seal">{{ typeSeal(item.id) }}</span>
+            <span class="type-arrow" aria-hidden="true">→</span>
+          </span>
+          <span class="type-name">{{ kindName(item.id, item.name) }}</span>
+          <span class="type-children">{{ item.children.map(childName).join(" · ") }}</span>
         </button>
-      </div>
-      <div class="row" style="margin-top: 14px">
-        <button class="secondary" @click="goKind('promo')">{{ t("workbench.writer") }}</button>
-        <button class="secondary" @click="goKind('promo')">{{ t("workbench.promo") }}</button>
-        <button class="secondary" @click="goKind('graphic')">{{ t("workbench.graphic") }}</button>
-        <button class="secondary" @click="goKind('social')">{{ t("workbench.social") }}</button>
-        <button class="secondary" @click="router.push('/templates')">{{ t("workbench.templates") }}</button>
-        <button class="secondary" @click="router.push('/assets-library')">{{ t("nav.assets") }}</button>
-        <button class="secondary" @click="router.push('/usage')">{{ t("nav.usage") }}</button>
-        <button class="secondary" @click="router.push('/cut')">{{ t("workbench.cut") }}</button>
-        <button class="secondary" @click="router.push('/multilang')">{{ t("workbench.multilang") }}</button>
       </div>
     </section>
 
-    <div class="grid two">
+    <div class="wb-columns">
       <section class="card">
-        <h2>{{ t("wb.waiting") }}</h2>
+        <div class="section-head"><h2>{{ t("wb.waiting") }}</h2></div>
         <p class="muted">{{ t("wb.waitingHint") }}</p>
-        <p v-if="!waitingProjects.length" class="muted">{{ t("wb.waitingEmpty") }}</p>
-        <div v-for="item in waitingProjects" :key="'wait-' + item.id" class="row" style="justify-content: space-between; margin: 8px 0">
-          <div>
+        <p v-if="!waitingProjects.length" class="empty-note">{{ t("wb.waitingEmpty") }}</p>
+        <div v-for="item in waitingProjects" :key="'wait-' + item.id" class="list-row">
+          <div class="list-row-main">
             <strong>{{ item.name }}</strong>
-            <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ t("wb.waitingFor", { name: item.waiting_for || "" }) }}</div>
+            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ t("wb.waitingFor", { name: item.waiting_for || "" }) }}</span>
           </div>
-          <router-link class="btn" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
+          <router-link class="btn small" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
         </div>
       </section>
       <section class="card">
-        <h2>{{ t("wb.ongoing") }}</h2>
+        <div class="section-head"><h2>{{ t("wb.ongoing") }}</h2></div>
         <p class="muted">{{ t("wb.ongoingHint") }}</p>
-        <p v-if="!ongoingProjects.length" class="muted">{{ t("wb.ongoingEmpty") }}</p>
-        <div v-for="item in ongoingProjects.slice(0, 8)" :key="'do-' + item.id" class="row" style="justify-content: space-between; margin: 8px 0">
-          <div>
+        <p v-if="!ongoingProjects.length" class="empty-note">{{ t("wb.ongoingEmpty") }}</p>
+        <div v-for="item in ongoingProjects.slice(0, 8)" :key="'do-' + item.id" class="list-row">
+          <div class="list-row-main">
             <strong>{{ item.name }}</strong>
-            <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }}</div>
+            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }}</span>
           </div>
-          <router-link class="btn secondary" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
+          <router-link class="btn secondary small" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
         </div>
       </section>
     </div>
 
     <section class="card">
-      <h2>{{ t("wb.clients") }}</h2>
+      <div class="section-head"><h2>{{ t("wb.clients") }}</h2></div>
       <p class="muted">{{ t("wb.clientsHint") }}</p>
-      <p v-if="!clientGroups.length" class="muted">{{ t("wb.clientsEmpty") }}</p>
-      <div class="row">
+      <p v-if="!clientGroups.length" class="empty-note">{{ t("wb.clientsEmpty") }}</p>
+      <div class="client-chips">
         <button
           v-for="group in clientGroups"
           :key="'cli-' + group.client"
@@ -80,9 +98,9 @@
     </section>
 
     <section class="card">
-      <h2>{{ t("workbench.mine") }}</h2>
-      <div class="row" style="margin-bottom: 10px">
-        <input v-model="search" :placeholder="t('wb.searchPh')" style="max-width: 240px" />
+      <div class="section-head"><h2>{{ t("workbench.mine") }}</h2></div>
+      <div class="toolbar">
+        <input v-model="search" :placeholder="t('wb.searchPh')" style="max-width: 250px" />
         <select v-model="kindFilter" style="max-width: 150px">
           <option value="">{{ t("workbench.filterAll") }}</option>
           <option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</option>
@@ -98,12 +116,12 @@
           <option value="已交付">{{ t("wb.delivery.delivered") }}</option>
         </select>
       </div>
-      <p v-if="!visibleProjects.length" class="muted">{{ t("workbench.empty") }}</p>
+      <p v-if="!visibleProjects.length" class="empty-note">{{ t("workbench.empty") }}</p>
       <div v-else class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th @click="toggleSort('name')" style="cursor: pointer">{{ t("wb.col.name") }}</th>
+              <th @click="toggleSort('name')" style="cursor: pointer">{{ t("wb.col.name") }} <span class="muted">↕</span></th>
               <th>{{ t("wb.col.kind") }}</th>
               <th>{{ t("wb.col.status") }}</th>
               <th>{{ t("wb.col.delivery") }}</th>
@@ -120,16 +138,16 @@
                 <div v-if="row.original.waiting_for" class="muted">{{ t("wb.waitingFor", { name: row.original.waiting_for }) }}</div>
               </td>
               <td>{{ kindName(row.original.kind || "", row.original.kind) }}<span v-if="row.original.subtype"> · {{ row.original.subtype }}</span></td>
-              <td>{{ row.original.status }}</td>
+              <td><span class="status-pill">{{ row.original.status }}</span></td>
               <td>{{ deliveryLabel(row.original.delivery_status) }}</td>
               <td>{{ row.original.client || t("wb.unfilled") }}</td>
               <td>{{ row.original.deadline || t("wb.unfilled") }}</td>
-              <td>{{ row.original.updated_at }}</td>
+              <td class="muted">{{ row.original.updated_at }}</td>
               <td>
-                <div class="row">
-                  <router-link class="btn" :to="continuePath(row.original)">{{ t("workbench.continue") }}</router-link>
-                  <button class="secondary" type="button" @click="archiveProject(row.original.id, true)">{{ t("wb.archive") }}</button>
-                  <button class="secondary" type="button" @click="moveToTrash(row.original.id)">{{ t("wb.toTrash") }}</button>
+                <div class="row" style="gap: 6px; flex-wrap: nowrap">
+                  <router-link class="btn small" :to="continuePath(row.original)">{{ t("workbench.continue") }}</router-link>
+                  <button class="secondary small" type="button" @click="archiveProject(row.original.id, true)">{{ t("wb.archive") }}</button>
+                  <button class="secondary small" type="button" @click="moveToTrash(row.original.id)">{{ t("wb.toTrash") }}</button>
                 </div>
               </td>
             </tr>
@@ -138,46 +156,48 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2>{{ t("wb.flows") }}</h2>
-      <p v-if="!flows.length" class="muted">{{ t("wb.flowsEmpty") }}</p>
-      <div v-for="item in flows" :key="item.id" class="row" style="justify-content: space-between; margin: 8px 0">
-        <div>
-          <strong>{{ item.name }}</strong>
-          <div class="muted">{{ t("wb.flowMeta", { n: item.enabled.length }) }}</div>
+    <div class="wb-columns">
+      <section class="card">
+        <div class="section-head"><h2>{{ t("wb.flows") }}</h2></div>
+        <p v-if="!flows.length" class="empty-note">{{ t("wb.flowsEmpty") }}</p>
+        <div v-for="item in flows" :key="item.id" class="list-row">
+          <div class="list-row-main">
+            <strong>{{ item.name }}</strong>
+            <span class="muted">{{ t("wb.flowMeta", { n: item.enabled.length }) }}</span>
+          </div>
+          <button class="secondary small" type="button" @click="startFlow(item)">{{ t("wb.startFlow") }}</button>
         </div>
-        <button class="secondary" type="button" @click="startFlow(item)">{{ t("wb.startFlow") }}</button>
-      </div>
-    </section>
+      </section>
 
-    <section class="card">
-      <h2>{{ t("wb.archived") }}</h2>
-      <p class="muted">{{ t("wb.archivedHint") }}</p>
-      <p v-if="!archivedProjects.length" class="muted">{{ t("wb.archivedEmpty") }}</p>
-      <div v-for="item in archivedProjects" :key="'arch-' + item.id" class="row" style="justify-content: space-between; margin: 8px 0">
-        <div>
-          <strong>{{ item.name }}</strong>
-          <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }} · {{ item.updated_at }}</div>
+      <section class="card">
+        <div class="section-head"><h2>{{ t("wb.archived") }}</h2></div>
+        <p class="muted">{{ t("wb.archivedHint") }}</p>
+        <p v-if="!archivedProjects.length" class="empty-note">{{ t("wb.archivedEmpty") }}</p>
+        <div v-for="item in archivedProjects" :key="'arch-' + item.id" class="list-row">
+          <div class="list-row-main">
+            <strong>{{ item.name }}</strong>
+            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }} · {{ item.updated_at }}</span>
+          </div>
+          <div class="list-row-actions">
+            <router-link class="btn secondary small" :to="continuePath(item)">{{ t("wb.view") }}</router-link>
+            <button class="secondary small" type="button" @click="archiveProject(item.id, false)">{{ t("wb.unarchive") }}</button>
+          </div>
         </div>
-        <div class="row">
-          <router-link class="btn secondary" :to="continuePath(item)">{{ t("wb.view") }}</router-link>
-          <button class="secondary" type="button" @click="archiveProject(item.id, false)">{{ t("wb.unarchive") }}</button>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <section class="card" id="trash">
-      <h2>{{ t("wb.trash") }}</h2>
+      <div class="section-head"><h2>{{ t("wb.trash") }}</h2></div>
       <p class="muted">{{ t("wb.trashHint") }}</p>
-      <p v-if="!trash.length" class="muted">{{ t("wb.trashEmpty") }}</p>
-      <div v-for="item in trash" :key="'trash-' + item.id" class="row" style="justify-content: space-between; margin: 8px 0">
-        <div>
+      <p v-if="!trash.length" class="empty-note">{{ t("wb.trashEmpty") }}</p>
+      <div v-for="item in trash" :key="'trash-' + item.id" class="list-row">
+        <div class="list-row-main">
           <strong>{{ item.name }}</strong>
-          <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ t("wb.deletedAt", { time: item.deleted_at }) }}</div>
+          <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ t("wb.deletedAt", { time: item.deleted_at }) }}</span>
         </div>
-        <div class="row">
-          <button class="secondary" type="button" @click="restoreTrash(item.id)">{{ t("wb.restore") }}</button>
-          <button class="secondary" type="button" @click="purgeTrash(item.id)">{{ t("wb.purge") }}</button>
+        <div class="list-row-actions">
+          <button class="secondary small" type="button" @click="restoreTrash(item.id)">{{ t("wb.restore") }}</button>
+          <button class="secondary small" type="button" @click="purgeTrash(item.id)">{{ t("wb.purge") }}</button>
         </div>
       </div>
     </section>
@@ -211,6 +231,16 @@ type ProjectItem = {
 };
 type FlowItem = { id: string; name: string; enabled: string[] };
 type TrashItem = { id: string; name: string; kind?: string; status: string; deleted_at: string };
+
+const SEALS: Record<string, string> = {
+  drama: "剧",
+  promo: "广",
+  anime: "漫",
+  graphic: "图",
+  three: "3D",
+  audio: "声",
+  social: "社",
+};
 
 const router = useRouter();
 const types = ref<TypeItem[]>([]);
@@ -271,6 +301,10 @@ const table = useVueTable({
   getCoreRowModel: getCoreRowModel(),
   getSortedRowModel: getSortedRowModel(),
 });
+
+function typeSeal(id: string) {
+  return SEALS[id] || "千";
+}
 
 function toggleSort(key: string) {
   const current = sorting.value[0];

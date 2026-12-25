@@ -1,17 +1,19 @@
 <template>
-  <main class="page">
-    <section class="card">
-      <div class="row" style="justify-content: space-between">
+  <main class="page narrow">
+    <div class="page-head">
+      <div>
         <h1>{{ t("notify.title") }}</h1>
-        <div class="row">
-          <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
-          <button class="secondary" type="button" :disabled="!unread" @click="readAll">{{ t("notify.readAll") }}</button>
-          <router-link class="btn secondary" to="/settings">{{ t("notify.backSettings") }}</router-link>
-        </div>
+        <p class="muted">{{ t("notify.lead") }}</p>
       </div>
-      <p class="muted">{{ t("notify.lead") }}</p>
+      <div class="row">
+        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+        <button class="secondary" type="button" :disabled="!unread" @click="readAll">{{ t("notify.readAll") }}</button>
+        <router-link class="btn secondary" to="/settings">{{ t("notify.backSettings") }}</router-link>
+      </div>
+    </div>
+    <section class="card">
       <p v-if="error" class="muted">{{ error }}</p>
-      <p v-if="!items.length" class="muted">{{ t("notify.empty") }}</p>
+      <p v-if="!items.length" class="empty-note">{{ t("notify.empty") }}</p>
       <div v-for="item in items" :key="item.id" class="card" style="margin-top: 8px; cursor: pointer" @click="open(item)">
         <div class="row" style="justify-content: space-between">
           <span class="status-pill" :class="item.kind === 'success' ? 'ok' : 'wait'">{{ item.kind === "success" ? t("notify.done") : t("notify.failed") }}</span>

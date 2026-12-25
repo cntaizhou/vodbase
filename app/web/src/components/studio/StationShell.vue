@@ -7,22 +7,26 @@
       </div>
       <div class="row">
         <button class="secondary" type="button" @click="$emit('back')">{{ t("shell.back") }}</button>
-        <button type="button" :disabled="!nextId" @click="$emit('next')">{{ t("shell.next") }}</button>
+        <button type="button" :disabled="!nextId" @click="$emit('next')">{{ t("shell.next") }} →</button>
       </div>
     </header>
-    <div class="station-body">
-      <div class="station-main">
-        <slot />
-      </div>
-      <aside class="station-out">
+    <div class="station-main">
+      <slot />
+    </div>
+    <aside class="station-out">
+      <div class="station-out-head">
         <h3>{{ t("shell.outputTitle") }}</h3>
         <p class="muted">{{ t("shell.outputHint") }}</p>
-        <div v-for="item in files" :key="item.name" class="muted">
-          {{ item.name }} · {{ item.exists ? t("shell.exists") : t("shell.missing") }} · {{ writerName(item.writer) }}
-        </div>
-        <slot name="confirm" />
-      </aside>
-    </div>
+      </div>
+      <div class="station-out-files">
+        <span v-for="item in files" :key="item.name" class="out-chip" :class="{ exists: item.exists }">
+          <span>{{ item.exists ? "✓" : "·" }}</span>
+          <strong>{{ item.name }}</strong>
+          <em class="muted">{{ item.exists ? t("shell.exists") : t("shell.missing") }} · {{ writerName(item.writer) }}</em>
+        </span>
+      </div>
+      <slot name="confirm" />
+    </aside>
   </section>
 </template>
 

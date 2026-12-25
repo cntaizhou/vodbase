@@ -1,8 +1,12 @@
 <template>
-  <main class="page">
+  <main class="page narrow">
+    <div class="page-head">
+      <div>
+        <h1>{{ t("multi.title") }}</h1>
+        <p class="muted">{{ t("multi.lead") }}</p>
+      </div>
+    </div>
     <section class="card">
-      <h1>{{ t("multi.title") }}</h1>
-      <p class="muted">{{ t("multi.lead") }}</p>
       <p class="muted">{{ t("multi.leadEmpty") }}</p>
       <p v-if="error" class="muted">{{ error }}</p>
       <p v-if="!loading && !projects.length" class="muted">{{ t("multi.empty") }}</p>

@@ -1,14 +1,16 @@
 <template>
   <main class="page">
-    <section class="card">
-      <div class="row" style="justify-content: space-between">
+    <div class="page-head">
+      <div>
         <h1>{{ t("usage.title") }}</h1>
-        <div class="row">
-          <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
-          <router-link class="btn secondary" to="/settings">{{ t("usage.backSettings") }}</router-link>
-        </div>
+        <p class="muted">{{ t("usage.note") }}</p>
       </div>
-      <p class="muted">{{ t("usage.note") }}</p>
+      <div class="row">
+        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+        <router-link class="btn secondary" to="/settings">{{ t("usage.backSettings") }}</router-link>
+      </div>
+    </div>
+    <section class="card">
       <p v-if="error" class="muted">{{ error }}</p>
       <div class="grid four" v-if="data">
         <div class="card">

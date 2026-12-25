@@ -1,7 +1,7 @@
 <template>
   <div class="step-bar">
     <button
-      v-for="item in steps"
+      v-for="(item, index) in steps"
       :key="item.id"
       class="step-item"
       :class="item.status"
@@ -9,7 +9,7 @@
       :title="stepLabel(item)"
       @click="$emit('open', item.station)"
     >
-      <span class="step-dot"></span>
+      <span class="step-num">{{ item.status === "done" ? "✓" : index + 1 }}</span>
       <span>{{ stepLabel(item) }}</span>
     </button>
   </div>

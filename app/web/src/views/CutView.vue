@@ -1,5 +1,5 @@
 <template>
-  <main class="page">
+  <main class="page narrow">
     <section class="card">
       <div class="banner">
         <div>{{ t("cut.nowIn", { name: audioMode ? t("kind.audio") : t("workbench.cut") }) }}</div>

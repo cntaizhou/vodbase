@@ -1,13 +1,17 @@
 <template>
   <div class="studio" v-if="projectId">
     <section class="card studio-head">
-      <div class="row" style="justify-content: space-between">
+      <div class="studio-title-row">
         <div>
-          <strong>{{ ws.project.value?.name || t("studio.work") }}</strong>
-          <span class="muted"> · {{ ws.project.value?.status || "" }} · {{ ws.stepText.value }}</span>
+          <div class="studio-project-line">
+            <span class="studio-project-name">{{ ws.project.value?.name || t("studio.work") }}</span>
+            <span class="status-pill">{{ ws.project.value?.status || "" }}</span>
+            <span class="status-pill">{{ stationCode(station) }}</span>
+          </div>
+          <div class="studio-project-meta">{{ ws.stepText.value }}</div>
         </div>
         <div class="row">
-          <router-link class="btn secondary" to="/">{{ t("studio.home") }}</router-link>
+          <router-link class="btn secondary small" to="/">← {{ t("studio.home") }}</router-link>
         </div>
       </div>
       <StepBar :steps="steps" @open="openStation" />
@@ -66,7 +70,7 @@ import VoiceStation from "../components/stations/VoiceStation.vue";
 import WriterStation from "../components/stations/WriterStation.vue";
 import { WORKSPACE_KEY } from "../workspace/context";
 import { t } from "../i18n";
-import { STATIONS, nextStation, stationName } from "../workspace/stations";
+import { STATIONS, nextStation, stationCode, stationName } from "../workspace/stations";
 import { createProjectWorkspace } from "../workspace/useProjectWorkspace";
 
 const route = useRoute();

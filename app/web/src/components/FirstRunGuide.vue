@@ -196,15 +196,23 @@ onMounted(async () => {
 .guide-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(20, 30, 24, 0.45);
+  background: rgba(20, 30, 24, 0.5);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 6vh 16px;
+  padding: 7vh 16px;
   overflow: auto;
-  z-index: 50;
+  z-index: 60;
 }
 .guide-card {
   width: min(720px, 100%);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-lg);
+  animation: guide-in 0.3s ease both;
+}
+@keyframes guide-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 </style>

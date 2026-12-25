@@ -1,5 +1,23 @@
 <template>
   <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>{{ t("settings.title") }}</h1>
+        <p class="muted">{{ t("settings.lead") }}</p>
+      </div>
+    </div>
+    <nav class="anchor-nav" :aria-label="t('settings.nav')">
+      <a href="#basic">{{ t("settings.basicTitle") }}</a>
+      <a href="#postiz">{{ t("postiz.settingsTitle") }}</a>
+      <a href="#env">{{ t("settings.envTitle") }}</a>
+      <a href="#backup">{{ t("settings.backupTitle") }}</a>
+      <a href="#fonts">{{ t("settings.fontsTitle") }}</a>
+      <a href="#wm">{{ t("settings.wmTitle") }}</a>
+      <a href="#agent">{{ t("settings.agentTitle") }}</a>
+      <a href="#service">{{ t("settings.serviceTitle") }}</a>
+      <a href="#disk">{{ t("settings.diskTitle") }}</a>
+      <a href="#habits">{{ t("settings.habitsTitle") }}</a>
+    </nav>
     <section class="card" id="postiz">
       <h2>{{ t("postiz.settingsTitle") }}</h2>
       <p class="muted">{{ t("postiz.settingsHint") }}</p>
@@ -36,24 +54,36 @@
       </div>
       <p class="muted">{{ t("postiz.keyNote") }}</p>
     </section>
-    <section class="card">
-      <h1>{{ t("settings.title") }}</h1>
-      <label>{{ t("settings.language") }}</label>
-      <select v-model="language">
-        <option value="zh-CN">{{ t("lang.zh") }}</option>
-        <option value="en">{{ t("lang.en") }}</option>
-      </select>
-      <label style="margin-top: 12px">{{ t("settings.outputDir") }}</label>
-      <input v-model="outputDir" placeholder="outputs/" />
-      <p class="muted">{{ t("settings.outputDirHint", { path: outputDirResolved || "outputs/" }) }}</p>
-      <label style="margin-top: 12px">{{ t("settings.defaultAspect") }}</label>
-      <select v-model="defaultAspect">
-        <option v-for="item in allowedAspects" :key="item" :value="item">{{ item }}</option>
-      </select>
+    <section class="card" id="basic">
+      <h2>{{ t("settings.basicTitle") }}</h2>
+      <div class="form-grid">
+        <div>
+          <label>{{ t("settings.language") }}</label>
+          <select v-model="language">
+            <option value="zh-CN">{{ t("lang.zh") }}</option>
+            <option value="en">{{ t("lang.en") }}</option>
+          </select>
+        </div>
+        <div>
+          <label>{{ t("settings.defaultAspect") }}</label>
+          <select v-model="defaultAspect">
+            <option v-for="item in allowedAspects" :key="item" :value="item">{{ item }}</option>
+          </select>
+        </div>
+        <div>
+          <label>{{ t("settings.outputDir") }}</label>
+          <input v-model="outputDir" placeholder="outputs/" />
+          <p class="muted" style="font-size: 12px">{{ t("settings.outputDirHint", { path: outputDirResolved || "outputs/" }) }}</p>
+        </div>
+        <div>
+          <label>{{ t("settings.costLimit") }}</label>
+          <input v-model="costLimit" :placeholder="t('settings.costLimitPh')" />
+        </div>
+      </div>
       <div style="margin-top: 12px">
-        <div>{{ t("settings.platforms") }}</div>
-        <div class="row" style="flex-wrap: wrap; gap: 12px">
-          <label v-for="item in allowedAspects" :key="item" class="row" style="margin: 0; width: auto">
+        <div class="muted" style="font-size: 12.5px; font-weight: 600">{{ t("settings.platforms") }}</div>
+        <div class="row" style="flex-wrap: wrap; gap: 12px; margin-top: 4px">
+          <label v-for="item in allowedAspects" :key="item" class="field-check">
             <input
               type="checkbox"
               style="width: auto"
@@ -65,24 +95,24 @@
           </label>
         </div>
       </div>
-      <label style="margin-top: 12px">{{ t("settings.trashRetention") }}</label>
-      <input v-model.number="trashRetentionDays" type="number" min="0" max="3650" style="max-width: 140px" />
-      <p class="muted">{{ t("settings.trashHint", { n: trashCount }) }}</p>
-      <label style="margin-top: 12px">{{ t("settings.costLimit") }}</label>
-      <input v-model="costLimit" :placeholder="t('settings.costLimitPh')" />
-      <div class="row" style="margin-top: 12px">
+      <div style="margin-top: 8px; max-width: 220px">
+        <label>{{ t("settings.trashRetention") }}</label>
+        <input v-model.number="trashRetentionDays" type="number" min="0" max="3650" />
+        <p class="muted" style="font-size: 12px">{{ t("settings.trashHint", { n: trashCount }) }}</p>
+      </div>
+      <div class="actions-bar">
         <button @click="save">{{ t("common.save") }}</button>
       </div>
       <p class="muted">{{ message }}</p>
     </section>
-    <section class="card">
+    <section class="card" id="usage">
       <h2>{{ t("settings.usageTitle") }}</h2>
       <p class="muted">{{ t("settings.usageHint") }}</p>
       <div class="row" style="margin-top: 8px">
         <router-link class="btn secondary" to="/usage">{{ t("settings.usageOpen") }}</router-link>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="entries">
       <h2>{{ t("settings.entriesTitle") }}</h2>
       <p class="muted">{{ t("settings.entriesHint") }}</p>
       <div class="row" style="margin-top: 8px">
@@ -91,7 +121,7 @@
         <router-link class="btn secondary" to="/ops">{{ t("ops.title") }}</router-link>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="env">
       <h2>{{ t("settings.envTitle") }}</h2>
       <p class="muted">{{ t("settings.envHint") }}</p>
       <div class="row" style="margin-top: 8px">
@@ -110,7 +140,7 @@
         <p>{{ t("settings.envGpu") }}: {{ envResult.gpu }}<span v-if="envResult.gpu_detail"> · {{ envResult.gpu_detail }}</span></p>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="backup">
       <h2>{{ t("settings.backupTitle") }}</h2>
       <p class="muted">{{ t("settings.backupHint") }}</p>
       <div class="row" style="margin-top: 8px">
@@ -131,7 +161,7 @@
         <button class="secondary" type="button" :disabled="backupBusy" @click="restoreBackup(item.name)">{{ t("settings.backupRestore") }}</button>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="fonts">
       <h2>{{ t("settings.fontsTitle") }}</h2>
       <p class="muted">{{ t("settings.fontsHint") }}</p>
       <div v-for="item in fontItems" :key="item.id" style="margin: 6px 0">
@@ -141,7 +171,7 @@
         <a :href="fontUrl(item)" target="_blank" rel="noreferrer" class="muted" style="margin-left: 8px">{{ t("settings.fontLicense") }}</a>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="wm">
       <h2>{{ t("settings.wmTitle") }}</h2>
       <p class="muted">{{ t("settings.wmHint") }}</p>
       <div v-if="!watermarks.length" class="muted">{{ t("settings.wmEmpty") }}</div>
@@ -173,7 +203,7 @@
       </div>
       <p class="muted">{{ watermarkMessage }}</p>
     </section>
-    <section class="card">
+    <section class="card" id="agent">
       <h2>{{ t("settings.agentTitle") }}</h2>
       <p class="muted">{{ t("settings.agentHint") }}</p>
       <p>{{ t("settings.agentAccount") }}: {{ agentAccount || "local" }}</p>
@@ -183,7 +213,7 @@
       </div>
       <p class="muted">{{ keyMessage }}</p>
     </section>
-    <section class="card">
+    <section class="card" id="service">
       <h2>{{ t("settings.serviceTitle") }}</h2>
       <p class="muted">{{ t("settings.serviceHint") }}</p>
       <div class="row" style="margin-top: 8px">
@@ -192,7 +222,7 @@
       </div>
       <p class="muted">{{ serviceMessage }}</p>
     </section>
-    <section class="card">
+    <section class="card" id="disk">
       <h2>{{ t("settings.diskTitle") }}</h2>
       <p>{{ t("settings.diskFree", { n: diskFree }) }}</p>
       <p class="muted">{{ diskSuggest }}</p>
@@ -201,7 +231,7 @@
       </div>
       <p class="muted">{{ cleanupMessage }}</p>
     </section>
-    <section class="card">
+    <section class="card" id="habits">
       <h2>{{ t("settings.habitsTitle") }}</h2>
       <p class="muted">{{ t("settings.habitsHint") }}</p>
       <p v-if="!habits.length" class="muted">{{ t("settings.habitsEmpty") }}</p>

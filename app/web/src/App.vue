@@ -1,11 +1,32 @@
 <template>
-  <div>
-    <header class="page topbar">
-      <div>
-        <strong class="brand">{{ t("brand") }}</strong>
-        <div class="muted">{{ t("phase") }}</div>
+  <div class="app-shell">
+    <header class="topbar-shell">
+      <div class="topbar-inner">
+        <router-link to="/" class="brand-wrap">
+          <span class="brand-seal">千</span>
+          <span class="brand-text">
+            <strong class="brand">{{ t("brand") }}</strong>
+            <span class="brand-sub">{{ t("phase") }}</span>
+          </span>
+        </router-link>
+        <nav class="top-nav">
+          <router-link to="/" active-class="" exact-active-class="active">{{ t("nav.workbench") }}</router-link>
+          <router-link to="/assets-library" active-class="active">{{ t("nav.assets") }}</router-link>
+          <router-link to="/usage" active-class="active">{{ t("nav.usage") }}</router-link>
+          <router-link to="/ops" active-class="active">{{ t("nav.ops") }}</router-link>
+          <router-link to="/templates" active-class="active">{{ t("nav.templates") }}</router-link>
+          <router-link to="/models" active-class="active">{{ t("nav.models") }}</router-link>
+          <router-link to="/settings#postiz">{{ t("nav.publish") }}</router-link>
+          <router-link to="/settings" active-class="active">{{ t("nav.settings") }}</router-link>
+        </nav>
+        <div class="top-actions">
+          <button class="secondary bell" type="button" @click="panelOpen = !panelOpen">
+            {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>
+          </button>
+          <button class="secondary" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</button>
+        </div>
       </div>
-      <div class="row">
+      <div class="status-bar">
         <span v-if="status" class="status-pill" :title="status.local_url || ''">
           {{ t("top.local", { url: status.local_url || "127.0.0.1" }) }}
         </span>
@@ -25,25 +46,11 @@
           {{ (status.usable_models || 0) > 0 ? t("top.models", { n: status.usable_models || 0 }) : t("top.noModels") }}
         </span>
       </div>
-      <nav class="row">
-        <router-link to="/">{{ t("nav.workbench") }}</router-link>
-        <router-link to="/assets-library">{{ t("nav.assets") }}</router-link>
-        <router-link to="/usage">{{ t("nav.usage") }}</router-link>
-        <router-link to="/ops">{{ t("nav.ops") }}</router-link>
-        <router-link to="/templates">{{ t("nav.templates") }}</router-link>
-        <router-link to="/models">{{ t("nav.models") }}</router-link>
-        <router-link to="/settings#postiz">{{ t("nav.publish") }}</router-link>
-        <router-link to="/settings">{{ t("nav.settings") }}</router-link>
-        <button class="secondary bell" type="button" @click="panelOpen = !panelOpen">
-          {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>
-        </button>
-        <button class="secondary" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</button>
-      </nav>
     </header>
     <div v-if="panelOpen" class="notify-panel card">
       <div class="row" style="justify-content: space-between">
         <strong>{{ t("notify.title") }}</strong>
-        <button class="secondary" type="button" @click="readAll">{{ t("notify.readAll") }}</button>
+        <button class="secondary small" type="button" @click="readAll">{{ t("notify.readAll") }}</button>
       </div>
       <p v-if="!notifications.length" class="muted">{{ t("notify.emptyShort") }}</p>
       <div

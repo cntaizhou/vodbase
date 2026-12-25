@@ -1468,7 +1468,23 @@
     "postiz.historyEmpty": "还没有海外发布记录。",
     "postiz.dateLine": "时间",
     "postiz.exportLink": "海外发布（Postiz）",
-    "nav.publish": "海外发布"
+    "nav.publish": "海外发布",
+    "workbench.eyebrow": "千幕 · 主工作台",
+    "workbench.typesTitle": "选择作品类型",
+    "workbench.typesHint": "先选类型，其余交给陈景天或按步骤继续。",
+    "workbench.quickTitle": "快捷入口",
+    "stationGroup.overview": "总览",
+    "stationGroup.prewrite": "前期创作",
+    "stationGroup.produce": "画面制作",
+    "stationGroup.post": "后期与交付",
+    "stationGroup.flow": "流程",
+    "create.sectionBasic": "基本信息",
+    "create.sectionContent": "内容素材",
+    "create.sectionSpec": "规格与植入",
+    "create.sectionStyle": "风格预设",
+    "settings.basicTitle": "基础设置",
+    "settings.lead": "本机服务、发布通道、备份与偏好都在这里设置。",
+    "settings.nav": "快速定位"
   },
   "en": {
     "brand": "Qianmu",
@@ -2939,6 +2955,22 @@
     "postiz.historyEmpty": "No overseas publishing records yet.",
     "postiz.dateLine": "Time",
     "postiz.exportLink": "Overseas publishing (Postiz)",
-    "nav.publish": "Publishing"
+    "nav.publish": "Publishing",
+    "workbench.eyebrow": "Qianmu · Main workbench",
+    "workbench.typesTitle": "Choose a work type",
+    "workbench.typesHint": "Pick a type first; let Chen Jingtian or the stations handle the rest.",
+    "workbench.quickTitle": "Quick starts",
+    "stationGroup.overview": "Overview",
+    "stationGroup.prewrite": "Development",
+    "stationGroup.produce": "Production",
+    "stationGroup.post": "Post & delivery",
+    "stationGroup.flow": "Workflow",
+    "create.sectionBasic": "Basics",
+    "create.sectionContent": "Source material",
+    "create.sectionSpec": "Specs & placements",
+    "create.sectionStyle": "Style presets",
+    "settings.basicTitle": "General",
+    "settings.lead": "Local service, publishing channels, backups, and preferences live here.",
+    "settings.nav": "Jump to"
   }
 }

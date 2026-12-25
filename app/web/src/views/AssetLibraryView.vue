@@ -1,9 +1,13 @@
 <template>
   <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>{{ t("assetLib.title") }}</h1>
+        <p class="muted">{{ t("assetLib.lead") }}</p>
+      </div>
+    </div>
     <section class="card">
-      <h1>{{ t("assetLib.title") }}</h1>
-      <p class="muted">{{ t("assetLib.lead") }}</p>
-      <div class="row">
+      <div class="toolbar">
         <select v-model="category" style="max-width: 160px">
           <option value="">{{ t("assetLib.allSections") }}</option>
           <option value="brand">{{ t("assetLib.brand") }}</option>
@@ -21,7 +25,7 @@
         <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
-      <div v-if="!items.length" class="muted">{{ t("assetLib.empty") }}</div>
+      <div v-if="!items.length" class="empty-note">{{ t("assetLib.empty") }}</div>
       <div class="style-grid">
         <article v-for="item in items" :key="item.id" class="style-card">
           <template v-if="item.url && isImage(item.url)">

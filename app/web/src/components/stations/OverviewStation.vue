@@ -1,52 +1,83 @@
 <template>
   <div>
     <section class="card">
-      <div class="banner">
-        <div>{{ t("overview.nowIn") }}: {{ ws.stepText.value }}</div>
-        <div>{{ t("overview.system") }}: {{ ws.project.value?.status }}</div>
+      <div class="section-head">
         <div>
-          {{ t("overview.needOnly") }}:
+          <div class="eyebrow">{{ t("overview.nowIn") }}</div>
+          <h2 class="ov-step">{{ ws.stepText.value }}</h2>
+        </div>
+        <span class="status-pill ok">{{ ws.project.value?.status }}</span>
+      </div>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="muted">{{ t("overview.system") }}</span>
+          <strong>{{ ws.project.value?.status }}</strong>
+        </div>
+        <div class="meta-item">
+          <span class="muted">{{ t("overview.needOnly") }}</span>
           <Tip :text="ws.nextText.value"><span>{{ ws.userNeed.value }}</span></Tip>
         </div>
-        <div>{{ t("overview.next") }}: {{ ws.nextText.value }}</div>
+        <div class="meta-item">
+          <span class="muted">{{ t("overview.next") }}</span>
+          <strong>{{ ws.nextText.value }}</strong>
+        </div>
       </div>
-      <p v-if="ws.error.value" class="muted">{{ ws.error.value }}</p>
+      <p v-if="ws.error.value" class="banner" style="border-left-color: var(--danger)">{{ ws.error.value }}</p>
       <p v-if="ws.payload.value.last_error" class="muted">{{ ws.payload.value.last_error }}</p>
       <p v-if="ws.fallbackNote.value" class="muted">{{ ws.fallbackNote.value }}</p>
       <ul v-if="ws.riskNotes.value.length" class="muted">
         <li v-for="(note, index) in ws.riskNotes.value" :key="index">{{ note }}</li>
       </ul>
-      <div class="row">
+      <div class="actions-bar">
         <button @click="ws.oneClick" :disabled="ws.busy.value">{{ t("overview.oneClick") }}</button>
         <button class="secondary" @click="$emit('open', 'capabilities')">{{ t("overview.customCombo") }}</button>
+        <span class="muted" style="font-size: 12px">{{ t("overview.oneClickHint") }}</span>
       </div>
-      <p class="muted">{{ t("overview.oneClickHint") }}</p>
     </section>
-    <section class="card">
-      <h2>{{ t("overview.confirmTitle") }}</h2>
-      <p>{{ t("overview.script") }}: {{ yesNo(ws.workspace.value?.confirm.script) }}</p>
-      <p>{{ t("overview.preview") }}: {{ yesNo(ws.workspace.value?.confirm.preview) }}</p>
-      <p>{{ t("overview.film") }}: {{ yesNo(ws.workspace.value?.confirm.film) }}</p>
-      <p>{{ t("overview.threeD") }}: {{ t("overview.head") }} {{ yesNo(ws.workspace.value?.confirm.head) }} · {{ t("overview.body") }} {{ yesNo(ws.workspace.value?.confirm.body) }}</p>
-    </section>
-    <section class="card">
-      <h2>{{ t("overview.quoteTitle") }}</h2>
-      <p class="muted">{{ quote?.note || t("overview.loading") }}</p>
-      <div v-if="quote">
-        <p>{{ t("overview.targetDur") }}: <NumberFlow :value="Number(quote.duration) || 0" /> {{ t("overview.sec") }}; {{ t("overview.shotsWritten") }}: <NumberFlow :value="Number(quote.shot_count) || 0" /> (<NumberFlow :value="Number(quote.planned_seconds) || 0" :format="{ maximumFractionDigits: 1 }" /> {{ t("overview.sec") }}).</p>
-        <p>{{ t("overview.quoteCalls", { calls: "" }) }}<NumberFlow :value="Number(quote.calls) || 0" />{{ t("overview.quoteRest", { yuan: "" }) }}<NumberFlow :value="Number(quote.known_yuan) || 0" :format="{ maximumFractionDigits: 2 }" /> {{ t("overview.unknownCalls") }} <NumberFlow :value="Number(quote.unknown_calls) || 0" /></p>
-        <p class="muted">{{ t("overview.stage") }}: {{ quote.stage }}</p>
-      </div>
-      <div class="row">
-        <button class="secondary" type="button" :disabled="busyQuote" @click="getCostSheet">{{ t("overview.exportCost") }}</button>
-        <a v-if="costUrl" :href="costUrl" target="_blank" class="muted">{{ t("overview.viewCost") }}</a>
-      </div>
-      <p v-if="quoteNote" class="muted">{{ quoteNote }}</p>
-    </section>
+
+    <div class="wb-columns">
+      <section class="card">
+        <h2>{{ t("overview.confirmTitle") }}</h2>
+        <div class="confirm-grid">
+          <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.script }">
+            <span>{{ t("overview.script") }}</span>
+            <strong>{{ yesNo(ws.workspace.value?.confirm.script) }}</strong>
+          </div>
+          <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.preview }">
+            <span>{{ t("overview.preview") }}</span>
+            <strong>{{ yesNo(ws.workspace.value?.confirm.preview) }}</strong>
+          </div>
+          <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.film }">
+            <span>{{ t("overview.film") }}</span>
+            <strong>{{ yesNo(ws.workspace.value?.confirm.film) }}</strong>
+          </div>
+          <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.head && ws.workspace.value?.confirm.body }">
+            <span>{{ t("overview.threeD") }}</span>
+            <strong>{{ t("overview.head") }} {{ yesNo(ws.workspace.value?.confirm.head) }} · {{ t("overview.body") }} {{ yesNo(ws.workspace.value?.confirm.body) }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>{{ t("overview.quoteTitle") }}</h2>
+        <p class="muted">{{ quote?.note || t("overview.loading") }}</p>
+        <div v-if="quote" class="quote-box">
+          <p>{{ t("overview.targetDur") }}: <NumberFlow :value="Number(quote.duration) || 0" /> {{ t("overview.sec") }}; {{ t("overview.shotsWritten") }}: <NumberFlow :value="Number(quote.shot_count) || 0" /> (<NumberFlow :value="Number(quote.planned_seconds) || 0" :format="{ maximumFractionDigits: 1 }" /> {{ t("overview.sec") }}).</p>
+          <p>{{ t("overview.quoteCalls", { calls: "" }) }}<NumberFlow :value="Number(quote.calls) || 0" />{{ t("overview.quoteRest", { yuan: "" }) }}<NumberFlow :value="Number(quote.known_yuan) || 0" :format="{ maximumFractionDigits: 2 }" /> {{ t("overview.unknownCalls") }} <NumberFlow :value="Number(quote.unknown_calls) || 0" /></p>
+          <p class="muted">{{ t("overview.stage") }}: {{ quote.stage }}</p>
+        </div>
+        <div class="actions-bar">
+          <button class="secondary" type="button" :disabled="busyQuote" @click="getCostSheet">{{ t("overview.exportCost") }}</button>
+          <a v-if="costUrl" :href="costUrl" target="_blank" class="muted">{{ t("overview.viewCost") }}</a>
+        </div>
+        <p v-if="quoteNote" class="muted">{{ quoteNote }}</p>
+      </section>
+    </div>
+
     <section class="card">
       <h2>{{ t("overview.linesTitle") }}</h2>
       <p class="muted">{{ t("overview.linesHint") }}</p>
-      <p v-if="!lines.length" class="muted">{{ t("overview.linesEmpty") }}</p>
+      <p v-if="!lines.length" class="empty-note">{{ t("overview.linesEmpty") }}</p>
       <div v-for="line in lines" :key="line.id" class="cue-row">
         <div class="row" style="justify-content: space-between">
           <div>
@@ -60,7 +91,7 @@
             <span class="muted"><NumberFlow :value="Number(line.progress) || 0" />%</span>
             <button
               v-if="line.status === '排队中' || line.status === '进行中'"
-              class="secondary"
+              class="secondary small"
               type="button"
               @click="cancelLine(line.id)"
             >
@@ -71,6 +102,7 @@
         <div class="line-bar"><div class="line-bar-fill" :style="{ width: Math.max(2, line.progress) + '%' }"></div></div>
       </div>
     </section>
+
     <section class="card" v-if="jobInfo">
       <h2>{{ t("overview.jobTitle") }}</h2>
       <p class="muted">{{ t("overview.jobClient") }}: {{ jobInfo.job.client || t("overview.unfilled") }} · {{ t("overview.jobDeadline") }}: {{ jobInfo.job.deadline || t("overview.unfilled") }} · {{ t("models.status") }}: {{ jobInfo.job.delivery_status }}</p>

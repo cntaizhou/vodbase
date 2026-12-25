@@ -1,28 +1,49 @@
 <template>
-  <main class="page">
+  <main class="page narrow">
+    <div class="page-head">
+      <div>
+        <h1>{{ t("create.title") }}</h1>
+        <p class="muted">{{ t("create.step") }}</p>
+      </div>
+      <button class="secondary" type="button" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</button>
+    </div>
+
     <section class="card">
-      <h1>{{ t("create.title") }}</h1>
-      <p>{{ t("create.step") }}</p>
-      <label>{{ t("create.kind") }}</label>
-      <select v-model="typeId" @change="onTypeChange">
-        <option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</option>
-      </select>
-      <p class="muted">{{ t("create.subtypeHint", { list: (current?.children || []).map(childName).join("、") }) }}</p>
-      <label>{{ t("create.subtype") }}</label>
-      <select v-model="subtype">
-        <option v-for="item in current?.children || []" :key="item" :value="item">{{ childName(item) }}</option>
-      </select>
-      <p v-if="!canEnter" class="muted">{{ t("create.later") }}</p>
-      <label>{{ t("create.name") }}</label>
-      <input v-model="name" :placeholder="t('create.namePh')" />
-      <label>{{ t("create.inputMode") }}</label>
-      <select v-model="inputMode">
-        <option value="idea">{{ t("create.modeIdea") }}</option>
-        <option value="novel">{{ t("create.modeNovel") }}</option>
-        <option value="script">{{ t("create.modeScript") }}</option>
-        <option v-if="typeId === 'promo'" value="brief">{{ t("create.modeBrief") }}</option>
-      </select>
-      <p v-if="inputMode === 'script'" class="muted">{{ t("create.scriptHint") }}</p>
+      <h2>{{ t("create.sectionBasic") }}</h2>
+      <div class="form-grid">
+        <div>
+          <label>{{ t("create.kind") }}</label>
+          <select v-model="typeId" @change="onTypeChange">
+            <option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</option>
+          </select>
+          <p class="muted" style="font-size: 12px">{{ t("create.subtypeHint", { list: (current?.children || []).map(childName).join("、") }) }}</p>
+        </div>
+        <div>
+          <label>{{ t("create.subtype") }}</label>
+          <select v-model="subtype">
+            <option v-for="item in current?.children || []" :key="item" :value="item">{{ childName(item) }}</option>
+          </select>
+          <p v-if="!canEnter" class="muted" style="font-size: 12px">{{ t("create.later") }}</p>
+        </div>
+        <div>
+          <label>{{ t("create.name") }}</label>
+          <input v-model="name" :placeholder="t('create.namePh')" />
+        </div>
+        <div>
+          <label>{{ t("create.inputMode") }}</label>
+          <select v-model="inputMode">
+            <option value="idea">{{ t("create.modeIdea") }}</option>
+            <option value="novel">{{ t("create.modeNovel") }}</option>
+            <option value="script">{{ t("create.modeScript") }}</option>
+            <option v-if="typeId === 'promo'" value="brief">{{ t("create.modeBrief") }}</option>
+          </select>
+          <p v-if="inputMode === 'script'" class="muted" style="font-size: 12px">{{ t("create.scriptHint") }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>{{ t("create.sectionContent") }}</h2>
 
       <div v-if="inputMode === 'idea'">
         <label>{{ t("create.idea") }}</label>
@@ -35,11 +56,12 @@
         <p class="muted">{{ fileNote }}</p>
         <div v-if="chapters.length">
           <p class="muted">{{ t("create.novelChapters", { n: chapters.length }) }}</p>
-          <div class="row" style="max-height: 180px; overflow: auto">
+          <div class="row" style="max-height: 190px; overflow: auto">
             <button
               v-for="item in chapters"
               :key="'ch-' + item.index"
               type="button"
+              class="small"
               :class="item.index === chapterIndex ? '' : 'secondary'"
               @click="pickChapter(item.index)"
             >
@@ -66,21 +88,46 @@
         <label>{{ t("create.moreIdea") }}</label>
         <textarea v-model="idea" rows="2"></textarea>
       </div>
+    </section>
 
-      <template v-if="typeId === 'drama' && subtype === '电影'">
-        <label>{{ t("create.scenesLabel") }}</label>
-        <input v-model="scenes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
-      </template>
-      <template v-if="(typeId === 'drama' && subtype !== '电影') || typeId === 'anime'">
-        <label>{{ t("create.episodesLabel") }}</label>
-        <input v-model="episodes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
-      </template>
+    <section class="card">
+      <h2>{{ t("create.sectionSpec") }}</h2>
+      <div class="form-grid">
+        <template v-if="typeId === 'drama' && subtype === '电影'">
+          <div>
+            <label>{{ t("create.scenesLabel") }}</label>
+            <input v-model="scenes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+          </div>
+        </template>
+        <template v-if="(typeId === 'drama' && subtype !== '电影') || typeId === 'anime'">
+          <div>
+            <label>{{ t("create.episodesLabel") }}</label>
+            <input v-model="episodes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+          </div>
+        </template>
+        <template v-if="typeId === 'graphic'">
+          <div>
+            <label>{{ subtype === "连环画" ? t("create.pagesLabel") : t("create.sheetsLabel") }}</label>
+            <input v-model="pages" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+          </div>
+        </template>
+        <div>
+          <label>{{ t("create.duration") }}</label>
+          <input v-model="duration" type="number" min="6" max="180" :placeholder="t('create.durationPh')" />
+        </div>
+        <div>
+          <label>{{ t("create.aspect") }}</label>
+          <select v-model="aspect">
+            <option v-for="item in aspectOptions" :key="item" :value="item">{{ item }}</option>
+          </select>
+        </div>
+      </div>
+      <p class="muted" style="font-size: 12px">{{ t("create.defaults") }}</p>
+
       <template v-if="typeId === 'graphic'">
-        <label>{{ subtype === "连环画" ? t("create.pagesLabel") : t("create.sheetsLabel") }}</label>
-        <input v-model="pages" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
         <h3>{{ t("create.printTitle") }}</h3>
         <p class="muted">{{ t("create.printHint") }}</p>
-        <div class="row">
+        <div class="form-grid three" style="max-width: 560px">
           <div>
             <label>{{ t("create.widthMm") }}</label>
             <input v-model="printWidth" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" />
@@ -95,73 +142,95 @@
           </div>
         </div>
       </template>
+
       <template v-if="typeId === 'drama' || typeId === 'anime'">
         <h3>{{ t("create.placementTitle") }}</h3>
         <p class="muted">{{ t("create.placementHint") }}</p>
-        <label class="row">
+        <label class="field-check">
           <input v-model="placement.enabled" type="checkbox" style="width: auto" />
           {{ t("create.placementEnable") }}
         </label>
-        <div v-if="placement.enabled">
-          <label>{{ t("create.placementBrand") }}</label>
-          <input v-model="placement.brand" :placeholder="t('create.placementBrandPh')" />
-          <label>{{ t("create.placementProduct") }}</label>
-          <input v-model="placement.product" :placeholder="t('create.placementProductPh')" />
-          <label>{{ t("create.placementAllowed") }}</label>
-          <input v-model="placement.allowed" :placeholder="t('create.placementAllowedPh')" />
-          <label>{{ t("create.placementRequired") }}</label>
-          <input v-model="placement.required_text" :placeholder="t('exp.optional')" />
-          <label>{{ t("create.placementForbidden") }}</label>
-          <input v-model="placement.forbidden" :placeholder="t('create.placementForbiddenPh')" />
-          <label>{{ t("create.placementTarget") }}</label>
-          <input v-model="placement.target" :placeholder="t('create.placementTargetPh')" />
-          <label>{{ t("create.placementNote") }}</label>
-          <input v-model="placement.note" :placeholder="t('exp.optional')" />
+        <div v-if="placement.enabled" class="form-grid">
+          <div>
+            <label>{{ t("create.placementBrand") }}</label>
+            <input v-model="placement.brand" :placeholder="t('create.placementBrandPh')" />
+          </div>
+          <div>
+            <label>{{ t("create.placementProduct") }}</label>
+            <input v-model="placement.product" :placeholder="t('create.placementProductPh')" />
+          </div>
+          <div>
+            <label>{{ t("create.placementAllowed") }}</label>
+            <input v-model="placement.allowed" :placeholder="t('create.placementAllowedPh')" />
+          </div>
+          <div>
+            <label>{{ t("create.placementRequired") }}</label>
+            <input v-model="placement.required_text" :placeholder="t('exp.optional')" />
+          </div>
+          <div>
+            <label>{{ t("create.placementForbidden") }}</label>
+            <input v-model="placement.forbidden" :placeholder="t('create.placementForbiddenPh')" />
+          </div>
+          <div>
+            <label>{{ t("create.placementTarget") }}</label>
+            <input v-model="placement.target" :placeholder="t('create.placementTargetPh')" />
+          </div>
+          <div style="grid-column: 1 / -1">
+            <label>{{ t("create.placementNote") }}</label>
+            <input v-model="placement.note" :placeholder="t('exp.optional')" />
+          </div>
         </div>
       </template>
-      <label>{{ t("create.duration") }}</label>
-      <input v-model="duration" type="number" min="6" max="180" :placeholder="t('create.durationPh')" />
-      <p class="muted">{{ t("create.defaults") }}</p>
-      <label>{{ t("create.aspect") }}</label>
-      <select v-model="aspect">
-        <option v-for="item in aspectOptions" :key="item" :value="item">{{ item }}</option>
-      </select>
-      <label>{{ t("create.director") }}</label>
-      <select v-model="directorPreset">
-        <option value="">{{ t("create.directorNone") }}</option>
-        <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
-      <p class="muted">{{ t("create.directorHint") }}</p>
-      <label>{{ t("create.borrow") }}</label>
-      <select v-model="directorBorrow">
-        <option value="">{{ t("create.directorNone") }}</option>
-        <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
-      <label>{{ t("create.borrowDim") }}</label>
-      <select v-model="borrowDim">
-        <option value="">{{ t("create.directorNone") }}</option>
-        <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
-      </select>
-      <label>{{ t("create.light") }}</label>
-      <select v-model="lightPreset">
-        <option value="">{{ t("create.baseline") }}</option>
-        <option v-for="item in lights" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
-      <label>{{ t("create.aesthetic") }}</label>
-      <select v-model="aestheticPreset">
-        <option value="">{{ t("create.baseline") }}</option>
-        <option v-for="item in aesthetics" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
-      <label v-if="typeId === 'social'" class="row">
+    </section>
+
+    <section class="card">
+      <h2>{{ t("create.sectionStyle") }}</h2>
+      <div class="form-grid">
+        <div>
+          <label>{{ t("create.director") }}</label>
+          <select v-model="directorPreset">
+            <option value="">{{ t("create.directorNone") }}</option>
+            <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+          </select>
+          <p class="muted" style="font-size: 12px">{{ t("create.directorHint") }}</p>
+        </div>
+        <div>
+          <label>{{ t("create.borrow") }}</label>
+          <select v-model="directorBorrow">
+            <option value="">{{ t("create.directorNone") }}</option>
+            <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
+          </select>
+        </div>
+        <div>
+          <label>{{ t("create.borrowDim") }}</label>
+          <select v-model="borrowDim">
+            <option value="">{{ t("create.directorNone") }}</option>
+            <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
+          </select>
+        </div>
+        <div>
+          <label>{{ t("create.light") }}</label>
+          <select v-model="lightPreset">
+            <option value="">{{ t("create.baseline") }}</option>
+            <option v-for="item in lights" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+          </select>
+        </div>
+        <div>
+          <label>{{ t("create.aesthetic") }}</label>
+          <select v-model="aestheticPreset">
+            <option value="">{{ t("create.baseline") }}</option>
+            <option v-for="item in aesthetics" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
+          </select>
+        </div>
+      </div>
+      <label v-if="typeId === 'social'" class="field-check">
         <input v-model="keepSingle" type="checkbox" />
         {{ t("create.keepSingle") }}
       </label>
-      <div class="row" style="margin-top: 10px">
-        <button class="secondary" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</button>
-      </div>
-      <p v-if="error" class="muted">{{ error }}</p>
-      <div class="row">
+      <p v-if="error" class="banner" style="margin-top: 14px; border-left-color: var(--danger)">{{ error }}</p>
+      <div class="actions-bar">
         <button @click="submit" :disabled="!canEnter || busy">{{ busy ? t("create.submitting") : t("create.submit") }}</button>
+        <button class="secondary" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</button>
       </div>
     </section>
   </main>

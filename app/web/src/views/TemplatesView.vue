@@ -1,8 +1,12 @@
 <template>
   <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>{{ t("templates.title") }}</h1>
+        <p class="muted">{{ t("templates.lead") }}</p>
+      </div>
+    </div>
     <section class="card">
-      <h1>{{ t("templates.title") }}</h1>
-      <p class="muted">{{ t("templates.lead") }}</p>
       <div class="filters">
         <label>{{ t("templates.category") }}
           <select v-model="category" @change="reload(1)">
@@ -51,8 +55,8 @@
     </section>
 
     <section v-if="!current" class="card">
-      <p v-if="!items.length" class="muted">{{ t("templates.empty") }}</p>
-      <div class="grid six">
+      <p v-if="!items.length" class="empty-note">{{ t("templates.empty") }}</p>
+      <div class="style-grid">
         <button v-for="item in items" :key="item.id" class="card text-card" @click="open(item.id)">
           <img v-if="item.cover" :src="item.cover" :alt="titleOf(item)" />
           <strong>{{ titleOf(item) }}</strong>
@@ -67,8 +71,8 @@
     </section>
 
     <section v-else class="card">
-      <button class="secondary" @click="current = null">{{ t("templates.back") }}</button>
-      <h2>{{ titleOf(current) }}</h2>
+      <button class="secondary small" @click="current = null">← {{ t("templates.back") }}</button>
+      <h2 style="margin-top: 12px">{{ titleOf(current) }}</h2>
       <p class="muted">{{ topicName(current.topic) }} · {{ current.ratio }} · {{ current.kind === "image" ? t("templates.image") : t("templates.video") }}</p>
       <p class="muted">{{ (isEnglish() ? current.tagsEn : current.tagsZh).join(" · ") }}</p>
       <p v-if="current.kind === 'image'" class="muted">{{ t("templates.imageNote") }}</p>

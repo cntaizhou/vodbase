@@ -1,10 +1,14 @@
 <template>
   <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>{{ t("models.title") }}</h1>
+        <p class="muted">{{ t("models.lead") }}</p>
+      </div>
+    </div>
     <section class="card">
-      <h1>{{ t("models.title") }}</h1>
-      <p class="muted">{{ t("models.lead") }}</p>
       <p class="muted">{{ data?.note || "" }}</p>
-      <div class="row">
+      <div class="toolbar">
         <select v-model="provider">
           <option v-for="item in visibleProviders" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>

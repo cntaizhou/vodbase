@@ -1,15 +1,17 @@
 <template>
   <main class="page">
-    <section class="card">
-      <div class="row" style="justify-content: space-between">
+    <div class="page-head">
+      <div>
         <h1>{{ t("ops.title") }}</h1>
-        <div class="row">
-          <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
-          <router-link class="btn secondary" to="/settings">{{ t("ops.backSettings") }}</router-link>
-        </div>
+        <p class="muted">{{ t("ops.lead") }}</p>
       </div>
-      <p class="muted">{{ t("ops.lead") }}</p>
-      <div class="row" style="flex-wrap: wrap">
+      <div class="row">
+        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+        <router-link class="btn secondary" to="/settings">{{ t("ops.backSettings") }}</router-link>
+      </div>
+    </div>
+    <section class="card">
+      <div class="toolbar">
         <select v-model="projectFilter" style="max-width: 240px" @change="reload">
           <option value="">{{ t("ops.allProjects") }}</option>
           <option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</option>

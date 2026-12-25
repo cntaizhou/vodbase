@@ -1,8 +1,13 @@
 <template>
   <section class="card agent">
-    <h2>{{ t("agent.title") }}</h2>
-    <p class="muted">{{ t("agent.lead") }}</p>
-    <p v-if="waiting" class="muted">{{ waiting }}</p>
+    <div class="agent-head">
+      <span class="agent-avatar">陈</span>
+      <div class="agent-head-text">
+        <h2>{{ t("agent.title") }}</h2>
+        <p class="muted agent-lead">{{ t("agent.lead") }}</p>
+      </div>
+    </div>
+    <p v-if="waiting" class="banner agent-note">{{ waiting }}</p>
     <p v-if="visionNote" class="muted">{{ visionNote }}</p>
     <div class="chat-log">
       <div v-for="(item, index) in messages" :key="index" class="chat-line" :class="item.role">
@@ -10,17 +15,22 @@
         <div>{{ item.text }}</div>
       </div>
     </div>
-    <textarea v-model="draft" rows="3" :placeholder="t('agent.placeholder')" @keydown.enter.exact.prevent="send"></textarea>
-    <div class="row" style="margin-top: 10px">
-      <label class="muted">{{ t("agent.attach") }}
-        <input type="file" multiple accept="image/*,.txt,.md,.json" @change="onFiles" />
-      </label>
-      <button @click="send" :disabled="busy || (!draft.trim() && !attachments.length)">{{ t("agent.send") }}</button>
-      <button class="secondary" v-if="projectId" @click="stop" :disabled="busy">{{ t("agent.stop") }}</button>
+    <div class="chat-composer">
+      <textarea v-model="draft" rows="3" :placeholder="t('agent.placeholder')" @keydown.enter.exact.prevent="send"></textarea>
+      <div class="row chat-toolbar">
+        <label class="muted attach-label">
+          {{ t("agent.attach") }}
+          <input type="file" multiple accept="image/*,.txt,.md,.json" @change="onFiles" />
+        </label>
+        <div class="row" style="gap: 6px; margin-left: auto">
+          <button class="secondary small" v-if="projectId" @click="stop" :disabled="busy">{{ t("agent.stop") }}</button>
+          <button class="small" @click="send" :disabled="busy || (!draft.trim() && !attachments.length)">{{ t("agent.send") }}</button>
+        </div>
+      </div>
     </div>
     <p v-if="attachments.length" class="muted">{{ t("agent.attached", { names: attachments.map((item) => item.name).join("、") }) }}</p>
     <p v-if="error" class="muted">{{ error }}</p>
-    <details v-if="ops.length" style="margin-top: 12px">
+    <details v-if="ops.length" style="margin-top: 10px">
       <summary>{{ t("agent.ops") }}</summary>
       <div v-for="item in ops" :key="item.id" class="muted">{{ item.created_at }} · {{ item.actor }} · {{ item.action }} · {{ item.reason }}</div>
       <router-link v-if="projectId" class="muted" to="/ops">{{ t("agent.allOps") }}</router-link>
