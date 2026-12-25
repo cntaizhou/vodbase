@@ -27,15 +27,73 @@
         <div v-for="item in ws.workspace.value?.reserved || []" :key="item.id" class="muted">{{ item.name }} · {{ item.status }} · {{ item.note }}</div>
       </details>
     </section>
+
+    <section class="card" v-if="(ws.payload.value.storyboard || []).length">
+      <h2>{{ t("gen.videoTitle") }}</h2>
+      <p class="muted">{{ t("gen.videoHint") }}</p>
+      <p v-if="!ws.payload.value.preview_confirmed" class="muted" style="font-size: 12px">{{ t("gen.videoNeedPreview") }}</p>
+      <p v-if="videoNote" class="muted">{{ videoNote }}</p>
+      <div class="table-wrap" style="margin-top: 8px">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t("gen.shotCol") }}</th>
+              <th>{{ t("gen.statusCol") }}</th>
+              <th>{{ t("gen.routeCol") }}</th>
+              <th>{{ t("gen.engineCol") }}</th>
+              <th>{{ t("models.actions") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="shot in ws.payload.value.storyboard || []" :key="'v-' + shot.id">
+              <td>
+                <strong>{{ shot.id }}</strong>
+                <div class="muted">{{ shot.visual }}</div>
+              </td>
+              <td>{{ shotState(shot.id).status || "—" }}</td>
+              <td>{{ shot.route || shotState(shot.id).route || "—" }}</td>
+              <td>{{ shotState(shot.id).engine || "—" }}</td>
+              <td>
+                <div class="row" style="gap: 6px; flex-wrap: nowrap">
+                  <t-button size="small" variant="outline" :loading="videoBusy === shot.id + ':preview'" :disabled="!!videoBusy || ws.busy.value" @click="runVideo(shot.id, 'preview')">{{ t("gen.videoPreview") }}</t-button>
+                  <t-button size="small" theme="primary" :loading="videoBusy === shot.id + ':final'" :disabled="!!videoBusy || ws.busy.value || !ws.payload.value.preview_confirmed" @click="runVideo(shot.id, 'final')">{{ t("gen.videoFinal") }}</t-button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
     <ArtStyleLibrary v-if="styleKinds.includes(String(ws.project.value?.kind || ''))" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 import ArtStyleLibrary from "./ArtStyleLibrary.vue";
 
 const ws = useWorkspace();
 const styleKinds = ["anime", "graphic", "promo", "social"];
+const videoBusy = ref("");
+const videoNote = ref("");
+
+function shotState(shotId: string) {
+  const shots = (ws.payload.value.shots || {}) as Record<string, Record<string, unknown>>;
+  return shots[String(shotId)] || {};
+}
+
+async function runVideo(shotId: string, mode: "preview" | "final") {
+  videoBusy.value = `${shotId}:${mode}`;
+  videoNote.value = t("gen.videoBusy");
+  try {
+    await ws.generateShotVideo(shotId, mode);
+    videoNote.value = t("gen.videoDone");
+  } catch (err) {
+    videoNote.value = `${t("gen.videoFailed")}：${err instanceof Error ? err.message : ""}`;
+  } finally {
+    videoBusy.value = "";
+  }
+}
 </script>

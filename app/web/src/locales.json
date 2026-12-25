@@ -1547,7 +1547,21 @@
     "exp.promoDone": "宣发片段已生成，请先看再确认。",
     "exp.promoFailed": "宣发片段没有做成",
     "exp.promoRule": "对白、字幕、品牌落点不得超出确认稿；成片或剧本改动后宣发确认自动作废。",
-    "exp.promoEmpty": "还没有宣发片段。"
+    "exp.promoEmpty": "还没有宣发片段。",
+    "gen.videoTitle": "用视频模型重做镜头",
+    "gen.videoHint": "选择某一镜后交给已启用的视频模型（联通/火山 Seedance/Vidu，按候选顺序回落）；试看不改预览确认，正式重做会作废成片确认并要求重新看成片。",
+    "gen.videoPreview": "试看用生视频",
+    "gen.videoFinal": "正式用生视频",
+    "gen.videoBusy": "视频模型生成中…",
+    "gen.videoDone": "这一镜已用视频模型重做，请查看画面。",
+    "gen.videoFailed": "生视频没有成功",
+    "gen.videoNeedPreview": "先确认预览后才能正式用生视频",
+    "gen.shotCol": "镜头",
+    "gen.statusCol": "状态",
+    "gen.routeCol": "路线",
+    "gen.engineCol": "引擎",
+    "gen.videoModelLine": "视频模型候选：{list}",
+    "gen.videoNoModel": "没有可用的视频模型，请先在模型管理配置密钥并启用视频模型。"
   },
   "en": {
     "brand": "Qianmu",
@@ -3097,6 +3111,20 @@
     "exp.promoDone": "Promo clip created; preview and confirm it.",
     "exp.promoFailed": "Promo clip failed",
     "exp.promoRule": "Dialogue, subtitles and brand placement must stay within the confirmed script; changing the film or script invalidates promo authorization.",
-    "exp.promoEmpty": "No promo clips yet."
+    "exp.promoEmpty": "No promo clips yet.",
+    "gen.videoTitle": "Redo a shot with a video model",
+    "gen.videoHint": "Pick one shot and send it to an enabled video model (Unicom / Volcengine Seedance / Vidu, tried in order); preview keeps confirmations, final redo invalidates film confirmation.",
+    "gen.videoPreview": "Preview with video",
+    "gen.videoFinal": "Final with video",
+    "gen.videoBusy": "Video model running…",
+    "gen.videoDone": "This shot was redone with the video model.",
+    "gen.videoFailed": "Video generation failed",
+    "gen.videoNeedPreview": "Confirm the preview before final video generation",
+    "gen.shotCol": "Shot",
+    "gen.statusCol": "Status",
+    "gen.routeCol": "Route",
+    "gen.engineCol": "Engine",
+    "gen.videoModelLine": "Video model candidates: {list}",
+    "gen.videoNoModel": "No usable video model. Configure a key and enable a video model in model management first."
   }
 }

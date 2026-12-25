@@ -1184,17 +1184,16 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
             return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
         except Exception as exc:  # noqa: BLE001
             return {"id": shot_id, "ok": False, "error": user_message(exc, "这一镜的实拍没有处理完成")}
+    kind = str(row.get("kind") or "promo")
+    brand = brand_from_payload(payload, str(row.get("name") or "")) if kind == "promo" else ""
+    black = is_black_shot(shot, kind)
+    still_path = None
+    still_model = ""
+    still_call = ""
+    still_name = ""
     try:
-        if route != "HyperFrames":
-            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线")
-        brand = brand_from_payload(payload, str(row.get("name") or "")) if row.get("kind") == "promo" else ""
-        kind = str(row.get("kind") or "promo")
-        visual = str(shot.get("visual") or "")
-        black = is_black_shot(shot, kind)
-        still_path = None
-        still_model = ""
-        still_call = ""
-        still_name = ""
+        if route not in {"HyperFrames", "AI 生图生视频"}:
+            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线，请改用 HyperFrames 或 AI 生视频")
         if not black:
             from pipeline.character3d import character_reference
 
@@ -1232,6 +1231,63 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
             still_model = still["model"]
             still_call = still["call_id"]
             still_name = str(Path(still["path"]).name)
+        if route == "AI 生图生视频":
+            try:
+                from pipeline.video import generate_shot_video_clip
+
+                video = generate_shot_video_clip(
+                    pid,
+                    shot,
+                    preview,
+                    shot_dir,
+                    still_path=Path(still_path) if still_path else None,
+                    seconds=seconds,
+                    width=width,
+                    height=height,
+                    fps=fps,
+                    output=output,
+                    payload=payload,
+                    kind=kind,
+                )
+                return {
+                    "id": shot_id,
+                    "ok": True,
+                    "file": str(output.relative_to(folder)).replace("\\", "/"),
+                    "info": {
+                        "route": "AI 生图生视频",
+                        "route_reason": "用户为这一镜指定 AI 生视频模型路线，先出首帧再交给视频模型",
+                        "engine": f"{video.get('provider')} {video.get('model')}",
+                        "video_model": video.get("model"),
+                        "video_call_id": video.get("call_id"),
+                        "image_model": still_model,
+                        "image_call_id": still_call,
+                        "still": still_name,
+                        "elapsed_ms": video.get("elapsed_ms"),
+                    },
+                }
+            except Exception as video_exc:  # noqa: BLE001
+                # 视频模型失败时保留已经做好的首帧，用首帧加缓慢推拉做成这一镜
+                fallback_note = f"生视频没有成功（{str(video_exc)[:120]}），已保留首帧做成缓慢推拉"
+                info = render_hyperframes_shot(
+                    output,
+                    title,
+                    subtitle,
+                    seconds,
+                    width,
+                    height,
+                    fps,
+                    preview,
+                    shot_index,
+                    still_path=still_path,
+                    plain=kind != "promo",
+                    kind=kind,
+                )
+                info["image_model"] = still_model
+                info["image_call_id"] = still_call
+                info["still"] = still_name
+                info["fallback"] = fallback_note
+                info["route"] = "HyperFrames"
+                return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
         info = render_hyperframes_shot(
             output,
             title,
@@ -1249,6 +1305,7 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
         info["image_model"] = still_model
         info["image_call_id"] = still_call
         info["still"] = still_name
+        info["route"] = "HyperFrames"
         return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
     except Exception as exc:  # noqa: BLE001
         return {"id": shot_id, "ok": False, "error": user_message(exc, "这个镜头没有做出画面")}
@@ -1362,9 +1419,11 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
                 error="",
                 route=info.get("route") or "HyperFrames",
                 engine=info.get("engine") or "HyperFrames 命令行",
-                fallback="",
+                fallback=info.get("fallback") or "",
                 image_model=info.get("image_model") or "",
                 image_call_id=info.get("image_call_id") or "",
+                video_model=info.get("video_model") or "",
+                video_call_id=info.get("video_call_id") or "",
             )
         else:
             mark(shot_id, status="失败", progress=100, error=sanitize_visible(result.get("error")) or "这个镜头没有做出画面")
@@ -1877,6 +1936,75 @@ def remake_noted_shots(pid: str) -> dict[str, Any]:
     bump_revision(payload)
     payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
     return _persist(row, payload, "film", "已重做指出的镜头，还要重新粗剪和校对")
+
+
+def generate_shot_video(pid: str, shot_id: str, mode: str = "") -> dict[str, Any]:
+    """用已配置的视频模型单独重做某一镜（试看或正式）。成片/预览确认会按规则作废。"""
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("剧本还没有确认，后面不能正式生成")
+    shots = [dict(item) for item in (payload.get("storyboard") or [])]
+    shot = next((item for item in shots if str(item.get("id")) == str(shot_id)), None)
+    if shot is None:
+        raise RuntimeError("找不到这个镜头")
+    preview = True if str(mode) == "preview" else (False if str(mode) == "final" else not bool(payload.get("preview_confirmed")))
+    if not preview and not payload.get("preview_confirmed"):
+        raise RuntimeError("预览还没有确认，不能正式生成")
+    folder = _dir(pid)
+    shot["force_route"] = "AI 生图生视频"
+    shot["route"] = "AI 生图生视频"
+    shot["route_reason"] = "用户为这一镜指定 AI 生视频模型路线，先出首帧再交给视频模型"
+    shot["backup_route"] = "首帧加缓慢推拉"
+    payload["storyboard"] = [shot if str(item.get("id")) == str(shot_id) else item for item in shots]
+    order = [str(item.get("id") or "") for item in shots]
+    shot_index = order.index(str(shot_id)) if str(shot_id) in order else 0
+    result = _render_one(pid, shot, preview, shot_index)
+    if not result.get("ok"):
+        raise RuntimeError(sanitize_visible(result.get("error")) or "这一镜没有用生视频模型做成")
+    info = result.get("info") or {}
+    payload.setdefault("shots", {})[str(shot_id)] = {
+        "status": "完成",
+        "progress": 100,
+        "file": result["file"],
+        "error": "",
+        "route": info.get("route") or "AI 生图生视频",
+        "engine": info.get("engine") or "",
+        "fallback": info.get("fallback") or "",
+        "image_model": info.get("image_model") or "",
+        "image_call_id": info.get("image_call_id") or "",
+        "video_model": info.get("video_model") or "",
+        "video_call_id": info.get("video_call_id") or "",
+    }
+    if preview:
+        payload["preview_confirmed"] = False
+        payload["preview_file"] = "preview.mp4"
+        payload["stopped"] = False
+        _reconcat_shots(pid, payload, payload["storyboard"], preview=True)
+        status, step = "待确认预览", "preview"
+    else:
+        payload["film_confirmed"] = False
+        payload["film_file"] = ""
+        payload["subtitles_burned"] = False
+        payload["proofread_done"] = False
+        payload["needs_recut"] = True
+        payload["needs_reproofread"] = True
+        from pipeline.jobs import bump_revision
+
+        bump_revision(payload)
+        _reconcat_shots(pid, payload, payload["storyboard"], preview=False)
+        status, step = "已用生视频重做镜头，请重新看成片并确认", "generate"
+    _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+    _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
+    log_op(project_id=pid, action="生视频重做镜头", reason=f"镜头 {shot_id} 用 {info.get('engine') or '视频模型'} 生成", target="画面生成台")
+    try:
+        from pipeline.workspace import _append_schedule
+
+        _append_schedule(pid, "生视频重做镜头", f"镜头 {shot_id} 用 {info.get('engine') or '视频模型'} 生成", "画面生成台")
+    except Exception:  # noqa: BLE001
+        pass
+    _persist(row, payload, step, status)
+    return project_view(pid)
 
 
 def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:

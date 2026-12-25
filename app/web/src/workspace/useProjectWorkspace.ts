@@ -657,6 +657,24 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     await loadWorkspace("storyboard");
   }
 
+  async function generateShotVideo(shotId: string, mode: "preview" | "final" = "preview") {
+    busy.value = true;
+    error.value = "";
+    try {
+      await api(`/api/projects/${projectId.value}/shots/${encodeURIComponent(shotId)}/video`, {
+        method: "POST",
+        body: JSON.stringify({ mode }),
+      });
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "生视频没有成功";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+    await load(true);
+    await loadWorkspace("generate");
+  }
+
   async function setFilmVersion(version: string) {
     await api(`/api/projects/${projectId.value}/film-version`, {
       method: "POST",
@@ -862,6 +880,7 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     normalizeLoudness,
     analyzeNovel,
     uploadShotLive,
+    generateShotVideo,
     setFilmVersion,
     createNextSeason,
     applyArtStyle,

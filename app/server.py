@@ -116,6 +116,10 @@ class ProviderIn(BaseModel):
     enabled: bool | None = None
 
 
+class ShotVideoIn(BaseModel):
+    mode: str = ""
+
+
 class PromoClipIn(BaseModel):
     label: str = "预告片"
     start: float = 0.0
@@ -1705,6 +1709,11 @@ def preview(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/confirm-preview")
 def confirm_preview(pid: str) -> dict[str, Any]:
     return _run(proj.confirm_preview, pid)
+
+
+@app.post("/api/projects/{pid}/shots/{shot_id}/video")
+def project_shot_video(pid: str, shot_id: str, body: ShotVideoIn) -> dict[str, Any]:
+    return _run(proj.generate_shot_video, pid, shot_id, body.mode)
 
 
 @app.post("/api/projects/{pid}/generate")

@@ -107,6 +107,12 @@ def main() -> int:
     check("宣发预告片/切片接口已注册", (ROOT / "pipeline" / "promo.py").is_file() and "/api/projects/{pid}/promo-clips" in server_src)
     check("宣发片段记录随成片确认作废", "成片确认作废时，宣发确认同时作废" in read("pipeline/project.py"))
 
+    video_src = read("pipeline/video.py")
+    dispatch_src = read("pipeline/dispatch.py")
+    project_src = read("pipeline/project.py")
+    check("AI 生视频模块与三家服务商适配存在", all(t in video_src for t in ("unicom", "volcengine", "vidu", "generate_shot_video_clip")))
+    check("单镜头可强制指定生视频路线", "force_route" in dispatch_src and "force_route" in project_src and "generate_shot_video" in project_src)
+
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
         path = ROOT / rel

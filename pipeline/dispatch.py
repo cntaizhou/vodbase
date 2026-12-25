@@ -38,8 +38,16 @@ def assign_route(shot: dict[str, Any], project: dict[str, Any]) -> dict[str, Any
     else:
         route, reason, backup = "AI 生图生视频", "其他作品未命中规则时的默认路线", "首帧加缓慢推拉"
 
+    # 用户在某一镜显式指定路线时，只改这一镜；其他镜头仍按上面的默认规则。
+    if shot.get("force_route"):
+        forced = str(shot.get("force_route") or "").strip()
+        route = forced
+        reason = f"用户为这一镜指定 {forced} 路线"
+        backup = "首帧加缓慢推拉" if forced in {"AI 生图生视频", "Lemo-Opuscar", "Cinetic"} else "HyperFrames"
+        if forced == "AI 生图生视频":
+            reason = "用户为这一镜指定 AI 生视频模型路线，先出首帧再交给视频模型"
     # 宣传广告和微短剧这一期都用已接通的出图加包装路线做出画面，不把未跑通的视频路线标成已用上。
-    if work in {"promo", "drama", "graphic", "social"} and route != "已有素材":
+    if work in {"promo", "drama", "graphic", "social"} and route != "已有素材" and not shot.get("force_route"):
         if route != PHASE1_PICTURE_ROUTE:
             reason = f"这一期画面先出静帧再包装。原调度指向 {route}，本镜头改由已接通路线做出画面"
         route = PHASE1_PICTURE_ROUTE
