@@ -148,6 +148,15 @@
       <p class="muted">{{ keyMessage }}</p>
     </section>
     <section class="card">
+      <h2>{{ t("settings.serviceTitle") }}</h2>
+      <p class="muted">{{ t("settings.serviceHint") }}</p>
+      <div class="row" style="margin-top: 8px">
+        <button class="secondary" type="button" :disabled="serviceBusy" @click="restartService">{{ t("settings.serviceRestart") }}</button>
+        <button class="secondary" type="button" :disabled="serviceBusy" @click="stopService">{{ t("settings.serviceStop") }}</button>
+      </div>
+      <p class="muted">{{ serviceMessage }}</p>
+    </section>
+    <section class="card">
       <h2>{{ t("settings.diskTitle") }}</h2>
       <p>{{ t("settings.diskFree", { n: diskFree }) }}</p>
       <p class="muted">{{ diskSuggest }}</p>
@@ -211,6 +220,8 @@ const keyMessage = ref("");
 const diskFree = ref(0);
 const diskSuggest = ref("");
 const cleanupMessage = ref("");
+const serviceBusy = ref(false);
+const serviceMessage = ref("");
 const watermarks = ref<{ id: string; name: string; kind: string; text?: string }[]>([]);
 const selected = ref("");
 const textName = ref("");
@@ -463,6 +474,32 @@ async function regenKey() {
   agentMasked.value = data.key_masked || "";
   agentAccount.value = data.account || agentAccount.value;
   keyMessage.value = t("settings.agentRegenDone");
+}
+
+async function stopService() {
+  if (!window.confirm(t("settings.serviceStopConfirm"))) return;
+  serviceBusy.value = true;
+  try {
+    const data = await api<{ note?: string }>("/api/settings/stop-service", { method: "POST" });
+    serviceMessage.value = data.note || t("settings.serviceStopped");
+  } catch (err) {
+    serviceMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    serviceBusy.value = false;
+  }
+}
+
+async function restartService() {
+  if (!window.confirm(t("settings.serviceRestartConfirm"))) return;
+  serviceBusy.value = true;
+  try {
+    const data = await api<{ note?: string }>("/api/settings/restart-service", { method: "POST" });
+    serviceMessage.value = data.note || t("settings.serviceRestarting");
+  } catch (err) {
+    serviceMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    serviceBusy.value = false;
+  }
 }
 
 async function cleanup() {

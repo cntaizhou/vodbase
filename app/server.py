@@ -1843,6 +1843,22 @@ def cleanup_temp_files() -> dict[str, Any]:
     return cleanup_temp()
 
 
+@app.post("/api/settings/stop-service")
+def stop_local_service() -> dict[str, Any]:
+    from pipeline import backup as backup_lib
+
+    backup_lib._spawn_helper("stop", [], delay=1.2)
+    return {"scheduled": True, "note": "本机服务即将停止。需要时重新双击 start.bat 或在设置页重启；作品和配置都还在。"}
+
+
+@app.post("/api/settings/restart-service")
+def restart_local_service() -> dict[str, Any]:
+    from pipeline import backup as backup_lib
+
+    backup_lib._spawn_helper("restart", [], delay=1.2)
+    return {"scheduled": True, "note": "本机服务正在重启，请稍等片刻刷新页面。"}
+
+
 @app.get("/api/ops")
 def ops(project_id: str = "", action: str = "", limit: int = 40, offset: int = 0) -> dict[str, Any]:
     from app.db import count_ops

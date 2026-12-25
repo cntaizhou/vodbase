@@ -15,14 +15,14 @@
       <p v-if="!canEnter" class="muted">{{ t("create.later") }}</p>
       <label>{{ t("create.name") }}</label>
       <input v-model="name" :placeholder="t('create.namePh')" />
-      <label>输入方式</label>
+      <label>{{ t("create.inputMode") }}</label>
       <select v-model="inputMode">
-        <option value="idea">写一个想法</option>
-        <option value="novel">导入小说（.txt / .md / .docx，长篇小说分章读取）</option>
-        <option value="script">导入现成剧本或文案</option>
-        <option v-if="typeId === 'promo'" value="brief">从客户简报开始</option>
+        <option value="idea">{{ t("create.modeIdea") }}</option>
+        <option value="novel">{{ t("create.modeNovel") }}</option>
+        <option value="script">{{ t("create.modeScript") }}</option>
+        <option v-if="typeId === 'promo'" value="brief">{{ t("create.modeBrief") }}</option>
       </select>
-      <p v-if="inputMode === 'script'" class="muted">导入的稿没确认前，后面不能正式生成。系统可以按你的要求改这一份稿，不丢掉重写成另一套。</p>
+      <p v-if="inputMode === 'script'" class="muted">{{ t("create.scriptHint") }}</p>
 
       <div v-if="inputMode === 'idea'">
         <label>{{ t("create.idea") }}</label>
@@ -30,11 +30,11 @@
       </div>
 
       <div v-if="inputMode === 'novel'">
-        <label>导入小说文件</label>
+        <label>{{ t("create.novelFile") }}</label>
         <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
         <div v-if="chapters.length">
-          <p class="muted">已按章节切分：共 {{ chapters.length }} 章，点选一章读取。</p>
+          <p class="muted">{{ t("create.novelChapters", { n: chapters.length }) }}</p>
           <div class="row" style="max-height: 180px; overflow: auto">
             <button
               v-for="item in chapters"
@@ -43,7 +43,7 @@
               :class="item.index === chapterIndex ? '' : 'secondary'"
               @click="pickChapter(item.index)"
             >
-              {{ item.title }}（{{ item.chars }} 字）
+              {{ item.title }} ({{ item.chars }} chars)
             </button>
           </div>
         </div>
@@ -52,71 +52,71 @@
       </div>
 
       <div v-if="inputMode === 'script'">
-        <label>导入现成剧本或文案（可直接上传，也可粘贴）</label>
+        <label>{{ t("create.scriptLabel") }}</label>
         <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
-        <textarea v-model="importedScript" rows="8" placeholder="粘贴现成剧本或文案，或上传 .txt / .md / .docx"></textarea>
+        <textarea v-model="importedScript" rows="8" :placeholder="t('create.scriptPh')"></textarea>
       </div>
 
       <div v-if="inputMode === 'brief'">
-        <label>客户简报（产品、约束、必须出现和不能出现的表述）</label>
+        <label>{{ t("create.briefLabel") }}</label>
         <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
-        <textarea v-model="clientBrief" rows="6" placeholder="粘贴或上传客户简报"></textarea>
-        <label>补充想法（可不填）</label>
+        <textarea v-model="clientBrief" rows="6" :placeholder="t('create.briefPh')"></textarea>
+        <label>{{ t("create.moreIdea") }}</label>
         <textarea v-model="idea" rows="2"></textarea>
       </div>
 
       <template v-if="typeId === 'drama' && subtype === '电影'">
-        <label>场次数（不填默认 1 场；电影按场次推进，全部确认后先合成整片）</label>
-        <input v-model="scenes" type="number" min="1" max="60" placeholder="默认 1" />
+        <label>{{ t("create.scenesLabel") }}</label>
+        <input v-model="scenes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
       </template>
       <template v-if="(typeId === 'drama' && subtype !== '电影') || typeId === 'anime'">
-        <label>集数（不填默认 1 集；按集推进，先完成当前一集再进入下一集）</label>
-        <input v-model="episodes" type="number" min="1" max="60" placeholder="默认 1" />
+        <label>{{ t("create.episodesLabel") }}</label>
+        <input v-model="episodes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
       </template>
       <template v-if="typeId === 'graphic'">
-        <label>{{ subtype === "连环画" ? "页数（不填默认 1 页；按页推进）" : "张数（不填默认 1 张）" }}</label>
-        <input v-model="pages" type="number" min="1" max="60" placeholder="默认 1" />
-        <h3>印刷尺寸和出血（可不填）</h3>
-        <p class="muted">要印刷成册时填写，单位毫米。没填写时不导出印刷 PDF，也不编造毫米数。</p>
+        <label>{{ subtype === "连环画" ? t("create.pagesLabel") : t("create.sheetsLabel") }}</label>
+        <input v-model="pages" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+        <h3>{{ t("create.printTitle") }}</h3>
+        <p class="muted">{{ t("create.printHint") }}</p>
         <div class="row">
           <div>
-            <label>宽（毫米）</label>
-            <input v-model="printWidth" type="number" min="0.1" step="0.1" placeholder="可不填" />
+            <label>{{ t("create.widthMm") }}</label>
+            <input v-model="printWidth" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" />
           </div>
           <div>
-            <label>高（毫米）</label>
-            <input v-model="printHeight" type="number" min="0.1" step="0.1" placeholder="可不填" />
+            <label>{{ t("create.heightMm") }}</label>
+            <input v-model="printHeight" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" />
           </div>
           <div>
-            <label>出血（毫米）</label>
-            <input v-model="printBleed" type="number" min="0" step="0.1" placeholder="可不填" />
+            <label>{{ t("create.bleedMm") }}</label>
+            <input v-model="printBleed" type="number" min="0" step="0.1" :placeholder="t('exp.optional')" />
           </div>
         </div>
       </template>
       <template v-if="typeId === 'drama' || typeId === 'anime'">
-        <h3>品牌植入（可不填）</h3>
-        <p class="muted">不填写就不植入。植入不破坏人物动机和情节，同一场只放一处主要露出，剧情作品默认不接品牌片尾和行动号召。</p>
+        <h3>{{ t("create.placementTitle") }}</h3>
+        <p class="muted">{{ t("create.placementHint") }}</p>
         <label class="row">
           <input v-model="placement.enabled" type="checkbox" style="width: auto" />
-          要安排品牌植入
+          {{ t("create.placementEnable") }}
         </label>
         <div v-if="placement.enabled">
-          <label>品牌名</label>
-          <input v-model="placement.brand" placeholder="例如：某某茶业" />
-          <label>产品或服务</label>
-          <input v-model="placement.product" placeholder="例如：湖畔清茶" />
-          <label>允许露出的方式</label>
-          <input v-model="placement.allowed" placeholder="例如：只在道具和一句剧情对白里出现" />
-          <label>必须出现的名称或原句</label>
-          <input v-model="placement.required_text" placeholder="可不填" />
-          <label>不能出现的表述或画面</label>
-          <input v-model="placement.forbidden" placeholder="例如：不能念卖点、不能出现功效承诺" />
-          <label>希望落在哪一场或哪一集</label>
-          <input v-model="placement.target" placeholder="例如：第 2 场 / 第 1 集" />
-          <label>备注</label>
-          <input v-model="placement.note" placeholder="可不填" />
+          <label>{{ t("create.placementBrand") }}</label>
+          <input v-model="placement.brand" :placeholder="t('create.placementBrandPh')" />
+          <label>{{ t("create.placementProduct") }}</label>
+          <input v-model="placement.product" :placeholder="t('create.placementProductPh')" />
+          <label>{{ t("create.placementAllowed") }}</label>
+          <input v-model="placement.allowed" :placeholder="t('create.placementAllowedPh')" />
+          <label>{{ t("create.placementRequired") }}</label>
+          <input v-model="placement.required_text" :placeholder="t('exp.optional')" />
+          <label>{{ t("create.placementForbidden") }}</label>
+          <input v-model="placement.forbidden" :placeholder="t('create.placementForbiddenPh')" />
+          <label>{{ t("create.placementTarget") }}</label>
+          <input v-model="placement.target" :placeholder="t('create.placementTargetPh')" />
+          <label>{{ t("create.placementNote") }}</label>
+          <input v-model="placement.note" :placeholder="t('exp.optional')" />
         </div>
       </template>
       <label>{{ t("create.duration") }}</label>
@@ -256,27 +256,27 @@ async function onTextFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
-  fileNote.value = "正在读取 " + file.name + "…";
+  fileNote.value = t("create.reading", { name: file.name });
   const body = new FormData();
   body.append("file", file);
   try {
     const res = await fetch("/api/intake/extract", { method: "POST", body });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(String(data.detail || "文件读不出来"));
+    if (!res.ok) throw new Error(String(data.detail || t("create.unreadable")));
     const text = String(data.chapters?.[0]?.text || data.preview || "");
     if (inputMode.value === "novel") {
       chapters.value = data.chapters || [];
       pickChapter(0);
-      fileNote.value = `已读取 ${data.filename}：${data.chars} 字，共 ${data.chapter_count} 章。`;
+      fileNote.value = t("create.novelChapters", { n: data.chapter_count }) + ` (${data.filename}, ${data.chars} chars)`;
     } else if (inputMode.value === "brief") {
       clientBrief.value = data.preview || text;
-      fileNote.value = `已读取 ${data.filename}：${data.chars} 字（如较长请确认内容完整后再补充粘贴）。`;
+      fileNote.value = `${data.filename}: ${data.chars} chars`;
     } else {
       importedScript.value = text;
-      fileNote.value = `已读取 ${data.filename}：${data.chars} 字，确认前不会正式生成。`;
+      fileNote.value = `${data.filename}: ${data.chars} chars`;
     }
   } catch (err) {
-    fileNote.value = err instanceof Error ? err.message : "文件读不出来";
+    fileNote.value = err instanceof Error ? err.message : t("create.unreadable");
   } finally {
     input.value = "";
   }
@@ -307,10 +307,10 @@ async function submit() {
   busy.value = true;
   try {
     if (inputMode.value === "script" && !importedScript.value.trim()) {
-      throw new Error("请先导入或粘贴现成剧本、文案");
+      throw new Error(t("create.needScript"));
     }
     if (inputMode.value === "brief" && !clientBrief.value.trim()) {
-      throw new Error("请先填写或上传客户简报");
+      throw new Error(t("create.needBrief"));
     }
     const printSpec: Record<string, number | null> = {};
     if (typeId.value === "graphic") {
@@ -318,7 +318,7 @@ async function submit() {
       if (printHeight.value !== "") printSpec.height_mm = Number(printHeight.value);
       if (printBleed.value !== "") printSpec.bleed_mm = Number(printBleed.value);
       if ((printSpec.width_mm == null) !== (printSpec.height_mm == null)) {
-        throw new Error("印刷尺寸的宽和高要一起填写");
+        throw new Error(t("create.printPair"));
       }
     }
     const placementBody =

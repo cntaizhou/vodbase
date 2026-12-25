@@ -72,7 +72,9 @@ def stop_service() -> dict[str, Any]:
         return {"stopped": False, "pid": pid, "note": "服务没有在运行，或备份由当前服务外的进程执行。"}
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=20)
+            # 只结束服务进程本身，不结束进程树：延迟执行的备份/恢复/重启助手是它的子进程，
+            # 用 /T 会把助手自己一起杀掉，导致停服后无法继续打包或重启。
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=20)
         else:
             os.kill(pid, 15)
     except Exception as exc:  # noqa: BLE001
@@ -338,6 +340,8 @@ def main(argv: list[str] | None = None) -> int:
     restore.add_argument("name")
     restore.add_argument("--restart", action="store_true")
     restore.add_argument("--delay", type=float, default=0.0)
+    sub.add_parser("stop").add_argument("--delay", type=float, default=0.0)
+    sub.add_parser("restart").add_argument("--delay", type=float, default=0.0)
     args = parser.parse_args(argv)
     if args.delay > 0:
         time.sleep(args.delay)
@@ -346,6 +350,12 @@ def main(argv: list[str] | None = None) -> int:
             result = create_backup(note=args.note, restart=args.restart) if args.delay <= 0 else _helper_create(args.note, args.restart)
         elif args.cmd == "restore":
             result = restore_backup(args.name, restart=args.restart, delay=0.0)
+        elif args.cmd == "stop":
+            result = {"ok": True, **stop_service(), "note": "本机服务已停止。需要时重新运行 start.bat。"}
+        elif args.cmd == "restart":
+            stopped = stop_service()
+            started = start_service()
+            result = {"ok": True, "stop": stopped, "restart": started, "note": "本机服务已重启。"}
         else:
             result = {"ok": False, "error": "未知命令"}
         _log_helper(result)

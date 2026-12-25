@@ -1,27 +1,27 @@
 <template>
   <main class="page">
     <section class="card">
-      <h1>资产库</h1>
-      <p class="muted">保存和上传可复用的品牌标识、品牌主色、字体，以及角色、场景、道具、服装、音乐等素材。素材按账号保存，可按客户区分，避免客户素材串用。已有 <code>library/characters</code> 和 <code>library/voices</code> 以只读方式列出。</p>
+      <h1>{{ t("assetLib.title") }}</h1>
+      <p class="muted">{{ t("assetLib.lead") }}</p>
       <div class="row">
         <select v-model="category" style="max-width: 160px">
-          <option value="">全部分区</option>
-          <option value="brand">品牌元素</option>
-          <option value="material">素材</option>
+          <option value="">{{ t("assetLib.allSections") }}</option>
+          <option value="brand">{{ t("assetLib.brand") }}</option>
+          <option value="material">{{ t("assetLib.material") }}</option>
         </select>
         <select v-model="kind" style="max-width: 160px">
-          <option value="">全部类型</option>
+          <option value="">{{ t("assetLib.allKinds") }}</option>
           <option v-for="item in kindOptions" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
         <select v-model="client" style="max-width: 200px">
-          <option value="">全部客户</option>
+          <option value="">{{ t("assetLib.allClients") }}</option>
           <option v-for="item in groupNames" :key="item" :value="item">{{ item }}</option>
         </select>
-        <input v-model="query" placeholder="搜索名称、标签或说明" style="max-width: 220px" />
-        <button class="secondary" type="button" @click="load">刷新</button>
+        <input v-model="query" :placeholder="t('assetLib.searchPh')" style="max-width: 220px" />
+        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
-      <div v-if="!items.length" class="muted">还没有资产。</div>
+      <div v-if="!items.length" class="muted">{{ t("assetLib.empty") }}</div>
       <div class="style-grid">
         <article v-for="item in items" :key="item.id" class="style-card">
           <template v-if="item.url && isImage(item.url)">
@@ -38,7 +38,7 @@
           </template>
           <div class="row" style="justify-content: space-between">
             <strong>{{ item.name }}</strong>
-            <span class="muted">{{ item.category_label }}<span v-if="item.client"> · {{ item.client }}</span><span v-if="item.readonly"> · 只读</span></span>
+            <span class="muted">{{ item.category_label }}<span v-if="item.client"> · {{ item.client }}</span><span v-if="item.readonly"> · {{ t("assetLib.readonly") }}</span></span>
           </div>
           <div v-if="item.value && !item.value.startsWith('#')" class="muted">{{ item.value }}</div>
           <div v-if="item.note" class="muted">{{ item.note }}</div>
@@ -46,54 +46,54 @@
             <span v-for="t in item.tags || []" :key="t" class="status-pill">{{ t }}</span>
           </div>
           <div v-if="!item.readonly" class="row" style="margin-top: 8px">
-            <button class="secondary" type="button" @click="remove(item.id)">删掉</button>
+            <button class="secondary" type="button" @click="remove(item.id)">{{ t("common.delete") }}</button>
           </div>
         </article>
       </div>
     </section>
 
     <section class="card">
-      <h2>添加资产</h2>
+      <h2>{{ t("assetLib.addTitle") }}</h2>
       <div class="row">
         <div>
-          <label>分区</label>
+          <label>{{ t("assetLib.section") }}</label>
           <select v-model="form.category">
-            <option value="brand">品牌元素</option>
-            <option value="material">素材</option>
+            <option value="brand">{{ t("assetLib.brand") }}</option>
+            <option value="material">{{ t("assetLib.material") }}</option>
           </select>
         </div>
         <div>
-          <label>类型</label>
+          <label>{{ t("assetLib.kind") }}</label>
           <select v-model="form.kind">
             <option v-for="item in formKinds" :key="item.id" :value="item.id">{{ item.name }}</option>
           </select>
         </div>
         <div style="flex: 1; min-width: 180px">
-          <label>名称</label>
-          <input v-model="form.name" placeholder="例如：品牌主色 / 主角立绘 / 宣传片配乐" />
+          <label>{{ t("assetLib.name") }}</label>
+          <input v-model="form.name" :placeholder="t('assetLib.namePh')" />
         </div>
       </div>
       <div class="row">
         <div style="flex: 1; min-width: 180px">
-          <label>所属客户（可不填）</label>
-          <input v-model="form.client" placeholder="例如：某某茶业" />
+          <label>{{ t("assetLib.client") }}</label>
+          <input v-model="form.client" :placeholder="t('assetLib.clientPh')" />
         </div>
         <div style="flex: 1; min-width: 180px">
-          <label>标签（逗号分隔）</label>
-          <input v-model="form.tags" placeholder="例如：主色，品牌" />
+          <label>{{ t("assetLib.tags") }}</label>
+          <input v-model="form.tags" :placeholder="t('assetLib.tagsPh')" />
         </div>
       </div>
-      <label v-if="form.kind === 'color'">品牌主色（#RRGGBB）</label>
+      <label v-if="form.kind === 'color'">{{ t("assetLib.color") }}</label>
       <input v-if="form.kind === 'color'" v-model="form.value" placeholder="#1f4d3a" />
-      <label v-else-if="form.kind === 'font' || form.kind === 'logo'">说明（可不填）</label>
-      <input v-else-if="form.category === 'material'" v-model="form.value" placeholder="素材说明（文本）或导入来源作品编号" />
-      <label>上传文件（标识、字体、角色/场景/道具/服装图片、音乐音频）</label>
+      <label v-else-if="form.kind === 'font' || form.kind === 'logo'">{{ t("assetLib.noteOptional") }}</label>
+      <input v-else-if="form.category === 'material'" v-model="form.value" :placeholder="t('assetLib.valuePh')" />
+      <label>{{ t("assetLib.fileLabel") }}</label>
       <input type="file" accept="image/*,audio/*,.ttf,.otf,.woff,.woff2,.svg" @change="onFile" />
-      <p v-if="fileName" class="muted">已选文件：{{ fileName }}</p>
-      <label>备注</label>
-      <input v-model="form.note" placeholder="可不填" />
+      <p v-if="fileName" class="muted">{{ t("assetLib.filePicked", { name: fileName }) }}</p>
+      <label>{{ t("assetLib.note") }}</label>
+      <input v-model="form.note" :placeholder="t('exp.optional')" />
       <div class="row" style="margin-top: 10px">
-        <button type="button" :disabled="busy" @click="add">{{ busy ? "保存中…" : "保存到资产库" }}</button>
+        <button type="button" :disabled="busy" @click="add">{{ busy ? t("common.saving") : t("assetLib.save") }}</button>
       </div>
       <p v-if="formNote" class="muted">{{ formNote }}</p>
     </section>
@@ -101,18 +101,18 @@
     <ArtStyleLibrary />
 
     <section class="card" v-if="sources.length">
-      <h2>从作品导入</h2>
-      <p class="muted">把已有作品里的定妆图、三维参考图、分镜静帧或提示词资产存成可复用素材，和 library/、定妆、三维图打通。</p>
+      <h2>{{ t("assetLib.importTitle") }}</h2>
+      <p class="muted">{{ t("assetLib.importHint") }}</p>
       <div class="row">
         <select v-model="sourceProject" style="max-width: 260px" @change="loadSources">
-          <option value="">先选一部作品</option>
+          <option value="">{{ t("assetLib.pickProject") }}</option>
           <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
         <select v-model="sourceItem" style="max-width: 300px">
-          <option value="">选择要导入的资产</option>
+          <option value="">{{ t("assetLib.pickAsset") }}</option>
           <option v-for="item in sources" :key="item.source" :value="item.source">{{ item.name }}</option>
         </select>
-        <button class="secondary" type="button" :disabled="busy || !sourceProject || !sourceItem" @click="importSource">存入资产库</button>
+        <button class="secondary" type="button" :disabled="busy || !sourceProject || !sourceItem" @click="importSource">{{ t("assetLib.importBtn") }}</button>
       </div>
       <p v-if="sourceNote" class="muted">{{ sourceNote }}</p>
     </section>
@@ -122,6 +122,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api } from "../api/client";
+import { t } from "../i18n";
 import ArtStyleLibrary from "../components/stations/ArtStyleLibrary.vue";
 
 type LibItem = {
@@ -158,16 +159,16 @@ const sourceNote = ref("");
 
 const kinds = {
   brand: [
-    { id: "logo", name: "品牌标识" },
-    { id: "color", name: "品牌主色" },
-    { id: "font", name: "字体" },
+    { id: "logo", name: t("assetLib.kind.logo") },
+    { id: "color", name: t("assetLib.kind.color") },
+    { id: "font", name: t("assetLib.kind.font") },
   ],
   material: [
-    { id: "character", name: "角色" },
-    { id: "scene", name: "场景" },
-    { id: "prop", name: "道具" },
-    { id: "costume", name: "服装" },
-    { id: "music", name: "音乐" },
+    { id: "character", name: t("assetLib.kind.character") },
+    { id: "scene", name: t("assetLib.kind.scene") },
+    { id: "prop", name: t("assetLib.kind.prop") },
+    { id: "costume", name: t("assetLib.kind.costume") },
+    { id: "music", name: t("assetLib.kind.music") },
   ],
 } as const;
 
@@ -248,7 +249,7 @@ async function add() {
         data: fileData.value,
       }),
     });
-    formNote.value = "已保存到资产库。";
+    formNote.value = t("assetLib.saved");
     form.name = "";
     form.value = "";
     form.tags = "";
@@ -257,19 +258,19 @@ async function add() {
     fileData.value = "";
     await load();
   } catch (err) {
-    formNote.value = err instanceof Error ? err.message : "资产没有保存";
+    formNote.value = err instanceof Error ? err.message : t("assetLib.saveFailed");
   } finally {
     busy.value = false;
   }
 }
 
 async function remove(id: string) {
-  if (!window.confirm("从资产库删掉这个素材？")) return;
+  if (!window.confirm(t("assetLib.deleteConfirm"))) return;
   try {
     await api(`/api/asset-library/${id}`, { method: "DELETE" });
     await load();
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "资产没有删除";
+    note.value = err instanceof Error ? err.message : t("assetLib.deleteFailed");
   }
 }
 
@@ -300,10 +301,10 @@ async function importSource() {
         tags: ["来自作品"],
       }),
     });
-    sourceNote.value = "已存入资产库。";
+    sourceNote.value = t("assetLib.imported");
     await load();
   } catch (err) {
-    sourceNote.value = err instanceof Error ? err.message : "没有导入资产库";
+    sourceNote.value = err instanceof Error ? err.message : t("assetLib.importFailed");
   } finally {
     busy.value = false;
   }
