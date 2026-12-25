@@ -29,6 +29,11 @@ services:
       NEXT_PUBLIC_UPLOAD_DIRECTORY: "/uploads"
       API_LIMIT: "30"
       NX_ADD_PLUGINS: "false"
+      # Google / YouTube / Google Business Profile（留空则不启用对应 Google 能力；在 runtime/postiz/.env 填写）
+      YOUTUBE_CLIENT_ID: "${YOUTUBE_CLIENT_ID:-}"
+      YOUTUBE_CLIENT_SECRET: "${YOUTUBE_CLIENT_SECRET:-}"
+      GOOGLE_GMB_CLIENT_ID: "${GOOGLE_GMB_CLIENT_ID:-}"
+      GOOGLE_GMB_CLIENT_SECRET: "${GOOGLE_GMB_CLIENT_SECRET:-}"
     volumes:
       - ../../runtime/postiz/config:/config
       - ../../runtime/postiz/uploads:/uploads
