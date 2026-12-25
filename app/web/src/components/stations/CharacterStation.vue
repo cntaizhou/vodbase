@@ -44,6 +44,14 @@
         <t-button theme="primary" variant="base" @click="ws.confirmBody" :disabled="ws.busy.value">{{ t("char.confirmBody") }}</t-button>
       </div>
     </div>
+    <div style="margin-top: 12px">
+      <div class="muted">{{ t("char.modelUpload") }}</div>
+      <p class="muted" style="font-size: 12px">{{ t("char.modelUploadHint") }}</p>
+      <div class="row" style="margin-bottom: 8px">
+        <input type="file" accept=".glb,.gltf" :disabled="modelBusy" @change="onModelFile" style="max-width: 280px" />
+        <span v-if="modelNote" class="muted">{{ modelNote }}</span>
+      </div>
+    </div>
     <div v-if="ws.files.value.character_model" style="margin-top: 12px">
       <div class="muted">{{ t("char.preview3d") }}</div>
       <p class="muted" style="font-size: 12px">{{ t("char.preview3dHint") }}</p>
@@ -103,6 +111,24 @@ const lookNote = ref("");
 const lineBusy = ref(false);
 const lineNote = ref("");
 const compressNote = ref("");
+const modelBusy = ref(false);
+const modelNote = ref("");
+async function onModelFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  modelBusy.value = true;
+  modelNote.value = "";
+  try {
+    await ws.uploadCharacterModel(file);
+    modelNote.value = t("char.modelUploaded");
+  } catch (err) {
+    modelNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    modelBusy.value = false;
+    input.value = "";
+  }
+}
 const vrmBusy = ref(false);
 const vrmNote = ref("");
 

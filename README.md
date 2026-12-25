@@ -224,3 +224,4 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 ## 迁移
 
 先停止服务，再复制整个 `D:\github\vodbase`。作品、配置和密钥都在这个目录里。
+| Lemo-Opuscar | https://github.com/lemomo-ai/lemo-opuscar | 代码 MIT；风格文档 CC BY-NC 4.0 | 99 种影片风格（15 类） | 风格化动画与创意镜头 | 仅用风格名称/分类元数据，按分类配色做法由千幕自写 Skia 渲染 | 不复制风格文档与演示素材；上游完整 Node 渲染器未接入 | `references/lemo-opuscar/catalog.json` + `pipeline/lemo.py` |

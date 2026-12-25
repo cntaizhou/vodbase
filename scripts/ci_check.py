@@ -130,6 +130,10 @@ def main() -> int:
     check("ReelCue 自动配乐音效模块", (ROOT / "pipeline" / "reelcue.py").is_file() and "auto_duck" in read("pipeline/voice.py"))
     check("Cinetic 文字动效渲染模块", (ROOT / "pipeline" / "cinetic.py").is_file() and "render_text_motion_clip" in read("pipeline/cinetic.py"))
 
+    check("Lemo-Opuscar 风格目录与渲染模块", (ROOT / "references" / "lemo-opuscar" / "catalog.json").is_file() and (ROOT / "pipeline" / "lemo.py").is_file())
+    check("本机合成配乐与连环画整页模块", (ROOT / "pipeline" / "bgm_gen.py").is_file() and (ROOT / "pipeline" / "comic_page.py").is_file())
+    check("GLB/VRM 上传接口已注册", "/character-model" in server_src and "/character-vrm" in server_src)
+
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
         path = ROOT / rel

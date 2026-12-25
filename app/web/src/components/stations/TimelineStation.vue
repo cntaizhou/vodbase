@@ -73,6 +73,23 @@
         </div>
         <p v-if="reelcueNote" class="muted">{{ reelcueNote }}</p>
       </div>
+      <div class="cue-row" style="margin-bottom: 10px">
+        <strong>{{ t("tl.bgmSynthTitle") }}</strong>
+        <p class="muted" style="font-size: 12px">{{ t("tl.bgmSynthHint") }}</p>
+        <div class="row" style="align-items: flex-end">
+          <div>
+            <label style="margin-top: 0">{{ t("tl.bgmMood") }}</label>
+            <t-select v-model="bgmMood" style="width: 140px">
+              <t-option value="calm">{{ t("tl.bgmMood.calm") }}</t-option>
+              <t-option value="warm">{{ t("tl.bgmMood.warm") }}</t-option>
+              <t-option value="bright">{{ t("tl.bgmMood.bright") }}</t-option>
+              <t-option value="tense">{{ t("tl.bgmMood.tense") }}</t-option>
+            </t-select>
+          </div>
+          <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value || bgmBusy" @click="runBgmSynth">{{ bgmBusy ? t("common.loading") : t("tl.bgmGenerate") }}</t-button>
+        </div>
+        <p v-if="bgmNote" class="muted">{{ bgmNote }}</p>
+      </div>
       <h3>{{ t("tl.bgm") }}</h3>
       <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'bgm')" />
       <p v-if="!bgmAssets.length" class="muted">{{ t("tl.bgmEmpty") }}</p>
@@ -154,6 +171,9 @@ type DraftShot = { id: string; duration: number; visual: string };
 type AudioAsset = { kind: string; name: string; folder: string; file: string; seconds: number; url: string };
 
 const audioBusy = ref(false);
+const bgmBusy = ref(false);
+const bgmMood = ref("calm");
+const bgmNote = ref("");
 const reelcueBusy = ref(false);
 const reelcueNote = ref("");
 const reelcueStats = ref("");
@@ -193,6 +213,20 @@ function readAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error(t("tl.audioUnreadable")));
     reader.readAsDataURL(file);
   });
+}
+
+async function runBgmSynth() {
+  bgmBusy.value = true;
+  bgmNote.value = "";
+  try {
+    const result = await ws.generateBgm(bgmMood.value);
+    const data = result as { name?: string; seconds?: number; mood_label?: string };
+    bgmNote.value = t("tl.bgmGenerated", { name: data.name || "", n: Math.round(data.seconds || 0), mood: data.mood_label || bgmMood.value });
+  } catch (err) {
+    bgmNote.value = err instanceof Error ? err.message : t("tl.bgmGenerateFailed");
+  } finally {
+    bgmBusy.value = false;
+  }
 }
 
 async function runReelcue() {

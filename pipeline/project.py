@@ -1192,8 +1192,50 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     still_call = ""
     still_name = ""
     try:
-        if route not in {"HyperFrames", "AI 生图生视频", "Cinetic"}:
-            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线，请改用 HyperFrames、AI 生视频或 Cinetic 文字动效")
+        if route not in {"HyperFrames", "AI 生图生视频", "Cinetic", "Lemo-Opuscar"}:
+            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线，请改用 HyperFrames、AI 生视频、Cinetic 文字动效或 Lemo-Opuscar 风格化")
+        if route == "Lemo-Opuscar":
+            from pipeline.lemo import render_style_clip
+
+            clip_text = title or str(shot.get("subtitle") or "") or visual
+            style_slug = str(shot.get("lemo_style") or payload.get("lemo_style") or "")
+            try:
+                info = render_style_clip(
+                    clip_text,
+                    output,
+                    style_slug=style_slug,
+                    width=width,
+                    height=height,
+                    fps=fps,
+                    seconds=seconds,
+                    kind=kind,
+                )
+                info.update(
+                    {
+                        "route": "Lemo-Opuscar",
+                        "route_reason": "Lemo-Opuscar 风格化代码渲染（千幕 Skia 实现）",
+                        "engine": info.get("engine") or "Lemo-Opuscar",
+                    }
+                )
+                return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
+            except Exception as lemo_exc:  # noqa: BLE001
+                fallback_note = f"Lemo-Opuscar 失败（{str(lemo_exc)[:120]}），已改用首帧加缓慢推拉"
+                info = render_hyperframes_shot(
+                    output,
+                    title,
+                    subtitle,
+                    seconds,
+                    width,
+                    height,
+                    fps,
+                    preview,
+                    shot_index,
+                    still_path=None,
+                    plain=kind != "promo",
+                    kind=kind,
+                )
+                info.update({"fallback": fallback_note, "route": "HyperFrames"})
+                return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
         if route == "Cinetic":
             from pipeline.cinetic import render_text_motion_clip
 
@@ -2042,6 +2084,69 @@ def generate_shot_video(pid: str, shot_id: str, mode: str = "") -> dict[str, Any
     return project_view(pid)
 
 
+def generate_shot_lemo(pid: str, shot_id: str, mode: str = "", style: str = "") -> dict[str, Any]:
+    """用 Lemo-Opuscar 风格化代码渲染单独重做某一镜（试看或正式）。"""
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("剧本还没有确认，后面不能正式生成")
+    shots = [dict(item) for item in (payload.get("storyboard") or [])]
+    shot = next((item for item in shots if str(item.get("id")) == str(shot_id)), None)
+    if shot is None:
+        raise RuntimeError("找不到这个镜头")
+    preview = True if str(mode) == "preview" else (False if str(mode) == "final" else not bool(payload.get("preview_confirmed")))
+    if not preview and not payload.get("preview_confirmed"):
+        raise RuntimeError("预览还没有确认，不能正式生成")
+    folder = _dir(pid)
+    if style:
+        payload["lemo_style"] = style
+    chosen_style = style or str(shot.get("lemo_style") or payload.get("lemo_style") or "")
+    shot["force_route"] = "Lemo-Opuscar"
+    shot["route"] = "Lemo-Opuscar"
+    shot["lemo_style"] = chosen_style
+    shot["route_reason"] = "Lemo-Opuscar 风格化代码渲染（千幕 Skia 实现）"
+    shot["backup_route"] = "首帧加缓慢推拉"
+    payload["storyboard"] = [shot if str(item.get("id")) == str(shot_id) else item for item in shots]
+    order = [str(item.get("id") or "") for item in shots]
+    shot_index = order.index(str(shot_id)) if str(shot_id) in order else 0
+    result = _render_one(pid, shot, preview, shot_index)
+    if not result.get("ok"):
+        raise RuntimeError(sanitize_visible(result.get("error")) or "这一镜没有用 Lemo-Opuscar 做成")
+    info = result.get("info") or {}
+    payload.setdefault("shots", {})[str(shot_id)] = {
+        "status": "完成",
+        "progress": 100,
+        "file": result["file"],
+        "error": "",
+        "route": info.get("route") or "Lemo-Opuscar",
+        "engine": info.get("engine") or "Lemo-Opuscar",
+        "fallback": info.get("fallback") or "",
+    }
+    if preview:
+        payload["preview_confirmed"] = False
+        payload["preview_file"] = "preview.mp4"
+        payload["stopped"] = False
+        _reconcat_shots(pid, payload, payload["storyboard"], preview=True)
+        status, step = "待确认预览", "preview"
+    else:
+        payload["film_confirmed"] = False
+        payload["film_file"] = ""
+        payload["subtitles_burned"] = False
+        payload["proofread_done"] = False
+        payload["needs_recut"] = True
+        payload["needs_reproofread"] = True
+        from pipeline.jobs import bump_revision
+
+        bump_revision(payload)
+        _reconcat_shots(pid, payload, payload["storyboard"], preview=False)
+        status, step = "已用 Lemo-Opuscar 重做镜头，请重新看成片并确认", "generate"
+    _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+    _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
+    log_op(project_id=pid, action="Lemo-Opuscar 重做镜头", reason=f"镜头 {shot_id} 用风格 {chosen_style or '默认'} 渲染", target="画面生成台")
+    _persist(row, payload, step, status)
+    return project_view(pid)
+
+
 def generate_shot_cinetic(pid: str, shot_id: str, mode: str = "") -> dict[str, Any]:
     """用 Cinetic 文字动效单独重做某一镜（试看或正式）。"""
     row = _payload(pid)
@@ -2274,6 +2379,29 @@ def export_deliverables(pid: str, master: bool, stems: bool, captions: bool, cov
     payload["deliverables"] = exported
     write_json(folder / "成片" / "交付.json", exported)
     return _persist(row, payload, "export", "已导出交付文件")
+
+
+def upload_character_model(pid: str, source: Path, stem: str = "角色") -> dict[str, Any]:
+    """上传已有 GLB/GLTF 模型，供三维资产台用 model-viewer 预览（Unique3D 未装时的手动入口）。"""
+    row = _payload(pid)
+    payload = row["payload"]
+    if not source.is_file() or source.stat().st_size < 500:
+        raise RuntimeError("没有收到可用的三维模型文件")
+    suffix = source.suffix.lower()
+    if suffix not in {".glb", ".gltf"}:
+        raise RuntimeError("只支持 .glb 或 .gltf 三维模型文件")
+    folder = _dir(pid)
+    char_dir = folder / "角色"
+    char_dir.mkdir(parents=True, exist_ok=True)
+    safe_stem = "三维模型" if str(stem or "角色") not in {"角色", "三维模型"} else (str(stem) or "角色")
+    dest = char_dir / f"{safe_stem}{suffix}"
+    dest.write_bytes(source.read_bytes())
+    character = dict(payload.get("character") or {})
+    character["model_file"] = f"角色/{dest.name}"
+    payload["character"] = character
+    saved = _persist(row, payload, str(row.get("step") or "character"), str(row.get("status") or ""))
+    log_op(project_id=pid, action="上传三维模型", reason=f"三维资产台预览：角色/{dest.name}", target="三维资产台")
+    return saved
 
 
 def upload_character_vrm(pid: str, source: Path) -> dict[str, Any]:

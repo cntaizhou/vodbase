@@ -657,6 +657,24 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     await loadWorkspace("storyboard");
   }
 
+  async function generateShotLemo(shotId: string, mode: "preview" | "final", style = "") {
+    busy.value = true;
+    error.value = "";
+    try {
+      await api(`/api/projects/${projectId.value}/shots/${encodeURIComponent(shotId)}/lemo`, {
+        method: "POST",
+        body: JSON.stringify({ mode, style }),
+      });
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "Lemo 风格化没有成功";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+    await load(true);
+    await loadWorkspace("generate");
+  }
+
   async function generateShotCinetic(shotId: string, mode: "preview" | "final" = "preview") {
     busy.value = true;
     error.value = "";
@@ -673,6 +691,41 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     }
     await load(true);
     await loadWorkspace("generate");
+  }
+
+  async function generateBgm(mood: string) {
+    busy.value = true;
+    error.value = "";
+    try {
+      const result = await api(`/api/projects/${projectId.value}/bgm/generate`, {
+        method: "POST",
+        body: JSON.stringify({ mood }),
+      });
+      await load(true);
+      await loadWorkspace("timeline");
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "配乐没有生成";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function composeComicPages() {
+    busy.value = true;
+    error.value = "";
+    try {
+      const result = await api(`/api/projects/${projectId.value}/comic/compose`, { method: "POST" });
+      await load(true);
+      await loadWorkspace("export");
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "整页没有拼成";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
   }
 
   async function compressModel() {
@@ -704,6 +757,17 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     } finally {
       busy.value = false;
     }
+  }
+
+  async function uploadCharacterModel(file: File) {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch(`/api/projects/${projectId.value}/character-model`, { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(String(data.detail || "三维模型没有保存"));
+    project.value = data as Project;
+    await load(true);
+    await loadWorkspace("character");
   }
 
   async function uploadCharacterVrm(file: File) {
@@ -942,9 +1006,13 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     uploadShotLive,
     generateShotVideo,
     compressModel,
+    generateBgm,
+    composeComicPages,
     generateShotCinetic,
+    generateShotLemo,
     autoReelcue,
     uploadCharacterVrm,
+    uploadCharacterModel,
     setFilmVersion,
     createNextSeason,
     applyArtStyle,

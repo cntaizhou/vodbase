@@ -216,6 +216,11 @@ class ProviderIn(BaseModel):
     enabled: bool | None = None
 
 
+class ShotLemoIn(BaseModel):
+    mode: str = ""
+    style: str = ""
+
+
 class ShotVideoIn(BaseModel):
     mode: str = ""
 
@@ -1656,6 +1661,28 @@ def project_next_season(pid: str) -> dict[str, Any]:
         raise HTTPException(400, user_message(exc, "下一季没有建好。")) from exc
 
 
+@app.post("/api/projects/{pid}/character-model")
+async def project_character_model(pid: str, file: UploadFile = File(...)) -> dict[str, Any]:
+    temp_dir = RUNTIME / "tmp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(file.filename or "model.glb").suffix.lower() or ".glb"
+    if suffix not in {".glb", ".gltf"}:
+        raise HTTPException(400, "只支持 .glb 或 .gltf 三维模型文件")
+    temp = temp_dir / f"character-model-{pid}{suffix}"
+    try:
+        raw = await file.read()
+        if len(raw) > 300 * 1024 * 1024:
+            raise HTTPException(400, "三维模型文件太大，请控制在 300 MB 以内")
+        temp.write_bytes(raw)
+        return proj.upload_character_model(pid, temp, "三维模型")
+    except Exception as exc:  # noqa: BLE001
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(400, user_message(exc, "三维模型没有保存。")) from exc
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 @app.post("/api/projects/{pid}/character-vrm")
 async def project_character_vrm(pid: str, file: UploadFile = File(...)) -> dict[str, Any]:
     temp_dir = RUNTIME / "tmp"
@@ -2030,6 +2057,49 @@ def project_reelcue_auto(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/shots/{shot_id}/cinetic")
 def project_shot_cinetic(pid: str, shot_id: str, body: ShotVideoIn) -> dict[str, Any]:
     return _run(proj.generate_shot_cinetic, pid, shot_id, body.mode)
+
+
+@app.post("/api/projects/{pid}/shots/{shot_id}/lemo")
+def project_shot_lemo(pid: str, shot_id: str, body: ShotLemoIn) -> dict[str, Any]:
+    return _run(proj.generate_shot_lemo, pid, shot_id, body.mode, body.style)
+
+
+@app.get("/api/lemo/styles")
+def lemo_styles(q: str = "") -> dict[str, Any]:
+    from pipeline import lemo as lemo_lib
+
+    needle = q.strip().lower()
+    rows = []
+    for item in lemo_lib.all_styles():
+        hay = f"{item.get('slug')} {item.get('en')} {item.get('cn')} {item.get('category_cn')} {item.get('category_en')}".lower()
+        if not needle or needle in hay:
+            rows.append(item)
+    return {"total": len(lemo_lib.all_styles()), "categories": lemo_lib.categories(), "items": rows}
+
+
+class BgmIn(BaseModel):
+    mood: str = "calm"
+    seconds: float | None = None
+
+
+@app.post("/api/projects/{pid}/bgm/generate")
+def project_bgm_generate(pid: str, body: BgmIn) -> dict[str, Any]:
+    from pipeline import bgm_gen
+
+    try:
+        return bgm_gen.generate_bgm(pid, body.mood, body.seconds)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "配乐没有生成。")) from exc
+
+
+@app.post("/api/projects/{pid}/comic/compose")
+def project_comic_compose(pid: str) -> dict[str, Any]:
+    from pipeline import comic_page
+
+    try:
+        return comic_page.compose_comic_pages(pid)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "整页没有拼成。")) from exc
 
 
 @app.post("/api/projects/{pid}/generate")

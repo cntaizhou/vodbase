@@ -31,6 +31,18 @@
     <section class="card" v-if="(ws.payload.value.storyboard || []).length">
       <h2>{{ t("gen.videoTitle") }}</h2>
       <p class="muted">{{ t("gen.videoHint") }}</p>
+      <div class="row" style="align-items: flex-end; margin-bottom: 8px">
+        <div>
+          <label style="margin-top: 0">{{ t("gen.lemoStyle") }}</label>
+          <t-select v-model="lemoStyle" filterable style="width: 260px">
+            <t-option value="">{{ t("gen.lemoDefaultStyle") }}</t-option>
+            <t-option v-for="item in lemoStyles" :key="item.slug" :value="item.slug">
+              {{ item.cn || item.en }} · {{ item.category_cn || item.category_en }}
+            </t-option>
+          </t-select>
+        </div>
+        <span class="muted" style="font-size: 12px">{{ t("gen.lemoStyleHint") }}</span>
+      </div>
       <p v-if="!ws.payload.value.preview_confirmed" class="muted" style="font-size: 12px">{{ t("gen.videoNeedPreview") }}</p>
       <p v-if="videoNote" class="muted">{{ videoNote }}</p>
       <div class="table-wrap" style="margin-top: 8px">
@@ -56,6 +68,7 @@
               <td>
                 <div class="row" style="gap: 6px; flex-wrap: nowrap">
                   <t-button size="small" variant="outline" :loading="cineBusy === shot.id" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runCinetic(shot.id)">{{ t("gen.cineticBtn") }}</t-button>
+                  <t-button size="small" variant="outline" :loading="lemoBusy === shot.id" :disabled="!!videoBusy || !!cineBusy || !!lemoBusy || ws.busy.value" @click="runLemo(shot.id)">{{ t("gen.lemoBtn") }}</t-button>
                   <t-button size="small" variant="outline" :loading="videoBusy === shot.id + ':preview'" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runVideo(shot.id, 'preview')">{{ t("gen.videoPreview") }}</t-button>
                   <t-button size="small" theme="primary" :loading="videoBusy === shot.id + ':final'" :disabled="!!videoBusy || ws.busy.value || !ws.payload.value.preview_confirmed" @click="runVideo(shot.id, 'final')">{{ t("gen.videoFinal") }}</t-button>
                 </div>
@@ -70,7 +83,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
+import { api } from "../../api/client";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 import ArtStyleLibrary from "./ArtStyleLibrary.vue";
@@ -79,7 +93,33 @@ const ws = useWorkspace();
 const styleKinds = ["anime", "graphic", "promo", "social"];
 const videoBusy = ref("");
 const cineBusy = ref("");
+const lemoBusy = ref("");
 const videoNote = ref("");
+const lemoStyles = ref<{ slug: string; en: string; cn: string; category_cn: string; category_en: string }[]>([]);
+const lemoStyle = ref("");
+
+onMounted(async () => {
+  try {
+    const data = await api<{ items: typeof lemoStyles.value }>("/api/lemo/styles");
+    lemoStyles.value = data.items || [];
+  } catch {
+    lemoStyles.value = [];
+  }
+});
+
+async function runLemo(shotId: string) {
+  lemoBusy.value = shotId;
+  videoNote.value = t("gen.lemoBusy");
+  const mode: "preview" | "final" = ws.payload.value.preview_confirmed ? "final" : "preview";
+  try {
+    await ws.generateShotLemo(shotId, mode, lemoStyle.value);
+    videoNote.value = t("gen.lemoDone");
+  } catch (err) {
+    videoNote.value = `${t("gen.lemoFailed")}：${err instanceof Error ? err.message : ""}`;
+  } finally {
+    lemoBusy.value = "";
+  }
+}
 
 function shotState(shotId: string) {
   const shots = (ws.payload.value.shots || {}) as Record<string, Record<string, unknown>>;

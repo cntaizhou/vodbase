@@ -192,6 +192,21 @@
         {{ t("exp.printPdfLine", { file: ws.payload.value.print_pdf.file, pages: (ws.payload.value.print_pdf.page_mm || []).join(" × "), note: ws.payload.value.print_pdf.note }) }}
       </p>
     </section>
+    <section class="card" v-if="ws.project.value?.kind === 'graphic'">
+      <h2>{{ t("exp.comicTitle") }}</h2>
+      <p class="muted">{{ t("exp.comicHint") }}</p>
+      <div class="row">
+        <t-button theme="default" variant="outline" type="button" :disabled="comicBusy" @click="doComicCompose">{{ comicBusy ? t("common.loading") : t("exp.comicBtn") }}</t-button>
+      </div>
+      <p v-if="comicNote" class="muted">{{ comicNote }}</p>
+      <p v-if="!comicPages.length" class="empty-note">{{ t("exp.comicEmpty") }}</p>
+      <div v-if="comicPages.length" class="row" style="margin-top: 10px; align-items: flex-start">
+        <figure v-for="page in comicPages" :key="'comic-' + page.page" style="margin: 0; max-width: 200px">
+          <a :href="page.url" target="_blank" rel="noreferrer"><img :src="page.url" :alt="'page ' + page.page" style="max-width: 100%; border-radius: 8px; border: 1px solid #e4dfd4" /></a>
+          <figcaption class="muted" style="font-size: 12px">第 {{ page.page }} 页 · {{ (page.panels || []).join("、") }}</figcaption>
+        </figure>
+      </div>
+    </section>
     <section class="card" v-if="ws.project.value?.kind === 'promo'">
       <h2>{{ t("exp.adTitle") }}</h2>
       <p class="muted">{{ t("exp.adHint") }}</p>
@@ -423,6 +438,21 @@ const promoEndShot = ref("");
 const promoBusy = ref(false);
 const promoNote = ref("");
 const langOptions = ref<Record<string, string>>({});
+const comicBusy = ref(false);
+const comicNote = ref("");
+const comicPages = computed<{ page: number; file: string; url: string; panels?: string[] }[]>(() => ((ws.payload.value.comic_pages?.pages || []) as any[]));
+async function doComicCompose() {
+  comicBusy.value = true;
+  comicNote.value = "";
+  try {
+    const result = (await ws.composeComicPages()) as { page_count?: number };
+    comicNote.value = t("exp.comicDone", { n: result.page_count ?? 0 });
+  } catch (err) {
+    comicNote.value = err instanceof Error ? err.message : t("exp.comicFailed");
+  } finally {
+    comicBusy.value = false;
+  }
+}
 const langPicked = ref<string[]>([]);
 const langBusy = ref(false);
 const langNote = ref("");
