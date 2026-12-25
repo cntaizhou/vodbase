@@ -29,8 +29,8 @@
         <li v-for="(note, index) in ws.riskNotes.value" :key="index">{{ note }}</li>
       </ul>
       <div class="actions-bar">
-        <button @click="ws.oneClick" :disabled="ws.busy.value">{{ t("overview.oneClick") }}</button>
-        <button class="secondary" @click="$emit('open', 'capabilities')">{{ t("overview.customCombo") }}</button>
+        <t-button theme="primary" variant="base" @click="ws.oneClick" :disabled="ws.busy.value">{{ t("overview.oneClick") }}</t-button>
+        <t-button theme="default" variant="outline" @click="$emit('open', 'capabilities')">{{ t("overview.customCombo") }}</t-button>
         <span class="muted" style="font-size: 12px">{{ t("overview.oneClickHint") }}</span>
       </div>
     </section>
@@ -67,7 +67,7 @@
           <p class="muted">{{ t("overview.stage") }}: {{ quote.stage }}</p>
         </div>
         <div class="actions-bar">
-          <button class="secondary" type="button" :disabled="busyQuote" @click="getCostSheet">{{ t("overview.exportCost") }}</button>
+          <t-button theme="default" variant="outline" type="button" :disabled="busyQuote" @click="getCostSheet">{{ t("overview.exportCost") }}</t-button>
           <a v-if="costUrl" :href="costUrl" target="_blank" class="muted">{{ t("overview.viewCost") }}</a>
         </div>
         <p v-if="quoteNote" class="muted">{{ quoteNote }}</p>
@@ -89,14 +89,9 @@
           </div>
           <div class="row">
             <span class="muted"><NumberFlow :value="Number(line.progress) || 0" />%</span>
-            <button
-              v-if="line.status === '排队中' || line.status === '进行中'"
-              class="secondary small"
-              type="button"
-              @click="cancelLine(line.id)"
-            >
+            <t-button theme="default" variant="outline" size="small" v-if="line.status === '排队中' || line.status === '进行中'" type="button" @click="cancelLine(line.id)">
               {{ t("overview.cancel") }}
-            </button>
+            </t-button>
           </div>
         </div>
         <div class="line-bar"><div class="line-bar-fill" :style="{ width: Math.max(2, line.progress) + '%' }"></div></div>

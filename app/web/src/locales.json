@@ -1506,7 +1506,20 @@
     "models.editModel": "编辑模型",
     "models.priceLabel": "价格",
     "models.noDescription": "暂无说明",
-    "models.keyFormTitle": "接入服务商密钥"
+    "models.keyFormTitle": "接入服务商密钥",
+    "models.statUsable": "可用模型",
+    "models.statProviders": "已接入服务商",
+    "models.statPending": "价格待核对",
+    "models.statDynamic": "动态计费",
+    "models.quickUsable": "仅看已接入",
+    "models.quickPending": "价格待核对",
+    "postiz.consoleTitle": "首次使用 Postiz 的四步",
+    "postiz.consoleStep1": "打开 Postiz 控制台，用邮箱注册并登录本地账号。",
+    "postiz.consoleStep2": "在「设置 → 集成」或发布页连接要发布的目标频道（如 Google / YouTube）。",
+    "postiz.consoleStep3": "在「设置 → 公开 API」创建一个 API 密钥并复制。",
+    "postiz.consoleStep4": "回到千幕设置页填写密钥，点「测试连接」通过后即可在 W14 海外发布台发帖。",
+    "postiz.openConsole": "打开 Postiz 控制台",
+    "shell.openFile": "打开"
   },
   "en": {
     "brand": "Qianmu",
@@ -3015,6 +3028,19 @@
     "models.editModel": "Edit model",
     "models.priceLabel": "Price",
     "models.noDescription": "No description yet",
-    "models.keyFormTitle": "Connect a provider key"
+    "models.keyFormTitle": "Connect a provider key",
+    "models.statUsable": "Usable models",
+    "models.statProviders": "Connected providers",
+    "models.statPending": "Price pending",
+    "models.statDynamic": "Dynamic pricing",
+    "models.quickUsable": "Connected only",
+    "models.quickPending": "Price pending",
+    "postiz.consoleTitle": "Four steps to start with Postiz",
+    "postiz.consoleStep1": "Open the Postiz console and register a local account with email, then sign in.",
+    "postiz.consoleStep2": "Connect your publishing channels (e.g. Google / YouTube) from settings or the publish page.",
+    "postiz.consoleStep3": "Create a Public API key in settings and copy it.",
+    "postiz.consoleStep4": "Paste the key back here in Qianmu settings, pass the connection test, then publish from station W14.",
+    "postiz.openConsole": "Open Postiz console",
+    "shell.openFile": "Open"
   }
 }

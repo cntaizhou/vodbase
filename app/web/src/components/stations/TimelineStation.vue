@@ -34,12 +34,12 @@
           <span class="muted" style="flex: 1; min-width: 120px">{{ shot.visual }}</span>
           <input v-model.number="shot.duration" type="number" min="0.5" step="0.1" style="width: 90px" />
           <span class="muted">{{ t("overview.sec") }}</span>
-          <button class="secondary" type="button" :disabled="index === 0 || saving" @click="move(index, -1)">{{ t("tl.moveUp") }}</button>
-          <button class="secondary" type="button" :disabled="index === draft.length - 1 || saving" @click="move(index, 1)">{{ t("tl.moveDown") }}</button>
+          <t-button theme="default" variant="outline" type="button" :disabled="index === 0 || saving" @click="move(index, -1)">{{ t("tl.moveUp") }}</t-button>
+          <t-button theme="default" variant="outline" type="button" :disabled="index === draft.length - 1 || saving" @click="move(index, 1)">{{ t("tl.moveDown") }}</t-button>
         </div>
         <div class="row">
-          <button type="button" :disabled="saving || !changed" @click="save">{{ saving ? t("common.saving") : t("tl.save") }}</button>
-          <button class="secondary" type="button" :disabled="saving || !changed" @click="reset">{{ t("tl.reset") }}</button>
+          <t-button theme="primary" variant="base" type="button" :disabled="saving || !changed" @click="save">{{ saving ? t("common.saving") : t("tl.save") }}</t-button>
+          <t-button theme="default" variant="outline" type="button" :disabled="saving || !changed" @click="reset">{{ t("tl.reset") }}</t-button>
           <span class="muted">{{ t("tl.total", { n: total }) }}</span>
         </div>
         <p v-if="note" class="muted">{{ note }}</p>
@@ -54,8 +54,8 @@
       </div>
       <p v-if="ws.payload.value.film_modified_note" class="muted">{{ ws.payload.value.film_modified_note }}</p>
       <div class="row">
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.removeSilence()">{{ t("tl.desilence") }}</button>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.normalizeLoudness()">{{ t("tl.loudness") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.removeSilence()">{{ t("tl.desilence") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.normalizeLoudness()">{{ t("tl.loudness") }}</t-button>
       </div>
     </section>
     <section class="card">
@@ -69,7 +69,7 @@
       <div v-for="item in bgmAssets" :key="'bgm-' + item.name" class="row" style="justify-content: space-between; margin: 6px 0">
         <audio :src="item.url" controls style="max-width: 260px" />
         <span class="muted">{{ item.name }} · {{ t("sb.seconds", { n: item.seconds }) }}</span>
-        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</t-button>
       </div>
       <h3>{{ t("tl.sfx") }}</h3>
       <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'sfx')" />
@@ -80,50 +80,50 @@
         <span class="muted">{{ t("tl.sfxAt") }}</span>
         <input v-model.number="sfxStarts[item.file]" type="number" min="0" step="0.1" style="width: 90px" />
         <span class="muted">{{ t("overview.sec") }}</span>
-        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</t-button>
       </div>
       <div v-if="sfxAssets.length" class="row" style="margin-top: 8px">
-        <button type="button" :disabled="audioBusy" @click="saveSfx">{{ t("tl.saveSfx") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="audioBusy" @click="saveSfx">{{ t("tl.saveSfx") }}</t-button>
       </div>
       <p v-if="audioNote" class="muted">{{ audioNote }}</p>
     </section>
     <section class="card" v-if="ws.payload.value.needs_recut">
       <h2>{{ t("tl.recutTitle") }}</h2>
       <p class="muted">{{ t("tl.recutHint") }}</p>
-      <button @click="ws.recutFilm" :disabled="ws.busy.value">{{ t("tl.recut") }}</button>
+      <t-button theme="primary" variant="base" @click="ws.recutFilm" :disabled="ws.busy.value">{{ t("tl.recut") }}</t-button>
     </section>
     <section class="card" v-if="ws.files.value.film">
       <h2>{{ t("tl.filmTitle") }}</h2>
       <video :ref="bindPlayer" :src="ws.files.value.film" controls></video>
       <div class="row" style="margin: 8px 0">
         <span class="muted">{{ t("tl.filmVersion") }}:</span>
-        <select v-model="filmVersion" style="max-width: 180px">
-          <option value="">{{ t("tl.unlabeled") }}</option>
-          <option value="粗剪">{{ t("tl.v.rough") }}</option>
-          <option value="导演版">{{ t("tl.v.director") }}</option>
-          <option value="交付版">{{ t("tl.v.delivery") }}</option>
-        </select>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="saveFilmVersion">{{ t("tl.markVersion") }}</button>
+        <t-select :placeholder="t('tl.unlabeled')"  v-model="filmVersion" style="max-width: 180px">
+          <t-option value="">{{ t("tl.unlabeled") }}</t-option>
+          <t-option value="粗剪">{{ t("tl.v.rough") }}</t-option>
+          <t-option value="导演版">{{ t("tl.v.director") }}</t-option>
+          <t-option value="交付版">{{ t("tl.v.delivery") }}</t-option>
+        </t-select>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="saveFilmVersion">{{ t("tl.markVersion") }}</t-button>
         <span v-if="ws.payload.value.film_version" class="muted">{{ t("writer.current") }}: {{ ws.payload.value.film_version }}</span>
       </div>
       <p class="muted">{{ t("tl.reviewHint") }}</p>
       <label>{{ t("tl.timecode") }}</label>
       <input v-model.number="ws.noteTime.value" type="number" step="any" min="0" />
       <label>{{ t("tl.note") }}</label>
-      <textarea v-model="ws.noteText.value" rows="3"></textarea>
+      <t-textarea v-model="ws.noteText.value" :autosize="{ minRows: 3 }" />
       <div class="row" style="margin-top: 10px">
-        <button class="secondary" @click="ws.useCurrentTime">{{ t("tl.useTime") }}</button>
-        <button class="secondary" @click="ws.addReviewNote" :disabled="ws.busy.value || !ws.noteText.value.trim()">{{ t("tl.addNote") }}</button>
+        <t-button theme="default" variant="outline" @click="ws.useCurrentTime">{{ t("tl.useTime") }}</t-button>
+        <t-button theme="default" variant="outline" @click="ws.addReviewNote" :disabled="ws.busy.value || !ws.noteText.value.trim()">{{ t("tl.addNote") }}</t-button>
       </div>
       <div v-for="(item, index) in ws.reviewNotes.value" :key="index" class="muted">
         {{ t("tl.reviewLine", { time: item.time ?? 0, shot: item.shot_id ? " · " + item.shot_id : "", text: item.text }) }}
       </div>
-      <button v-if="ws.pendingReviewNotes.value.length && !ws.payload.value.existing_media" @click="ws.remakeNoted" :disabled="ws.busy.value">{{ t("tl.remakeNoted") }}</button>
+      <t-button theme="primary" variant="base" v-if="ws.pendingReviewNotes.value.length && !ws.payload.value.existing_media" @click="ws.remakeNoted" :disabled="ws.busy.value">{{ t("tl.remakeNoted") }}</t-button>
       <label>{{ t("tl.clientNote") }}</label>
-      <textarea v-model="ws.clientText.value" rows="2"></textarea>
-      <button class="secondary" @click="ws.recordClientNote" :disabled="ws.busy.value || !ws.clientText.value.trim()">{{ t("tl.recordClient") }}</button>
+      <t-textarea v-model="ws.clientText.value" :autosize="{ minRows: 2 }" />
+      <t-button theme="default" variant="outline" @click="ws.recordClientNote" :disabled="ws.busy.value || !ws.clientText.value.trim()">{{ t("tl.recordClient") }}</t-button>
       <div v-for="(item, index) in ws.clientNotes.value" :key="'c' + index" class="muted">{{ t("tl.clientRecorded", { text: item.text }) }}</div>
-      <button @click="ws.confirmFilm" :disabled="ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut || ws.payload.value.needs_reproofread">{{ t("tl.confirmFilm") }}</button>
+      <t-button theme="primary" variant="base" @click="ws.confirmFilm" :disabled="ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut || ws.payload.value.needs_reproofread">{{ t("tl.confirmFilm") }}</t-button>
     </section>
     <section class="card">
       <h2>{{ t("workbench.cut") }}</h2>

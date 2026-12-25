@@ -6,8 +6,8 @@
         <p class="muted">{{ t("notify.lead") }}</p>
       </div>
       <div class="row">
-        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
-        <button class="secondary" type="button" :disabled="!unread" @click="readAll">{{ t("notify.readAll") }}</button>
+        <t-button theme="default" variant="outline" type="button" @click="load">{{ t("common.refresh") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="!unread" @click="readAll">{{ t("notify.readAll") }}</t-button>
         <router-link class="btn secondary" to="/settings">{{ t("notify.backSettings") }}</router-link>
       </div>
     </div>

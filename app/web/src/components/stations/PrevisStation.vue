@@ -10,8 +10,8 @@
       </div>
       <p class="muted"><strong>{{ t("previs.fallbackTitle") }}:</strong>{{ previs.fallback }}</p>
       <div class="row">
-        <button type="button" :disabled="ws.busy.value" @click="save">{{ t("previs.save") }}</button>
-        <button class="secondary" type="button" :disabled="lineBusy" @click="submitBackground">{{ t("previs.background") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="ws.busy.value" @click="save">{{ t("previs.save") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="lineBusy" @click="submitBackground">{{ t("previs.background") }}</t-button>
         <router-link class="btn secondary" :to="stationPath('character')">{{ t("station.character") }}</router-link>
         <router-link class="btn secondary" :to="stationPath('storyboard')">{{ t("station.storyboard") }}</router-link>
       </div>

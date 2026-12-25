@@ -60,6 +60,75 @@ def _project(pid: str) -> Path:
     return ROOT / "projects" / "local" / pid
 
 
+ACCEPTANCE_FIXTURE = ROOT / "tests" / "fixtures" / "acceptance_views.json"
+
+
+def load_acceptance_fixtures() -> dict[str, Any]:
+    return json.loads(ACCEPTANCE_FIXTURE.read_text(encoding="utf-8"))
+
+
+def _fixture_view(projects: dict[str, Any], pid: str) -> dict[str, Any]:
+    item = projects.get(pid) or {}
+    return {"status": item.get("status") or "", "payload": item.get("payload") or {}}
+
+
+def snapshot_acceptance_fixtures() -> Path:
+    """把验收时的只读快照写到 tests/fixtures，约束检查不再依赖会被界面操作改动的活数据。"""
+    from datetime import datetime
+
+    from pipeline.project import project_view
+
+    def pick(pid: str) -> dict[str, Any]:
+        view = project_view(pid)
+        payload = view.get("payload") or {}
+        return {"status": view.get("status") or "", "payload": payload}
+
+    graphic = pick("8d569dc3a8")
+    restored_full = pick("c9d1a70bbb")
+    a9_payload = pick("a9f2b69abf")
+    e929 = pick("e929c30ed2")
+
+    a9_full_payload = a9_payload.get("payload") or {}
+    formal_path = _project("a9f2b69abf") / "校对记录-正式.json"
+    formal = json.loads(formal_path.read_text(encoding="utf-8")) if formal_path.exists() else {}
+
+    snapshot = {
+        "about": "只读验收快照：记录第一期验收时的作品视图，界面操作不会改动这里。重新生成：python -m pipeline.constraint_check --snapshot-fixtures",
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "projects": {
+            "8d569dc3a8": {
+                "status": graphic["status"],
+                "payload": {"vision_review": (graphic["payload"] or {}).get("vision_review") or {}},
+            },
+            "c9d1a70bbb": {
+                "status": restored_full["status"],
+                "payload": {
+                    "script": (restored_full["payload"] or {}).get("script") or "",
+                    "script_confirmed": (restored_full["payload"] or {}).get("script_confirmed"),
+                },
+            },
+            "a9f2b69abf": {
+                "status": "待确认成片",
+                "payload": {
+                    "vision_review": a9_full_payload.get("vision_review") or {},
+                    "film_confirmed": False,
+                },
+                "formal_review": formal,
+            },
+            "e929c30ed2": {
+                "status": e929["status"],
+                "payload": {
+                    "vision_review": (e929["payload"] or {}).get("vision_review") or {},
+                    "preview_confirmed": (e929["payload"] or {}).get("preview_confirmed"),
+                },
+            },
+        },
+    }
+    ACCEPTANCE_FIXTURE.parent.mkdir(parents=True, exist_ok=True)
+    ACCEPTANCE_FIXTURE.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return ACCEPTANCE_FIXTURE
+
+
 def _ok(name: str, passed: bool, detail: str) -> dict[str, Any]:
     return {"name": name, "ok": passed, "detail": detail}
 
@@ -136,6 +205,7 @@ def _rms_after(path: Path, start: float, window: float = 0.35) -> float:
 
 def run_check() -> dict[str, Any]:
     results: list[dict[str, Any]] = []
+    fixtures = load_acceptance_fixtures().get("projects") or {}
     film2 = _film(PHASE2_ID)
     film3 = _film(PHASE3_ID)
     film4 = _project(PHASE4_ID) / "final.mp4"
@@ -503,7 +573,7 @@ def run_check() -> dict[str, Any]:
             "预览、正式生成和重做都会进入看图校对",
         )
     )
-    shot3 = json.loads((_project("a9f2b69abf") / "校对记录-正式.json").read_text(encoding="utf-8"))
+    shot3 = (fixtures.get("a9f2b69abf") or {}).get("formal_review") or {}
     shot3_item = next(item for item in shot3.get("shots") or [] if str(item.get("shot_id")) == "3")
     results.append(
         _ok(
@@ -578,7 +648,7 @@ def run_check() -> dict[str, Any]:
             "；".join(str(item.get("detail") or "") for item in cup_issues),
         )
     )
-    graphic_view = project_view("8d569dc3a8")
+    graphic_view = _fixture_view(fixtures, "8d569dc3a8")
     graphic_review = (graphic_view.get("payload") or {}).get("vision_review") or {}
     graphic_shot2 = next((item for item in graphic_review.get("shots") or [] if str(item.get("shot_id")) == "2"), {})
     remaining_text = "；".join(str(item.get("detail") or item) for item in (graphic_shot2.get("remaining") or []))
@@ -640,7 +710,7 @@ def run_check() -> dict[str, Any]:
             look_sentence,
         )
     )
-    restored = project_view("c9d1a70bbb")
+    restored = _fixture_view(fixtures, "c9d1a70bbb")
     restored_payload = restored.get("payload") or {}
     restored_script = str(restored_payload.get("script") or "")
     results.append(
@@ -654,9 +724,9 @@ def run_check() -> dict[str, Any]:
             f"{restored.get('status')} {restored_script[:40].replace(chr(10), ' ')}",
         )
     )
-    formal = json.loads((_project("a9f2b69abf") / "校对记录-正式.json").read_text(encoding="utf-8"))
+    formal = (fixtures.get("a9f2b69abf") or {}).get("formal_review") or {}
     formal_shots = {str(item.get("shot_id")): item for item in formal.get("shots") or []}
-    a9_view = project_view("a9f2b69abf")
+    a9_view = _fixture_view(fixtures, "a9f2b69abf")
     a9_review = ((a9_view.get("payload") or {}).get("vision_review") or {})
     a9_shots = {str(item.get("shot_id")): item for item in a9_review.get("shots") or []}
     results.append(
@@ -842,7 +912,7 @@ def run_check() -> dict[str, Any]:
     results.append(_ok("没有三维时二维定妆可以继续出镜头", characters_ready({"character": two_d}), str(two_d)))
     waiting_head = {"needed": True, "mode": "3d", "head_ready": True, "head_confirmed": False}
     results.append(_ok("头部未确认不能进入镜头", not characters_ready({"character": waiting_head}), str(waiting_head)))
-    e929_view = project_view("e929c30ed2")
+    e929_view = _fixture_view(fixtures, "e929c30ed2")
     e929_review = ((e929_view.get("payload") or {}).get("vision_review") or {})
     e929_text = "；".join(
         str(item.get("detail") or item)
@@ -872,6 +942,12 @@ def run_check() -> dict[str, Any]:
 
 
 def main() -> None:
+    import sys
+
+    if "--snapshot-fixtures" in sys.argv:
+        path = snapshot_acceptance_fixtures()
+        print(f"验收快照已写入 {path}")
+        return
     report = run_check()
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not report["ok"]:

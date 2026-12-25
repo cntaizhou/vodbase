@@ -6,19 +6,19 @@
         <p class="muted">{{ t("ops.lead") }}</p>
       </div>
       <div class="row">
-        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+        <t-button theme="default" variant="outline" type="button" @click="load">{{ t("common.refresh") }}</t-button>
         <router-link class="btn secondary" to="/settings">{{ t("ops.backSettings") }}</router-link>
       </div>
     </div>
     <section class="card">
       <div class="toolbar">
-        <select v-model="projectFilter" style="max-width: 240px" @change="reload">
-          <option value="">{{ t("ops.allProjects") }}</option>
-          <option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
+        <t-select :placeholder="t('ops.allProjects')"  v-model="projectFilter" style="max-width: 240px" @change="reload">
+          <t-option value="">{{ t("ops.allProjects") }}</t-option>
+          <t-option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+        </t-select>
         <input v-model="actionFilter" :placeholder="t('ops.actionPh')" style="max-width: 220px" @keydown.enter="reload" />
-        <button class="secondary" type="button" @click="reload">{{ t("ops.filter") }}</button>
-        <button class="secondary" type="button" @click="clearFilters">{{ t("ops.clear") }}</button>
+        <t-button theme="default" variant="outline" type="button" @click="reload">{{ t("ops.filter") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" @click="clearFilters">{{ t("ops.clear") }}</t-button>
       </div>
       <p v-if="error" class="muted">{{ error }}</p>
       <p class="muted">{{ t("ops.total", { n: total }) }}</p>
@@ -55,9 +55,9 @@
         </table>
       </div>
       <div class="row" style="margin-top: 10px">
-        <button class="secondary" type="button" :disabled="offset <= 0" @click="prevPage">{{ t("ops.prev") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="offset <= 0" @click="prevPage">{{ t("ops.prev") }}</t-button>
         <span class="muted">{{ t("ops.page", { page: page, pages: pages }) }}</span>
-        <button class="secondary" type="button" :disabled="offset + limit >= total" @click="nextPage">{{ t("ops.next") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="offset + limit>= total" @click="nextPage">{{ t("ops.next") }}</t-button>
       </div>
     </section>
   </main>

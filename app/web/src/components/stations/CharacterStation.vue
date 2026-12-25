@@ -4,14 +4,14 @@
     <p class="muted">{{ t("char.lead") }}</p>
     <p v-if="!ws.payload.value.script_confirmed" class="muted">{{ t("char.needScript") }}</p>
     <p v-if="ws.payload.value.character?.fallback_note" class="muted">{{ ws.payload.value.character.fallback_note }}</p>
-    <button v-if="ws.payload.value.script_confirmed && !ws.payload.value.character?.look_file && ws.payload.value.kind !== 'three'" @click="ws.makeLooks" :disabled="ws.busy.value">{{ t("char.makeLook") }}</button>
-    <button v-if="ws.payload.value.script_confirmed && ws.payload.value.kind === 'three'" @click="ws.threeD" :disabled="ws.busy.value">
+    <t-button theme="primary" variant="base" v-if="ws.payload.value.script_confirmed && !ws.payload.value.character?.look_file && ws.payload.value.kind !== 'three'" @click="ws.makeLooks" :disabled="ws.busy.value">{{ t("char.makeLook") }}</t-button>
+    <t-button theme="primary" variant="base" v-if="ws.payload.value.script_confirmed && ws.payload.value.kind === 'three'" @click="ws.threeD" :disabled="ws.busy.value">
       {{ subtype === "3D 角色" ? t("char.start3d") : t("char.start3dScene") }}
-    </button>
+    </t-button>
     <p v-if="ws.payload.value.kind === 'three' && subtype === '3D 角色'" class="muted">{{ t("char.threeRoleHint") }}</p>
     <p v-else-if="ws.payload.value.kind === 'three'" class="muted">{{ t("char.threeSceneHint", { subtype }) }}</p>
     <div v-if="ws.payload.value.script_confirmed && ws.payload.value.kind === 'three' && subtype !== '3D 角色'" class="row" style="margin-top: 8px">
-      <button class="secondary" type="button" :disabled="lineBusy" @click="submitShowcaseLine">{{ t("char.bgShowcase") }}</button>
+      <t-button theme="default" variant="outline" type="button" :disabled="lineBusy" @click="submitShowcaseLine">{{ t("char.bgShowcase") }}</t-button>
       <span v-if="lineNote" class="muted">{{ lineNote }}</span>
     </div>
     <div v-if="showcaseFrames.length" style="margin-top: 10px">
@@ -34,14 +34,14 @@
       <div class="muted">{{ t("char.confirmHeadHint") }}</div>
       <img :src="ws.files.value.character_head" :alt="t('char.confirmHead')" style="max-width: 240px; background: #f4f1ea" />
       <div class="row" style="margin-top: 8px">
-        <button @click="ws.confirmHead" :disabled="ws.busy.value">{{ t("char.confirmHead") }}</button>
+        <t-button theme="primary" variant="base" @click="ws.confirmHead" :disabled="ws.busy.value">{{ t("char.confirmHead") }}</t-button>
       </div>
     </div>
     <div v-if="ws.payload.value.character?.head_confirmed && ws.files.value.character_body && !ws.payload.value.character?.body_confirmed" style="margin-top: 10px">
       <div class="muted">{{ t("char.confirmBodyHint") }}</div>
       <img :src="ws.files.value.character_body" :alt="t('char.confirmBody')" style="max-width: 240px; background: #f4f1ea" />
       <div class="row" style="margin-top: 8px">
-        <button @click="ws.confirmBody" :disabled="ws.busy.value">{{ t("char.confirmBody") }}</button>
+        <t-button theme="primary" variant="base" @click="ws.confirmBody" :disabled="ws.busy.value">{{ t("char.confirmBody") }}</t-button>
       </div>
     </div>
     <div v-if="ws.characterRenders.value.length" class="row" style="margin-top: 10px; flex-wrap: wrap">

@@ -8,11 +8,11 @@
         <div>{{ t("cut.next", { next: audioMode ? t("cut.nextAudio") : t("cut.nextVideo") }) }}</div>
       </div>
       <label>{{ t("cut.name") }}</label>
-      <input v-model="name" :placeholder="t('cut.namePh')" />
+      <t-input v-model="name" :placeholder="t('cut.namePh')" />
       <label>{{ t("cut.file") }}</label>
       <input type="file" accept="video/*" @change="onFile" />
       <p v-if="error" class="muted">{{ error }}</p>
-      <button @click="submit" :disabled="busy || !file">{{ busy ? t("cut.importing") : t("cut.submit") }}</button>
+      <t-button theme="primary" variant="base" @click="submit" :disabled="busy || !file">{{ busy ? t("cut.importing") : t("cut.submit") }}</t-button>
     </section>
   </main>
 </template>

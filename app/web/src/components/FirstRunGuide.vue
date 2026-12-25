@@ -1,11 +1,16 @@
 <template>
-  <div class="guide-overlay" role="dialog" aria-modal="true">
-    <section class="card guide-card">
-      <div class="row" style="justify-content: space-between">
-        <h2 style="margin: 0">{{ t("guide.title") }}</h2>
-        <button class="secondary" type="button" :disabled="busy" @click="skip">{{ t("guide.skip") }}</button>
-      </div>
-      <p class="muted">{{ t("guide.lead") }}</p>
+  <t-dialog
+    :visible="true"
+    :header="t('guide.title')"
+    :width="720"
+    :footer="false"
+    dialog-class-name="guide-dialog"
+    @close="skip"
+  >
+    <div class="row" style="justify-content: flex-end; margin-bottom: 2px">
+      <t-button variant="outline" size="small" :disabled="busy" @click="skip">{{ t("guide.skip") }}</t-button>
+    </div>
+    <p class="muted">{{ t("guide.lead") }}</p>
 
       <div v-if="step === 1">
         <h3>{{ t("guide.step1") }}</h3>
@@ -18,8 +23,8 @@
         </div>
         <label style="margin-top: 10px">{{ t("guide.keyLabel", { name: providerName(providerId) }) }}</label>
         <div class="row">
-          <input v-model="key" type="password" :placeholder="t('models.keyPh')" style="max-width: 360px" autocomplete="off" />
-          <button type="button" :disabled="busy || !key.trim()" @click="saveKey">{{ t("guide.saveKeyNext") }}</button>
+          <t-input v-model="key" type="password" :placeholder="t('models.keyPh')" style="max-width: 360px" autocomplete="off" />
+          <t-button theme="primary" variant="base" type="button" :disabled="busy || !key.trim()" @click="saveKey">{{ t("guide.saveKeyNext") }}</t-button>
         </div>
         <p v-if="error" class="muted">{{ error }}</p>
         <p class="muted">{{ t("guide.keyNote") }}</p>
@@ -57,8 +62,8 @@
         <p class="muted">{{ t("guide.tierHint") }}</p>
         <p v-if="error" class="muted">{{ error }}</p>
         <div class="row" style="margin-top: 10px">
-          <button class="secondary" type="button" :disabled="busy" @click="step = 1">{{ t("guide.back") }}</button>
-          <button type="button" :disabled="busy || !modelId" @click="saveModel">{{ t("guide.saveModelNext") }}</button>
+          <t-button theme="default" variant="outline" type="button" :disabled="busy" @click="step = 1">{{ t("guide.back") }}</t-button>
+          <t-button theme="primary" variant="base" type="button" :disabled="busy || !modelId" @click="saveModel">{{ t("guide.saveModelNext") }}</t-button>
         </div>
       </div>
 
@@ -67,12 +72,11 @@
         <p class="muted">{{ t("guide.doneText", { name: modelName }) }}</p>
         <p class="muted">{{ t("guide.optionalNote") }}</p>
         <div class="row" style="margin-top: 10px">
-          <button type="button" @click="finish">{{ t("guide.backHome") }}</button>
+          <t-button theme="primary" type="button" @click="finish">{{ t("guide.backHome") }}</t-button>
           <router-link class="btn secondary" to="/models" @click="finish()">{{ t("guide.openModels") }}</router-link>
         </div>
       </div>
-    </section>
-  </div>
+  </t-dialog>
 </template>
 
 <script setup lang="ts">

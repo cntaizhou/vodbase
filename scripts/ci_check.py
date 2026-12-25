@@ -1,0 +1,113 @@
+"""CI 可跑的轻量自检：只依赖标准库，不需要本机作品和视频素材。
+
+用法：python scripts/ci_check.py
+本机完整的 74 项验收检查仍用 python -m pipeline.constraint_check（需要本机作品与素材）。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FAILED: list[str] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    mark = "OK  " if condition else "FAIL"
+    print(f"[{mark}] {name}" + (f" — {detail}" if detail else ""))
+    if not condition:
+        FAILED.append(name)
+
+
+def read(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def main() -> int:
+    # 1. 界面文案中英文 key 对齐
+    locales = json.loads(read("app/web/src/locales.json"))
+    zh, en = locales.get("zh-CN") or {}, locales.get("en") or {}
+    missing_en = sorted(set(zh) - set(en))
+    missing_zh = sorted(set(en) - set(zh))
+    empty_values = sorted(k for k, v in {**zh, **en}.items() if not str(v or "").strip())
+    check("中英文文案 key 对齐", not missing_en and not missing_zh, f"{len(zh)} keys")
+    check("文案没有空值", not empty_values, ", ".join(empty_values[:5]))
+
+    # 2. 验收快照夹具存在且内容可用
+    fixture_path = ROOT / "tests" / "fixtures" / "acceptance_views.json"
+    check("验收快照夹具存在", fixture_path.is_file(), str(fixture_path.relative_to(ROOT)))
+    if fixture_path.is_file():
+        fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+        projects = fixture.get("projects") or {}
+        check(
+            "验收快照包含四个验收项目",
+            all(pid in projects for pid in ("8d569dc3a8", "c9d1a70bbb", "a9f2b69abf", "e929c30ed2")),
+            ", ".join(sorted(projects)),
+        )
+        formal = (projects.get("a9f2b69abf") or {}).get("formal_review") or {}
+        shots = {str(item.get("shot_id")): item for item in formal.get("shots") or []}
+        check(
+            "验收快照记录镜头1和2未通过",
+            shots.get("1", {}).get("ok") is False and shots.get("2", {}).get("ok") is False,
+            "shots 1/2 ok=False",
+        )
+        restored = (projects.get("c9d1a70bbb") or {}).get("payload") or {}
+        check("验收快照保留连环画确认稿", "茶杯" in str(restored.get("script") or "") and restored.get("script_confirmed") is False)
+
+    # 3. 源码里被约束检查直接读取的约定不能丢
+    chat_src = read("app/web/src/components/AgentChat.vue")
+    check(
+        "对话附图会压到 720p 再送出",
+        all(token in chat_src for token in ("toDataURL", "1280", "720", "image")),
+    )
+    create_src = read("app/web/src/views/CreateView.vue")
+    check(
+        "创建页保留海报入口与 6–180 秒时长上下限",
+        'typeId.value === "graphic"' in create_src
+        and 'min="6"' in create_src
+        and 'max="180"' in create_src
+        and 'max="0"' not in create_src,
+    )
+    view_src = read("app/web/src/workspace/useProjectWorkspace.ts")
+    check(
+        "待确认与重新确认提示分开",
+        "确认眼前这份剧本" in view_src and "待重新确认剧本" in view_src,
+    )
+
+    # 4. 前端工程使用 TDesign（腾讯开源设计体系）并保持依赖声明
+    pkg = json.loads(read("app/web/package.json"))
+    deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
+    check("前端依赖声明 TDesign", "tdesign-vue-next" in deps and "tdesign-icons-vue-next" in deps)
+    main_src = read("app/web/src/main.ts")
+    check("入口已注册 TDesign 与主题", "tdesign-vue-next" in main_src and "tdesign-theme.css" in main_src)
+    vue_files = list((ROOT / "app" / "web" / "src").rglob("*.vue"))
+    tdesign_tags = sum(len(re.findall(r"<t-[a-z-]+", p.read_text(encoding="utf-8"))) for p in vue_files)
+    check("界面使用 TDesign 组件", tdesign_tags > 100, f"{tdesign_tags} 处 t-* 组件")
+    check("没有遗留浏览器原生 confirm/alert", not any(
+        re.search(r"window\.(confirm|alert)\(", p.read_text(encoding="utf-8"))
+        for p in (ROOT / "app" / "web" / "src").rglob("*.vue")
+    ))
+
+    # 5. 关键配置 JSON 可解析
+    for rel in ("config/models.example.json", "app/web/tsconfig.json"):
+        path = ROOT / rel
+        if path.is_file():
+            try:
+                json.loads(path.read_text(encoding="utf-8"))
+                check(f"{rel} 可解析", True)
+            except json.JSONDecodeError as exc:
+                check(f"{rel} 可解析", False, str(exc))
+
+    print()
+    if FAILED:
+        print(f"CI 自检失败 {len(FAILED)} 项：" + "、".join(FAILED))
+        return 1
+    print("CI 自检全部通过。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -6,7 +6,7 @@
       <div class="row">
         <div style="flex: 1; min-width: 200px">
           <label>{{ t("overview.jobClient") }}</label>
-          <input v-model="job.client" :placeholder="t('exp.clientPh')" />
+          <t-input v-model="job.client" :placeholder="t('exp.clientPh')" />
         </div>
         <div style="flex: 1; min-width: 160px">
           <label>{{ t("overview.jobDeadline") }}</label>
@@ -14,11 +14,11 @@
         </div>
         <div style="min-width: 150px">
           <label>{{ t("exp.jobStatus") }}</label>
-          <select v-model="job.delivery_status">
-            <option value="制作中">{{ t("wb.delivery.making") }}</option>
-            <option value="待客户确认">{{ t("wb.delivery.review") }}</option>
-            <option value="已交付">{{ t("wb.delivery.delivered") }}</option>
-          </select>
+          <t-select v-model="job.delivery_status">
+            <t-option value="制作中">{{ t("wb.delivery.making") }}</t-option>
+            <t-option value="待客户确认">{{ t("wb.delivery.review") }}</t-option>
+            <t-option value="已交付">{{ t("wb.delivery.delivered") }}</t-option>
+          </t-select>
         </div>
         <div style="min-width: 130px">
           <label>{{ t("exp.agreedRevisions") }}</label>
@@ -26,37 +26,37 @@
         </div>
       </div>
       <label>{{ t("exp.scope") }}</label>
-      <input v-model="job.scope" :placeholder="t('exp.scopePh')" />
+      <t-input v-model="job.scope" :placeholder="t('exp.scopePh')" />
       <label class="row" style="margin-top: 10px">
         <input v-model="job.promo_authorized" type="checkbox" style="width: auto" />
         {{ t("exp.promoAuth") }}
       </label>
       <label>{{ t("exp.note") }}</label>
-      <input v-model="job.note" :placeholder="t('exp.optional')" />
+      <t-input v-model="job.note" :placeholder="t('exp.optional')" />
       <h3>{{ t("exp.rightsTitle") }}</h3>
       <p class="muted">{{ t("exp.rightsHint") }}</p>
       <div class="row">
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("exp.portrait") }}</label>
-          <input v-model="job.portrait_rights" :placeholder="t('exp.portraitPh')" />
+          <t-input v-model="job.portrait_rights" :placeholder="t('exp.portraitPh')" />
         </div>
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("exp.location") }}</label>
-          <input v-model="job.location_rights" :placeholder="t('exp.locationPh')" />
+          <t-input v-model="job.location_rights" :placeholder="t('exp.locationPh')" />
         </div>
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("exp.music") }}</label>
-          <input v-model="job.music_rights" :placeholder="t('exp.musicPh')" />
+          <t-input v-model="job.music_rights" :placeholder="t('exp.musicPh')" />
         </div>
       </div>
       <div class="row" style="margin-top: 10px">
-        <button type="button" :disabled="jobBusy" @click="saveJob">{{ t("exp.saveJob") }}</button>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="doPackage">{{ t("exp.package") }}</button>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="doDeliver">{{ t("exp.deliver") }}</button>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="toggleArchive">{{ info?.archived ? t("wb.unarchive") : t("exp.archive") }}</button>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="doDuplicate">{{ t("exp.duplicate") }}</button>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="doNextSeason">{{ t("exp.nextSeason") }}</button>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="doCostSheet">{{ t("overview.exportCost") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="jobBusy" @click="saveJob">{{ t("exp.saveJob") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doPackage">{{ t("exp.package") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doDeliver">{{ t("exp.deliver") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="toggleArchive">{{ info?.archived ? t("wb.unarchive") : t("exp.archive") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doDuplicate">{{ t("exp.duplicate") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doNextSeason">{{ t("exp.nextSeason") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doCostSheet">{{ t("overview.exportCost") }}</t-button>
       </div>
       <p v-if="jobNote" class="muted">{{ jobNote }}</p>
       <p v-if="info" class="muted">
@@ -72,8 +72,8 @@
       </div>
       <label>{{ t("exp.clientConfirm") }}</label>
       <div class="row">
-        <input v-model="confirmNote" :placeholder="t('exp.clientConfirmPh')" style="max-width: 360px" />
-        <button class="secondary" type="button" :disabled="jobBusy" @click="recordConfirm">{{ t("exp.recordConfirm") }}</button>
+        <t-input v-model="confirmNote" :placeholder="t('exp.clientConfirmPh')" style="max-width: 360px" />
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="recordConfirm">{{ t("exp.recordConfirm") }}</t-button>
       </div>
       <div v-for="(item, index) in info?.client_confirmations || []" :key="'cc-' + index" class="muted">
         {{ item.at }} · {{ item.note }}
@@ -92,7 +92,7 @@
       <h2>{{ t("exp.tablesTitle") }}</h2>
       <p class="muted">{{ t("exp.tablesHint") }}</p>
       <div class="row">
-        <button class="secondary" type="button" :disabled="jobBusy" @click="doExportTables">{{ t("exp.exportTables") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doExportTables">{{ t("exp.exportTables") }}</t-button>
       </div>
       <p v-if="tablesNote" class="muted">{{ tablesNote }}</p>
       <div v-if="tablesFiles.length">
@@ -115,8 +115,8 @@
           <label>{{ t("exp.bleedMm") }}</label>
           <input v-model.number="printBleed" type="number" min="0" step="0.1" :placeholder="t('exp.optional')" style="width: 120px" />
         </div>
-        <button class="secondary" type="button" :disabled="jobBusy" @click="savePrintSpec">{{ t("exp.savePrint") }}</button>
-        <button type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed" @click="doExportPrintPdf">{{ t("exp.exportPrint") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="savePrintSpec">{{ t("exp.savePrint") }}</t-button>
+        <t-button theme="primary" variant="base" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed" @click="doExportPrintPdf">{{ t("exp.exportPrint") }}</t-button>
       </div>
       <p v-if="printNote" class="muted">{{ printNote }}</p>
       <p v-if="ws.payload.value.print_spec?.width_mm">
@@ -134,27 +134,27 @@
       <div class="row">
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("exp.brandLogo") }}</label>
-          <select v-model="brandKit.logo_asset_id">
-            <option value="">{{ t("exp.noUse") }}</option>
-            <option v-for="item in assetOptions" :key="'lg-' + item.id" :value="item.id">{{ item.name }}</option>
-          </select>
+          <t-select :placeholder="t('exp.noUse')"  v-model="brandKit.logo_asset_id">
+            <t-option value="">{{ t("exp.noUse") }}</t-option>
+            <t-option v-for="item in assetOptions" :key="'lg-' + item.id" :value="item.id">{{ item.name }}</t-option>
+          </t-select>
         </div>
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("exp.brandEndcard") }}</label>
-          <select v-model="brandKit.endcard_asset_id">
-            <option value="">{{ t("exp.noUse") }}</option>
-            <option v-for="item in assetOptions" :key="'ec-' + item.id" :value="item.id">{{ item.name }}</option>
-          </select>
+          <t-select :placeholder="t('exp.noUse')"  v-model="brandKit.endcard_asset_id">
+            <t-option value="">{{ t("exp.noUse") }}</t-option>
+            <t-option v-for="item in assetOptions" :key="'ec-' + item.id" :value="item.id">{{ item.name }}</t-option>
+          </t-select>
         </div>
       </div>
       <div class="row">
         <div style="flex: 1; min-width: 200px">
           <label>{{ t("exp.cta") }}</label>
-          <input v-model="brandKit.cta_text" :placeholder="t('exp.ctaPh')" />
+          <t-input v-model="brandKit.cta_text" :placeholder="t('exp.ctaPh')" />
         </div>
         <div style="flex: 1; min-width: 200px">
           <label>{{ t("exp.footer") }}</label>
-          <input v-model="brandKit.footer_text" :placeholder="t('exp.footerPh')" />
+          <t-input v-model="brandKit.footer_text" :placeholder="t('exp.footerPh')" />
         </div>
       </div>
       <label class="row" style="margin-top: 6px">
@@ -162,7 +162,7 @@
         {{ t("exp.brandConfirm") }}
       </label>
       <div class="row" style="margin-top: 6px">
-        <button class="secondary" type="button" :disabled="jobBusy" @click="saveBrandKit">{{ t("exp.saveBrand") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="saveBrandKit">{{ t("exp.saveBrand") }}</t-button>
       </div>
       <h3>{{ t("exp.options") }}</h3>
       <div class="row">
@@ -174,7 +174,7 @@
         <label class="row" style="margin: 0; width: auto"><input v-model="adUseBrand" type="checkbox" style="width: auto" /> {{ t("exp.reuseBrand") }}</label>
       </div>
       <div class="row" style="margin-top: 8px">
-        <button class="secondary" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed || !adDurations.length || !adAspects.length" @click="doExportAdVersions">导出广告版本</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed || !adDurations.length || !adAspects.length" @click="doExportAdVersions">导出广告版本</t-button>
         <span v-if="!ws.payload.value.film_confirmed" class="muted">{{ t("exp.needFilm") }}</span>
       </div>
       <p v-if="adNote" class="muted">{{ adNote }}</p>
@@ -203,10 +203,10 @@
       <p v-if="!ws.payload.value.film_confirmed" class="muted">{{ t("exp.needFilm") }}</p>
       <div v-if="ws.payload.value.film_confirmed">
         <label>{{ t("exp.sampleWatermark") }}</label>
-        <select v-model="ws.watermarkId.value">
-          <option value="">{{ t("exp.sampleWatermarkDefault") }}</option>
-          <option v-for="item in watermarks" :key="item.id" :value="item.id">{{ item.name }} ({{ item.kind === "image" ? t("exp.wmKindImage") : t("exp.wmKindText") }})</option>
-        </select>
+        <t-select :placeholder="t('exp.sampleWatermarkDefault')"  v-model="ws.watermarkId.value">
+          <t-option value="">{{ t("exp.sampleWatermarkDefault") }}</t-option>
+          <t-option v-for="item in watermarks" :key="item.id" :value="item.id">{{ item.name }} ({{ item.kind === "image" ? t("exp.wmKindImage") : t("exp.wmKindText") }})</t-option>
+        </t-select>
         <p class="muted">{{ t("exp.wmHint") }}</p>
         <label class="row" style="margin-top: 8px">
           <input v-model="ws.filmWatermark.value" type="checkbox" style="width: auto" />
@@ -218,8 +218,8 @@
         </label>
         <p class="muted">{{ t("project.jianyingHint") }}</p>
         <div class="row" style="margin-top: 10px">
-          <button @click="ws.exportSample">{{ t("exp.exportSample") }}</button>
-          <button class="secondary" @click="ws.exportFilm">{{ t("exp.exportFilm") }}</button>
+          <t-button theme="primary" variant="base" @click="ws.exportSample">{{ t("exp.exportSample") }}</t-button>
+          <t-button theme="default" variant="outline" @click="ws.exportFilm">{{ t("exp.exportFilm") }}</t-button>
         </div>
         <video v-if="ws.files.value.sample" :src="ws.files.value.sample" controls></video>
         <video v-if="ws.files.value.export" :src="ws.files.value.export" controls></video>
@@ -233,8 +233,8 @@
         <p class="muted" v-if="ws.jianyingStatus.value.note">{{ ws.jianyingStatus.value.note }}</p>
         <p class="muted" v-if="ws.jianyingStatus.value.version">{{ t("project.jianyingVersion") }}{{ ws.jianyingStatus.value.version }}</p>
         <div class="row">
-          <button class="secondary" @click="ws.exportJianyingDraft" :disabled="ws.busy.value">{{ t("project.jianyingExport") }}</button>
-          <button class="secondary" @click="ws.installJianyingDraft" :disabled="ws.busy.value || !ws.payload.value.jianying_draft">{{ t("project.jianyingInstall") }}</button>
+          <t-button theme="default" variant="outline" @click="ws.exportJianyingDraft" :disabled="ws.busy.value">{{ t("project.jianyingExport") }}</t-button>
+          <t-button theme="default" variant="outline" @click="ws.installJianyingDraft" :disabled="ws.busy.value || !ws.payload.value.jianying_draft">{{ t("project.jianyingInstall") }}</t-button>
         </div>
         <p v-if="ws.payload.value.jianying_draft?.dir">{{ t("project.jianyingDir") }}{{ ws.payload.value.jianying_draft.dir }}</p>
         <p class="muted" v-if="ws.payload.value.jianying_note">{{ ws.payload.value.jianying_note }}</p>
@@ -245,16 +245,16 @@
         <label>{{ t("exp.coverTime") }}</label>
         <input v-model.number="ws.coverTime.value" type="number" step="any" min="0" />
         <label>{{ t("exp.coverText") }}</label>
-        <input v-model="ws.coverTitle.value" />
-        <button class="secondary" @click="ws.pickCover" :disabled="ws.busy.value">{{ t("exp.pickCover") }}</button>
+        <t-input v-model="ws.coverTitle.value" />
+        <t-button theme="default" variant="outline" @click="ws.pickCover" :disabled="ws.busy.value">{{ t("exp.pickCover") }}</t-button>
         <img v-if="ws.files.value.cover" :src="ws.files.value.cover" :alt="t('exp.cover')" style="max-width: 240px; margin-top: 10px" />
         <h3>{{ t("exp.deliverables") }}</h3>
         <p class="muted">{{ t("exp.deliverablesHint") }}</p>
         <div class="row">
-          <button class="secondary" @click="ws.exportDeliver({ master: true })">{{ t("exp.master") }}</button>
-          <button class="secondary" @click="ws.exportDeliver({ stems: true })">{{ t("exp.stems") }}</button>
-          <button class="secondary" @click="ws.exportDeliver({ captions: true })">{{ t("exp.captions") }}</button>
-          <button class="secondary" @click="ws.exportDeliver({ cover: true })">{{ t("exp.cover") }}</button>
+          <t-button theme="default" variant="outline" @click="ws.exportDeliver({ master: true })">{{ t("exp.master") }}</t-button>
+          <t-button theme="default" variant="outline" @click="ws.exportDeliver({ stems: true })">{{ t("exp.stems") }}</t-button>
+          <t-button theme="default" variant="outline" @click="ws.exportDeliver({ captions: true })">{{ t("exp.captions") }}</t-button>
+          <t-button theme="default" variant="outline" @click="ws.exportDeliver({ cover: true })">{{ t("exp.cover") }}</t-button>
         </div>
         <p v-if="ws.files.value.master">{{ t("exp.masterFile", { file: ws.files.value.master }) }}</p>
         <p v-if="ws.files.value.voice_stem">{{ t("exp.voiceStem", { file: ws.files.value.voice_stem }) }}</p>
@@ -270,9 +270,9 @@
           </label>
         </div>
         <div class="row">
-          <button class="secondary" type="button" :disabled="platformBusy || !platformPicked.length" @click="doExportPlatforms">
+          <t-button theme="default" variant="outline" type="button" :disabled="platformBusy || !platformPicked.length" @click="doExportPlatforms">
             {{ platformBusy ? t("exp.exporting") : t("exp.exportPlatforms") }}
-          </button>
+          </t-button>
         </div>
         <p v-if="platformNote" class="muted">{{ platformNote }}</p>
         <div v-if="platformExports.length">

@@ -6,8 +6,8 @@
         <p class="muted">{{ hint }}</p>
       </div>
       <div class="row">
-        <button class="secondary" type="button" @click="$emit('back')">{{ t("shell.back") }}</button>
-        <button type="button" :disabled="!nextId" @click="$emit('next')">{{ t("shell.next") }} →</button>
+        <t-button variant="outline" @click="$emit('back')">{{ t("shell.back") }}</t-button>
+        <t-button theme="primary" :disabled="!nextId" @click="$emit('next')">{{ t("shell.next") }} →</t-button>
       </div>
     </header>
     <div class="station-main">
@@ -19,11 +19,25 @@
         <p class="muted">{{ t("shell.outputHint") }}</p>
       </div>
       <div class="station-out-files">
-        <span v-for="item in files" :key="item.name" class="out-chip" :class="{ exists: item.exists }">
-          <span>{{ item.exists ? "✓" : "·" }}</span>
-          <strong>{{ item.name }}</strong>
-          <em class="muted">{{ item.exists ? t("shell.exists") : t("shell.missing") }} · {{ writerName(item.writer) }}</em>
-        </span>
+        <template v-for="item in files" :key="item.name">
+          <a
+            v-if="item.exists && item.url"
+            class="out-chip exists out-link"
+            :href="item.url"
+            target="_blank"
+            rel="noreferrer"
+            :title="t('shell.openFile') + ' ' + item.name"
+          >
+            <t-icon name="file" size="14px" />
+            <strong>{{ item.name }}</strong>
+            <em class="muted">{{ t("shell.exists") }} · {{ writerName(item.writer) }}</em>
+          </a>
+          <span v-else class="out-chip">
+            <t-icon name="file" size="14px" />
+            <strong>{{ item.name }}</strong>
+            <em class="muted">{{ item.exists ? t("shell.exists") : t("shell.missing") }} · {{ writerName(item.writer) }}</em>
+          </span>
+        </template>
       </div>
       <slot name="confirm" />
     </aside>
@@ -37,7 +51,7 @@ defineProps<{
   title: string;
   hint: string;
   nextId: string;
-  files: { name: string; writer: string; exists: boolean }[];
+  files: { name: string; writer: string; exists: boolean; url?: string }[];
 }>();
 defineEmits<{ back: []; next: [] }>();
 

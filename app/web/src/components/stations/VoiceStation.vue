@@ -5,21 +5,21 @@
       <p v-if="ws.voiceReason.value" class="muted">{{ ws.voiceReason.value }}</p>
       <p v-else class="muted">{{ t("voice.dubHint") }}</p>
       <p v-if="ws.payload.value.voice_preview?.voice" class="muted">{{ t("voice.previewVoice") }}: {{ ws.payload.value.voice_preview.voice }}</p>
-      <button @click="ws.listenVoice" :disabled="ws.busy.value || !ws.files.value.picture">{{ t("voice.listen") }}</button>
+      <t-button theme="primary" variant="base" @click="ws.listenVoice" :disabled="ws.busy.value || !ws.files.value.picture">{{ t("voice.listen") }}</t-button>
       <audio v-if="ws.files.value.voice_preview" :src="ws.files.value.voice_preview" controls></audio>
       <div class="row" style="margin-top: 10px">
-        <button @click="ws.lockVoice" :disabled="ws.busy.value || !ws.payload.value.voice_preview_done || ws.payload.value.voice_locked">{{ t("voice.lock") }}</button>
-        <button @click="ws.makeVoice" :disabled="ws.busy.value || !ws.payload.value.voice_locked">{{ t("voice.makeVoice") }}</button>
+        <t-button theme="primary" variant="base" @click="ws.lockVoice" :disabled="ws.busy.value || !ws.payload.value.voice_preview_done || ws.payload.value.voice_locked">{{ t("voice.lock") }}</t-button>
+        <t-button theme="primary" variant="base" @click="ws.makeVoice" :disabled="ws.busy.value || !ws.payload.value.voice_locked">{{ t("voice.makeVoice") }}</t-button>
       </div>
       <p v-if="ws.payload.value.voice_locked" class="muted">{{ t("voice.locked") }}: {{ ws.payload.value.locked_voice?.name || ws.payload.value.voice_preview?.voice }}</p>
       <audio v-if="ws.files.value.voice" :src="ws.files.value.voice" controls></audio>
       <h3>{{ t("voice.usedVoice") }}</h3>
       <div class="row">
-        <select v-model="voicePicked" style="max-width: 260px">
-          <option value="">{{ t("voice.defaultVoice") }}</option>
-          <option v-for="item in voiceItems" :key="item.name" :value="item.name">{{ item.name }}</option>
-        </select>
-        <button class="secondary" type="button" :disabled="savingVoice" @click="saveVoiceChoice">{{ t("voice.useVoice") }}</button>
+        <t-select :placeholder="t('voice.defaultVoice')"  v-model="voicePicked" style="max-width: 260px">
+          <t-option value="">{{ t("voice.defaultVoice") }}</t-option>
+          <t-option v-for="item in voiceItems" :key="item.name" :value="item.name">{{ item.name }}</t-option>
+        </t-select>
+        <t-button theme="default" variant="outline" type="button" :disabled="savingVoice" @click="saveVoiceChoice">{{ t("voice.useVoice") }}</t-button>
         <span class="muted">{{ t("voice.voiceHint") }}</span>
       </div>
       <p v-if="voiceNote" class="muted">{{ voiceNote }}</p>
@@ -27,16 +27,16 @@
       <p class="muted">{{ t("voice.libraryHint") }}</p>
       <div v-for="item in voiceItems" :key="'v-' + item.name" class="row" style="justify-content: space-between; margin: 4px 0">
         <span>{{ item.name }} <span class="muted">（{{ (item.prompt_text || "").slice(0, 24) }}）</span></span>
-        <button class="secondary" type="button" :disabled="voiceBusy" @click="removeVoice(item.name)">{{ t("common.delete") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="voiceBusy" @click="removeVoice(item.name)">{{ t("common.delete") }}</t-button>
       </div>
       <label>{{ t("voice.name") }}</label>
-      <input v-model="voiceName" :placeholder="t('voice.namePh')" />
+      <t-input v-model="voiceName" :placeholder="t('voice.namePh')" />
       <label>{{ t("voice.promptText") }}</label>
-      <input v-model="voicePrompt" :placeholder="t('voice.promptPh')" />
+      <t-input v-model="voicePrompt" :placeholder="t('voice.promptPh')" />
       <label>{{ t("voice.file") }}</label>
       <input type="file" accept="audio/wav,audio/mpeg,audio/*" :disabled="voiceBusy" @change="onVoiceFile" />
       <div class="row" style="margin-top: 8px">
-        <button type="button" :disabled="voiceBusy || !voiceFile" @click="uploadVoice">{{ voiceBusy ? t("common.saving") : t("voice.upload") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="voiceBusy || !voiceFile" @click="uploadVoice">{{ voiceBusy ? t("common.saving") : t("voice.upload") }}</t-button>
         <span v-if="voiceFile" class="muted">{{ t("voice.pickedFile", { name: voiceFile.name }) }}</span>
       </div>
       <p v-if="voiceNote" class="muted">{{ voiceNote }}</p>
@@ -45,7 +45,7 @@
       <h2>{{ t("voice.proofTitle") }}</h2>
       <p class="muted">{{ t("voice.proofHint") }}</p>
       <p v-if="ws.payload.value.needs_reproofread" class="muted">{{ t("voice.needReproof") }}</p>
-      <button @click="ws.makeSubtitles" :disabled="ws.busy.value || !ws.payload.value.voice_locked">{{ t("voice.makeSubtitles") }}</button>
+      <t-button theme="primary" variant="base" @click="ws.makeSubtitles" :disabled="ws.busy.value || !ws.payload.value.voice_locked">{{ t("voice.makeSubtitles") }}</t-button>
       <div v-if="ws.cueDraft.value.length" class="cue-list">
         <div v-for="(cue, index) in ws.cueDraft.value" :key="index" class="cue-row">
           <label>{{ t("voice.cueStart", { n: index + 1 }) }}</label>
@@ -53,15 +53,15 @@
           <label>{{ t("voice.cueEnd") }}</label>
           <input v-model.number="cue.end" type="number" step="any" min="0" @input="ws.cueDirty.value = true" />
           <label>{{ t("voice.cueText") }}</label>
-          <textarea v-model="cue.text" rows="2" @input="ws.cueDirty.value = true"></textarea>
+          <t-textarea v-model="cue.text" :autosize="{ minRows: 2 }" @input="ws.cueDirty.value = true" />
         </div>
       </div>
       <div class="row" style="margin-top: 10px" v-if="ws.payload.value.subtitles_ready">
-        <button class="secondary" @click="ws.saveProofread" :disabled="ws.busy.value">{{ t("voice.saveProof") }}</button>
-        <button @click="ws.confirmProofread" :disabled="ws.busy.value || ws.payload.value.proofread_done">{{ t("voice.confirmProof") }}</button>
+        <t-button theme="default" variant="outline" @click="ws.saveProofread" :disabled="ws.busy.value">{{ t("voice.saveProof") }}</t-button>
+        <t-button theme="primary" variant="base" @click="ws.confirmProofread" :disabled="ws.busy.value || ws.payload.value.proofread_done">{{ t("voice.confirmProof") }}</t-button>
       </div>
       <p v-if="ws.payload.value.proofread_done" class="muted">{{ t("voice.proofDone") }}{{ ws.payload.value.proofread_changed ? t("voice.proofChanged") : t("voice.proofSame") }}</p>
-      <button v-if="ws.payload.value.proofread_done" @click="ws.assembleFilm" :disabled="ws.busy.value || ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut">{{ ws.files.value.film ? t("voice.reburn") : t("voice.burn") }}</button>
+      <t-button theme="primary" variant="base" v-if="ws.payload.value.proofread_done" @click="ws.assembleFilm" :disabled="ws.busy.value || ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut">{{ ws.files.value.film ? t("voice.reburn") : t("voice.burn") }}</t-button>
       <p class="muted">{{ t("voice.standalone") }}</p>
     </section>
     <section class="card">
@@ -74,9 +74,9 @@
         </label>
       </div>
       <div class="row">
-        <button type="button" :disabled="translating || !picked.length || !ws.payload.value.subtitles_ready" @click="translate">
+        <t-button theme="primary" variant="base" type="button" :disabled="translating || !picked.length || !ws.payload.value.subtitles_ready" @click="translate">
           {{ translating ? t("voice.translating") : t("voice.translate") }}
-        </button>
+        </t-button>
         <span v-if="!ws.payload.value.subtitles_ready" class="muted">{{ t("voice.needSubtitles") }}</span>
       </div>
       <p v-if="langNote" class="muted">{{ langNote }}</p>
@@ -89,9 +89,9 @@
       <h3>{{ t("voice.onscreenTitle") }}</h3>
       <p class="muted">{{ t("voice.onscreenHint") }}</p>
       <div class="row">
-        <button class="secondary" type="button" :disabled="relayoutBusy || !picked.length" @click="relayoutOnscreen">
+        <t-button theme="default" variant="outline" type="button" :disabled="relayoutBusy || !picked.length" @click="relayoutOnscreen">
           {{ relayoutBusy ? t("common.loading") : t("voice.onscreenBtn") }}
-        </button>
+        </t-button>
         <span v-if="!picked.length" class="muted">{{ t("voice.onscreenPick") }}</span>
       </div>
       <p v-if="relayoutNote" class="muted">{{ relayoutNote }}</p>
@@ -124,15 +124,15 @@
         </div>
       </div>
       <div class="row">
-        <button class="secondary" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="previewDub">
+        <t-button theme="default" variant="outline" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="previewDub">
           {{ t("voice.previewSelected") }}
-        </button>
-        <button class="secondary" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="lockDub">
+        </t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="lockDub">
           {{ t("voice.lockForeign") }}
-        </button>
-        <button type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="makeDub">
+        </t-button>
+        <t-button theme="primary" variant="base" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="makeDub">
           {{ dubbing ? t("voice.dubbing") : t("voice.makeDub") }}
-        </button>
+        </t-button>
         <span v-if="!savedLangs.length" class="muted">{{ t("voice.translateFirst") }}</span>
       </div>
       <p v-if="dubNote" class="muted">{{ dubNote }}</p>

@@ -8,21 +8,21 @@
     </div>
     <section class="card">
       <div class="toolbar">
-        <select v-model="category" style="max-width: 160px">
-          <option value="">{{ t("assetLib.allSections") }}</option>
-          <option value="brand">{{ t("assetLib.brand") }}</option>
-          <option value="material">{{ t("assetLib.material") }}</option>
-        </select>
-        <select v-model="kind" style="max-width: 160px">
-          <option value="">{{ t("assetLib.allKinds") }}</option>
-          <option v-for="item in kindOptions" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-        <select v-model="client" style="max-width: 200px">
-          <option value="">{{ t("assetLib.allClients") }}</option>
-          <option v-for="item in groupNames" :key="item" :value="item">{{ item }}</option>
-        </select>
-        <input v-model="query" :placeholder="t('assetLib.searchPh')" style="max-width: 220px" />
-        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+        <t-select :placeholder="t('assetLib.allSections')"  v-model="category" style="max-width: 160px">
+          <t-option value="">{{ t("assetLib.allSections") }}</t-option>
+          <t-option value="brand">{{ t("assetLib.brand") }}</t-option>
+          <t-option value="material">{{ t("assetLib.material") }}</t-option>
+        </t-select>
+        <t-select :placeholder="t('assetLib.allKinds')"  v-model="kind" style="max-width: 160px">
+          <t-option value="">{{ t("assetLib.allKinds") }}</t-option>
+          <t-option v-for="item in kindOptions" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+        </t-select>
+        <t-select :placeholder="t('assetLib.allClients')"  v-model="client" style="max-width: 200px">
+          <t-option value="">{{ t("assetLib.allClients") }}</t-option>
+          <t-option v-for="item in groupNames" :key="item" :value="item">{{ item }}</t-option>
+        </t-select>
+        <t-input v-model="query" :placeholder="t('assetLib.searchPh')" style="max-width: 220px" />
+        <t-button theme="default" variant="outline" type="button" @click="load">{{ t("common.refresh") }}</t-button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
       <div v-if="!items.length" class="empty-note">{{ t("assetLib.empty") }}</div>
@@ -50,7 +50,7 @@
             <span v-for="t in item.tags || []" :key="t" class="status-pill">{{ t }}</span>
           </div>
           <div v-if="!item.readonly" class="row" style="margin-top: 8px">
-            <button class="secondary" type="button" @click="remove(item.id)">{{ t("common.delete") }}</button>
+            <t-button theme="default" variant="outline" type="button" @click="remove(item.id)">{{ t("common.delete") }}</t-button>
           </div>
         </article>
       </div>
@@ -61,43 +61,43 @@
       <div class="row">
         <div>
           <label>{{ t("assetLib.section") }}</label>
-          <select v-model="form.category">
-            <option value="brand">{{ t("assetLib.brand") }}</option>
-            <option value="material">{{ t("assetLib.material") }}</option>
-          </select>
+          <t-select v-model="form.category">
+            <t-option value="brand">{{ t("assetLib.brand") }}</t-option>
+            <t-option value="material">{{ t("assetLib.material") }}</t-option>
+          </t-select>
         </div>
         <div>
           <label>{{ t("assetLib.kind") }}</label>
-          <select v-model="form.kind">
-            <option v-for="item in formKinds" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
+          <t-select v-model="form.kind">
+            <t-option v-for="item in formKinds" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+          </t-select>
         </div>
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("assetLib.name") }}</label>
-          <input v-model="form.name" :placeholder="t('assetLib.namePh')" />
+          <t-input v-model="form.name" :placeholder="t('assetLib.namePh')" />
         </div>
       </div>
       <div class="row">
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("assetLib.client") }}</label>
-          <input v-model="form.client" :placeholder="t('assetLib.clientPh')" />
+          <t-input v-model="form.client" :placeholder="t('assetLib.clientPh')" />
         </div>
         <div style="flex: 1; min-width: 180px">
           <label>{{ t("assetLib.tags") }}</label>
-          <input v-model="form.tags" :placeholder="t('assetLib.tagsPh')" />
+          <t-input v-model="form.tags" :placeholder="t('assetLib.tagsPh')" />
         </div>
       </div>
       <label v-if="form.kind === 'color'">{{ t("assetLib.color") }}</label>
-      <input v-if="form.kind === 'color'" v-model="form.value" placeholder="#1f4d3a" />
+      <t-input v-if="form.kind === 'color'" v-model="form.value" placeholder="#1f4d3a" />
       <label v-else-if="form.kind === 'font' || form.kind === 'logo'">{{ t("assetLib.noteOptional") }}</label>
-      <input v-else-if="form.category === 'material'" v-model="form.value" :placeholder="t('assetLib.valuePh')" />
+      <t-input v-else-if="form.category === 'material'" v-model="form.value" :placeholder="t('assetLib.valuePh')" />
       <label>{{ t("assetLib.fileLabel") }}</label>
       <input type="file" accept="image/*,audio/*,.ttf,.otf,.woff,.woff2,.svg" @change="onFile" />
       <p v-if="fileName" class="muted">{{ t("assetLib.filePicked", { name: fileName }) }}</p>
       <label>{{ t("assetLib.note") }}</label>
-      <input v-model="form.note" :placeholder="t('exp.optional')" />
+      <t-input v-model="form.note" :placeholder="t('exp.optional')" />
       <div class="row" style="margin-top: 10px">
-        <button type="button" :disabled="busy" @click="add">{{ busy ? t("common.saving") : t("assetLib.save") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="busy" @click="add">{{ busy ? t("common.saving") : t("assetLib.save") }}</t-button>
       </div>
       <p v-if="formNote" class="muted">{{ formNote }}</p>
     </section>
@@ -108,15 +108,15 @@
       <h2>{{ t("assetLib.importTitle") }}</h2>
       <p class="muted">{{ t("assetLib.importHint") }}</p>
       <div class="row">
-        <select v-model="sourceProject" style="max-width: 260px" @change="loadSources">
-          <option value="">{{ t("assetLib.pickProject") }}</option>
-          <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
-        <select v-model="sourceItem" style="max-width: 300px">
-          <option value="">{{ t("assetLib.pickAsset") }}</option>
-          <option v-for="item in sources" :key="item.source" :value="item.source">{{ item.name }}</option>
-        </select>
-        <button class="secondary" type="button" :disabled="busy || !sourceProject || !sourceItem" @click="importSource">{{ t("assetLib.importBtn") }}</button>
+        <t-select :placeholder="t('assetLib.pickProject')"  v-model="sourceProject" style="max-width: 260px" @change="loadSources">
+          <t-option value="">{{ t("assetLib.pickProject") }}</t-option>
+          <t-option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</t-option>
+        </t-select>
+        <t-select :placeholder="t('assetLib.pickAsset')"  v-model="sourceItem" style="max-width: 300px">
+          <t-option value="">{{ t("assetLib.pickAsset") }}</t-option>
+          <t-option v-for="item in sources" :key="item.source" :value="item.source">{{ item.name }}</t-option>
+        </t-select>
+        <t-button theme="default" variant="outline" type="button" :disabled="busy || !sourceProject || !sourceItem" @click="importSource">{{ t("assetLib.importBtn") }}</t-button>
       </div>
       <p v-if="sourceNote" class="muted">{{ sourceNote }}</p>
     </section>
@@ -127,6 +127,7 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api } from "../api/client";
 import { t } from "../i18n";
+import { confirmDialog } from "../ui";
 import ArtStyleLibrary from "../components/stations/ArtStyleLibrary.vue";
 
 type LibItem = {
@@ -269,7 +270,7 @@ async function add() {
 }
 
 async function remove(id: string) {
-  if (!window.confirm(t("assetLib.deleteConfirm"))) return;
+  if (!(await confirmDialog({ body: t("assetLib.deleteConfirm"), danger: true }))) return;
   try {
     await api(`/api/asset-library/${id}`, { method: "DELETE" });
     await load();

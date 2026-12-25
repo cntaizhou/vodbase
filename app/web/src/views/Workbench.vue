@@ -10,11 +10,11 @@
         <div class="banner" style="margin-top: 12px">{{ envText }}</div>
         <div v-if="noModels" class="banner row" style="justify-content: space-between; flex-wrap: wrap">
           <span>{{ t("guide.noModelBanner") }}</span>
-          <button class="secondary small" type="button" @click="showGuide = true">{{ t("guide.openGuide") }}</button>
+          <t-button theme="default" variant="outline" size="small" type="button" @click="showGuide = true">{{ t("guide.openGuide") }}</t-button>
         </div>
         <div class="mode-buttons">
           <button class="cta" @click="goMode('oneclick')">{{ t("overview.oneClick") }} <span aria-hidden="true">→</span></button>
-          <button class="secondary" @click="goMode('custom')">{{ t("overview.customCombo") }}</button>
+          <t-button theme="default" variant="outline" @click="goMode('custom')">{{ t("overview.customCombo") }}</t-button>
           <span class="muted" style="font-size: 12.5px">{{ t("wb.modeHint") }}</span>
         </div>
         <div class="eyebrow" style="margin-top: 18px; color: var(--muted)">{{ t("workbench.quickTitle") }}</div>
@@ -93,28 +93,28 @@
         >
           {{ group.client }}（{{ group.count }}）
         </button>
-        <button v-if="clientFilter" class="secondary" type="button" @click="clientFilter = ''">{{ t("wb.allClients") }}</button>
+        <t-button theme="default" variant="outline" v-if="clientFilter" type="button" @click="clientFilter = ''">{{ t("wb.allClients") }}</t-button>
       </div>
     </section>
 
     <section class="card">
       <div class="section-head"><h2>{{ t("workbench.mine") }}</h2></div>
       <div class="toolbar">
-        <input v-model="search" :placeholder="t('wb.searchPh')" style="max-width: 250px" />
-        <select v-model="kindFilter" style="max-width: 150px">
-          <option value="">{{ t("workbench.filterAll") }}</option>
-          <option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</option>
-        </select>
-        <select v-model="statusFilter" style="max-width: 160px">
-          <option value="">{{ t("wb.allStatus") }}</option>
-          <option v-for="item in statusOptions" :key="item" :value="item">{{ item }}</option>
-        </select>
-        <select v-model="deliveryFilter" style="max-width: 160px">
-          <option value="">{{ t("wb.allDelivery") }}</option>
-          <option value="制作中">{{ t("wb.delivery.making") }}</option>
-          <option value="待客户确认">{{ t("wb.delivery.review") }}</option>
-          <option value="已交付">{{ t("wb.delivery.delivered") }}</option>
-        </select>
+        <t-input v-model="search" :placeholder="t('wb.searchPh')" style="max-width: 250px" />
+        <t-select :placeholder="t('workbench.filterAll')"  v-model="kindFilter" style="max-width: 150px">
+          <t-option value="">{{ t("workbench.filterAll") }}</t-option>
+          <t-option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</t-option>
+        </t-select>
+        <t-select :placeholder="t('wb.allStatus')"  v-model="statusFilter" style="max-width: 160px">
+          <t-option value="">{{ t("wb.allStatus") }}</t-option>
+          <t-option v-for="item in statusOptions" :key="item" :value="item">{{ item }}</t-option>
+        </t-select>
+        <t-select :placeholder="t('wb.allDelivery')"  v-model="deliveryFilter" style="max-width: 160px">
+          <t-option value="">{{ t("wb.allDelivery") }}</t-option>
+          <t-option value="制作中">{{ t("wb.delivery.making") }}</t-option>
+          <t-option value="待客户确认">{{ t("wb.delivery.review") }}</t-option>
+          <t-option value="已交付">{{ t("wb.delivery.delivered") }}</t-option>
+        </t-select>
       </div>
       <p v-if="!visibleProjects.length" class="empty-note">{{ t("workbench.empty") }}</p>
       <div v-else class="table-wrap">
@@ -146,8 +146,8 @@
               <td>
                 <div class="row" style="gap: 6px; flex-wrap: nowrap">
                   <router-link class="btn small" :to="continuePath(row.original)">{{ t("workbench.continue") }}</router-link>
-                  <button class="secondary small" type="button" @click="archiveProject(row.original.id, true)">{{ t("wb.archive") }}</button>
-                  <button class="secondary small" type="button" @click="moveToTrash(row.original.id)">{{ t("wb.toTrash") }}</button>
+                  <t-button theme="default" variant="outline" size="small" type="button" @click="archiveProject(row.original.id, true)">{{ t("wb.archive") }}</t-button>
+                  <t-button theme="default" variant="outline" size="small" type="button" @click="moveToTrash(row.original.id)">{{ t("wb.toTrash") }}</t-button>
                 </div>
               </td>
             </tr>
@@ -165,7 +165,7 @@
             <strong>{{ item.name }}</strong>
             <span class="muted">{{ t("wb.flowMeta", { n: item.enabled.length }) }}</span>
           </div>
-          <button class="secondary small" type="button" @click="startFlow(item)">{{ t("wb.startFlow") }}</button>
+          <t-button theme="default" variant="outline" size="small" type="button" @click="startFlow(item)">{{ t("wb.startFlow") }}</t-button>
         </div>
       </section>
 
@@ -180,7 +180,7 @@
           </div>
           <div class="list-row-actions">
             <router-link class="btn secondary small" :to="continuePath(item)">{{ t("wb.view") }}</router-link>
-            <button class="secondary small" type="button" @click="archiveProject(item.id, false)">{{ t("wb.unarchive") }}</button>
+            <t-button theme="default" variant="outline" size="small" type="button" @click="archiveProject(item.id, false)">{{ t("wb.unarchive") }}</t-button>
           </div>
         </div>
       </section>
@@ -196,8 +196,8 @@
           <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ t("wb.deletedAt", { time: item.deleted_at }) }}</span>
         </div>
         <div class="list-row-actions">
-          <button class="secondary small" type="button" @click="restoreTrash(item.id)">{{ t("wb.restore") }}</button>
-          <button class="secondary small" type="button" @click="purgeTrash(item.id)">{{ t("wb.purge") }}</button>
+          <t-button theme="default" variant="outline" size="small" type="button" @click="restoreTrash(item.id)">{{ t("wb.restore") }}</t-button>
+          <t-button theme="default" variant="outline" size="small" type="button" @click="purgeTrash(item.id)">{{ t("wb.purge") }}</t-button>
         </div>
       </div>
     </section>
@@ -212,6 +212,7 @@ import { api } from "../api/client";
 import AgentChat from "../components/AgentChat.vue";
 import FirstRunGuide from "../components/FirstRunGuide.vue";
 import { childName, kindName, t } from "../i18n";
+import { confirmDialog, toastError } from "../ui";
 
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
 type ProjectItem = {
@@ -370,12 +371,12 @@ async function loadTrash() {
 }
 
 async function moveToTrash(id: string) {
-  if (!window.confirm(t("wb.confirmTrash"))) return;
+  if (!(await confirmDialog({ body: t("wb.confirmTrash"), danger: true }))) return;
   try {
     await api(`/api/projects/${id}/trash`, { method: "POST" });
     await Promise.all([loadProjects(), loadTrash(), loadClients()]);
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : t("wb.trashFailed"));
+    toastError(err instanceof Error ? err.message : t("wb.trashFailed"));
   }
 }
 
@@ -384,7 +385,7 @@ async function archiveProject(id: string, archived: boolean) {
     await api(`/api/projects/${id}/archive`, { method: "POST", body: JSON.stringify({ archived }) });
     await Promise.all([loadProjects(), loadClients()]);
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : t("wb.archiveFailed"));
+    toastError(err instanceof Error ? err.message : t("wb.archiveFailed"));
   }
 }
 
@@ -393,17 +394,17 @@ async function restoreTrash(id: string) {
     await api(`/api/trash/${id}/restore`, { method: "POST" });
     await Promise.all([loadProjects(), loadTrash(), loadClients()]);
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : t("wb.restoreFailed"));
+    toastError(err instanceof Error ? err.message : t("wb.restoreFailed"));
   }
 }
 
 async function purgeTrash(id: string) {
-  if (!window.confirm(t("wb.confirmPurge"))) return;
+  if (!(await confirmDialog({ body: t("wb.confirmPurge"), danger: true }))) return;
   try {
     await api(`/api/trash/${id}`, { method: "DELETE" });
     await loadTrash();
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : t("wb.purgeFailed"));
+    toastError(err instanceof Error ? err.message : t("wb.purgeFailed"));
   }
 }
 

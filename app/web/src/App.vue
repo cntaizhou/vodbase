@@ -20,37 +20,37 @@
           <router-link to="/settings" active-class="active">{{ t("nav.settings") }}</router-link>
         </nav>
         <div class="top-actions">
-          <button class="secondary bell" type="button" @click="panelOpen = !panelOpen">
+          <t-button variant="outline" class="bell" @click="panelOpen = !panelOpen">
             {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>
-          </button>
-          <button class="secondary" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</button>
+          </t-button>
+          <t-button variant="outline" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</t-button>
         </div>
       </div>
       <div class="status-bar">
-        <span v-if="status" class="status-pill" :title="status.local_url || ''">
+        <t-tag v-if="status" variant="light" theme="default" class="status-pill" :title="status.local_url || ''">
           {{ t("top.local", { url: status.local_url || "127.0.0.1" }) }}
-        </span>
-        <span v-if="status" class="status-pill" :class="status.env?.ready ? 'ok' : 'wait'">
+        </t-tag>
+        <t-tag v-if="status" variant="light" :theme="status.env?.ready ? 'success' : 'warning'" class="status-pill">
           {{ status.env?.ready ? t("top.envReady") : t("top.envWait") }}
-        </span>
-        <span v-if="status" class="status-pill" :class="gpuPillClass" :title="status.gpu_detail || ''">
+        </t-tag>
+        <t-tag v-if="status" variant="light" :theme="status.gpu_in_use === true ? 'success' : 'default'" class="status-pill" :title="status.gpu_detail || ''">
           {{ gpuText }}
-        </span>
-        <span v-if="status" class="status-pill">
+        </t-tag>
+        <t-tag v-if="status" variant="light" theme="default" class="status-pill">
           {{ t("top.disk") }} <NumberFlow :value="status.disk?.free_mb ?? 0" :format="{ maximumFractionDigits: 0 }" /> MB
-        </span>
-        <span v-if="status" class="status-pill">
+        </t-tag>
+        <t-tag v-if="status" variant="light" theme="default" class="status-pill">
           {{ t("top.costLimit") }} {{ status.cost_limit === null || status.cost_limit === undefined ? t("top.costUnset") : status.cost_limit + " " + t("top.yuan") }}
-        </span>
-        <span v-if="status" class="status-pill" :class="(status.usable_models || 0) > 0 ? 'ok' : 'wait'">
+        </t-tag>
+        <t-tag v-if="status" variant="light" :theme="(status.usable_models || 0) > 0 ? 'success' : 'warning'" class="status-pill">
           {{ (status.usable_models || 0) > 0 ? t("top.models", { n: status.usable_models || 0 }) : t("top.noModels") }}
-        </span>
+        </t-tag>
       </div>
     </header>
     <div v-if="panelOpen" class="notify-panel card">
       <div class="row" style="justify-content: space-between">
         <strong>{{ t("notify.title") }}</strong>
-        <button class="secondary small" type="button" @click="readAll">{{ t("notify.readAll") }}</button>
+        <t-button variant="outline" size="small" @click="readAll">{{ t("notify.readAll") }}</t-button>
       </div>
       <p v-if="!notifications.length" class="muted">{{ t("notify.emptyShort") }}</p>
       <div
@@ -61,7 +61,7 @@
         @click="openNotification(item)"
       >
         <div class="row" style="justify-content: space-between">
-          <span class="status-pill" :class="item.kind === 'success' ? 'ok' : 'wait'">{{ item.kind === "success" ? t("notify.done") : t("notify.failed") }}</span>
+          <t-tag variant="light" size="small" :theme="item.kind === 'success' ? 'success' : 'warning'">{{ item.kind === "success" ? t("notify.done") : t("notify.failed") }}</t-tag>
           <span class="muted">{{ item.created_at }}</span>
         </div>
         <div>{{ item.title }}</div>
@@ -70,18 +70,16 @@
       <router-link class="muted" to="/notifications" @click="panelOpen = false">{{ t("notify.viewAll") }}</router-link>
     </div>
     <router-view />
-    <Toaster position="top-right" :duration="4500" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { Toaster, toast } from "vue-sonner";
-import "vue-sonner/style.css";
 import NumberFlow from "@number-flow/vue";
 import { api } from "./api/client";
 import { isEnglish, setLanguage, t } from "./i18n";
+import { toastError, toastOk } from "./ui";
 
 type Status = {
   env?: { ready?: boolean; gpu?: string; gpu_detail?: string };
@@ -137,8 +135,8 @@ async function loadNotifications(announce = false) {
     if (announce) {
       const fresh = items.filter((item) => item.id > seen.value && !item.is_read).sort((a, b) => a.id - b.id);
       for (const item of fresh) {
-        if (item.kind === "success") toast.success(item.title, { description: item.body });
-        else toast.error(item.title, { description: item.body });
+        if (item.kind === "success") toastOk(item.title, item.body);
+        else toastError(item.title, item.body);
       }
     }
     if (items.length) seen.value = Math.max(seen.value, ...items.map((item) => item.id));

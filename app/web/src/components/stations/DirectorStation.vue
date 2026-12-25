@@ -5,31 +5,31 @@
       <p class="muted">{{ ws.styleLockText.value }}</p>
       <div v-if="!ws.payload.value.storyboard?.length">
         <label>{{ t("create.director") }}</label>
-        <select v-model="ws.directorPreset.value">
-          <option value="">{{ t("create.directorNone") }}</option>
-          <option v-for="item in ws.directors.value" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-        </select>
+        <t-select :placeholder="t('create.directorNone')"  v-model="ws.directorPreset.value">
+          <t-option value="">{{ t("create.directorNone") }}</t-option>
+          <t-option v-for="item in ws.directors.value" :key="item.id" :value="item.id">{{ item.nameZh }}</t-option>
+        </t-select>
         <label>{{ t("create.borrow") }}</label>
-        <select v-model="ws.directorBorrow.value">
-          <option value="">{{ t("create.directorNone") }}</option>
-          <option v-for="item in ws.directors.value" :key="'pb-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-        </select>
+        <t-select :placeholder="t('create.directorNone')"  v-model="ws.directorBorrow.value">
+          <t-option value="">{{ t("create.directorNone") }}</t-option>
+          <t-option v-for="item in ws.directors.value" :key="'pb-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+        </t-select>
         <label>{{ t("create.borrowDim") }}</label>
-        <select v-model="ws.borrowDim.value">
-          <option value="">{{ t("create.directorNone") }}</option>
-          <option v-for="item in ws.dims.value" :key="'pd-' + item" :value="item">{{ item }}</option>
-        </select>
+        <t-select :placeholder="t('create.directorNone')"  v-model="ws.borrowDim.value">
+          <t-option value="">{{ t("create.directorNone") }}</t-option>
+          <t-option v-for="item in ws.dims.value" :key="'pd-' + item" :value="item">{{ item }}</t-option>
+        </t-select>
         <label>{{ t("create.light") }}</label>
-        <select v-model="ws.lightPreset.value">
-          <option value="">{{ t("create.baseline") }}</option>
-          <option v-for="item in ws.lights.value" :key="'pl-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-        </select>
+        <t-select :placeholder="t('create.baseline')"  v-model="ws.lightPreset.value">
+          <t-option value="">{{ t("create.baseline") }}</t-option>
+          <t-option v-for="item in ws.lights.value" :key="'pl-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+        </t-select>
         <label>{{ t("create.aesthetic") }}</label>
-        <select v-model="ws.aestheticPreset.value">
-          <option value="">{{ t("create.baseline") }}</option>
-          <option v-for="item in ws.aesthetics.value" :key="'pa-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-        </select>
-        <button class="secondary" style="margin-top: 10px" @click="ws.saveDirectorLock" :disabled="ws.busy.value">{{ t("project.saveStyle") }}</button>
+        <t-select :placeholder="t('create.baseline')"  v-model="ws.aestheticPreset.value">
+          <t-option value="">{{ t("create.baseline") }}</t-option>
+          <t-option v-for="item in ws.aesthetics.value" :key="'pa-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+        </t-select>
+        <t-button theme="default" variant="outline" style="margin-top: 10px" @click="ws.saveDirectorLock" :disabled="ws.busy.value">{{ t("project.saveStyle") }}</t-button>
       </div>
       <p v-else class="muted">{{ t("project.styleFrozen") }}</p>
       <p class="muted">{{ t("director.antiCrash") }}</p>
@@ -38,14 +38,14 @@
       <h2>{{ t("director.shotsTitle") }}</h2>
       <p class="muted">{{ t("director.shotsLead") }}</p>
       <label>{{ t("director.pickShot") }}</label>
-      <select v-model="shotId">
-        <option v-for="shot in shots" :key="shot.id" :value="shot.id">{{ shot.id }} · {{ String(shot.visual || "").slice(0, 24) }}</option>
-      </select>
+      <t-select v-model="shotId">
+        <t-option v-for="shot in shots" :key="shot.id" :value="shot.id">{{ shot.id }} · {{ String(shot.visual || "").slice(0, 24) }}</t-option>
+      </t-select>
       <div v-if="current">
         <p class="muted">{{ t("director.currentNote") }}: {{ current.director_note || t("director.notWritten") }}<span v-if="current.director_source">（{{ current.director_source }}）</span></p>
         <p class="muted">{{ t("director.cameraLight") }}: {{ current.camera || t("director.notWritten") }} · {{ t("sb.duration") }}: {{ t("sb.seconds", { n: current.duration }) }}</p>
       </div>
-      <button style="margin-top: 10px" @click="apply" :disabled="ws.busy.value">{{ t("director.applyShot") }}</button>
+      <t-button theme="primary" variant="base" style="margin-top: 10px" @click="apply" :disabled="ws.busy.value">{{ t("director.applyShot") }}</t-button>
       <p v-if="note" class="muted">{{ note }}</p>
     </section>
     <ArtStyleLibrary v-if="styleKinds.includes(String(ws.project.value?.kind || ''))" />

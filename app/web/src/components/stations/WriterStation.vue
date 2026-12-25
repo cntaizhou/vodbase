@@ -16,16 +16,14 @@
         <span v-if="units.items[units.index]">{{ t("writer.current") }}: {{ units.items[units.index].label }} · {{ units.items[units.index].status }}
           <span v-if="units.items[units.index].error" class="muted"> · {{ units.items[units.index].error }}</span>
         </span>
-        <button class="secondary" type="button" :disabled="ws.busy.value || units.index <= 0" @click="ws.prevUnit()">{{ t("writer.prevUnit", { type: units.unit_type || t("writer.unitDefault") }) }}</button>
-        <button class="secondary" type="button" :disabled="ws.busy.value || units.index >= units.items.length - 1" @click="ws.nextUnit()">{{ t("writer.nextUnit", { type: units.unit_type || t("writer.unitDefault") }) }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value || units.index <= 0" @click="ws.prevUnit()">{{ t("writer.prevUnit", { type: units.unit_type || t("writer.unitDefault") }) }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value || units.index>= units.items.length - 1" @click="ws.nextUnit()">{{ t("writer.nextUnit", { type: units.unit_type || t("writer.unitDefault") }) }}</t-button>
         <template v-if="units.mode === 'episode' && units.items[units.index]?.film_confirmed">
-          <button
-            type="button"
-            :disabled="ws.busy.value || units.index >= units.items.length - 1"
+          <t-button theme="primary" variant="base" type="button" :disabled="ws.busy.value || units.index>= units.items.length - 1"
             @click="ws.nextUnit()"
           >
             {{ t("writer.nextConfirmed", { type: units.unit_type || t("writer.unitDefault") }) }}
-          </button>
+          </t-button>
         </template>
       </div>
       <p v-if="units.whole_composed" class="muted">{{ t("writer.wholeComposed", { type: units.unit_type || t("writer.unitDefault") }) }}</p>
@@ -34,8 +32,8 @@
           <span class="muted">{{ t("writer.unitCount", { type: units.unit_type || t("writer.unitDefault") }) }}</span>
           <input v-model.number="unitCount" type="number" min="1" max="60" style="width: 80px" />
         </label>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">{{ t("writer.saveCount") }}</button>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.planUnitRoutes()">{{ t("writer.planRoutes") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">{{ t("writer.saveCount") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.planUnitRoutes()">{{ t("writer.planRoutes") }}</t-button>
       </div>
       <div v-if="unitRoutes.length" style="margin-top: 8px">
         <div v-for="unit in unitRoutes" :key="'ur-' + unit.unit_id" class="muted">
@@ -83,8 +81,8 @@
           <h3>{{ t("writer.analysis") }}</h3>
           <p class="muted">{{ t("writer.analysisHint") }}</p>
           <div class="row">
-            <input v-model="rangeText" :placeholder="t('writer.rangePh')" style="max-width: 280px" />
-            <button class="secondary" type="button" :disabled="analyzing" @click="runAnalysis">{{ analyzing ? t("common.loading") : t("writer.analyze") }}</button>
+            <t-input v-model="rangeText" :placeholder="t('writer.rangePh')" style="max-width: 280px" />
+            <t-button theme="default" variant="outline" type="button" :disabled="analyzing" @click="runAnalysis">{{ analyzing ? t("common.loading") : t("writer.analyze") }}</t-button>
           </div>
           <p v-if="analysisNote" class="muted">{{ analysisNote }}</p>
           <div v-if="analysis" style="margin-top: 8px">
@@ -122,20 +120,20 @@
           </label>
         </div>
         <label>{{ t("writer.templates") }}</label>
-        <input v-model="templatesText" :placeholder="t('writer.templatesPh')" />
+        <t-input v-model="templatesText" :placeholder="t('writer.templatesPh')" />
         <div class="row" style="margin-top: 10px">
-          <button type="button" :disabled="saving" @click="saveSkills">{{ saving ? t("common.saving") : t("writer.saveMethod") }}</button>
+          <t-button theme="primary" variant="base" type="button" :disabled="saving" @click="saveSkills">{{ saving ? t("common.saving") : t("writer.saveMethod") }}</t-button>
         </div>
         <p v-if="skillNote" class="muted">{{ skillNote }}</p>
       </div>
 
       <div v-else-if="tab === 'script'">
         <h2>{{ t("writer.scriptTitle") }}</h2>
-        <button class="secondary" @click="ws.saveAsTemplate" :disabled="ws.busy.value">{{ t("project.saveTemplate") }}</button>
+        <t-button theme="default" variant="outline" @click="ws.saveAsTemplate" :disabled="ws.busy.value">{{ t("project.saveTemplate") }}</t-button>
         <p v-if="!ws.payload.value.script_confirmed && ws.payload.value.script" class="muted">{{ ws.scriptConfirmHint.value }}</p>
         <p v-if="ws.payload.value.input_mode === 'script'" class="muted">{{ t("writer.importedHint") }}</p>
         <p v-if="ws.payload.value.input_mode === 'novel' && ws.payload.value.novel_chapter_title" class="muted">当前读取的小说章节：{{ ws.payload.value.novel_chapter_title }}</p>
-        <textarea v-model="ws.script.value" rows="14" @input="ws.dirty.value = true"></textarea>
+        <t-textarea v-model="ws.script.value" :autosize="{ minRows: 14 }" @input="ws.dirty.value = true" />
         <div v-if="placementSummary.length" class="banner" style="margin-top: 8px">
           <strong>{{ t("writer.placementList") }}</strong>
           <div v-for="(note, index) in placementSummary" :key="'pl-' + index" class="muted">{{ note }}</div>
@@ -146,8 +144,8 @@
         </div>
         <p v-if="ws.payload.value.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ ws.payload.value.spoken_seconds }} 秒。目标时长 {{ ws.payload.value.duration }} 秒。系统不编造语速。</p>
         <div class="row" style="margin-top: 10px">
-          <button class="secondary" @click="ws.saveScript">{{ t("writer.saveScript") }}</button>
-          <button class="secondary" @click="ws.revert">{{ t("writer.revert") }}</button>
+          <t-button theme="default" variant="outline" @click="ws.saveScript">{{ t("writer.saveScript") }}</t-button>
+          <t-button theme="default" variant="outline" @click="ws.revert">{{ t("writer.revert") }}</t-button>
           <button class="confirm-pop" @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">{{ t("writer.confirmScript") }}</button>
         </div>
       </div>
@@ -157,8 +155,8 @@
         <p class="muted">{{ t("writer.visualHint") }}</p>
         <pre class="plain">{{ ws.payload.value.visual_bible || t("writer.visualEmpty") }}</pre>
         <div class="row" style="margin-top: 10px">
-          <button class="secondary" type="button" @click="$emit('open', 'assets')">{{ t("writer.goAssets") }}</button>
-          <button class="secondary" type="button" @click="$emit('open', 'director')">{{ t("writer.goDirector") }}</button>
+          <t-button theme="default" variant="outline" type="button" @click="$emit('open', 'assets')">{{ t("writer.goAssets") }}</t-button>
+          <t-button theme="default" variant="outline" type="button" @click="$emit('open', 'director')">{{ t("writer.goDirector") }}</t-button>
         </div>
       </div>
     </section>

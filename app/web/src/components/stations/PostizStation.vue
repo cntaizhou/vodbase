@@ -4,7 +4,8 @@
       <div class="row" style="justify-content: space-between; flex-wrap: wrap">
         <h2 style="margin: 0">{{ t("postiz.stationTitle") }}</h2>
         <div class="row">
-          <button class="secondary" type="button" :disabled="loading" @click="load">{{ t("common.refresh") }}</button>
+          <t-button theme="default" variant="outline" type="button" :disabled="loading" @click="load">{{ t("common.refresh") }}</t-button>
+          <a class="btn secondary" :href="consoleUrl" target="_blank" rel="noreferrer">{{ t("postiz.openConsole") }} ↗</a>
           <router-link class="btn secondary" to="/settings">{{ t("postiz.openSettings") }}</router-link>
         </div>
       </div>
@@ -43,22 +44,22 @@
       <p v-if="!channels.length && !channelError" class="muted">{{ t("postiz.noChannel") }}</p>
       <div v-if="channels.length">
         <label>{{ t("postiz.channel") }}</label>
-        <select v-model="integrationId">
-          <option value="">{{ t("postiz.pickChannel") }}</option>
-          <option v-for="item in channels" :key="item.id" :value="item.id">
+        <t-select :placeholder="t('postiz.pickChannel')"  v-model="integrationId">
+          <t-option value="">{{ t("postiz.pickChannel") }}</t-option>
+          <t-option v-for="item in channels" :key="item.id" :value="item.id">
             {{ item.name }} · {{ item.identifier }}<span v-if="item.disabled"> ({{ t("postiz.disabled") }})</span>
-          </option>
-        </select>
+          </t-option>
+        </t-select>
         <label style="margin-top: 10px">{{ t("postiz.media") }}</label>
-        <select v-model="media">
-          <option value="">{{ t("postiz.mediaNone") }}</option>
-          <option v-for="item in mediaItems" :key="item.path" :value="item.path">
+        <t-select :placeholder="t('postiz.mediaNone')"  v-model="media">
+          <t-option value="">{{ t("postiz.mediaNone") }}</t-option>
+          <t-option v-for="item in mediaItems" :key="item.path" :value="item.path">
             {{ item.label }} · {{ item.name }}
-          </option>
-        </select>
+          </t-option>
+        </t-select>
         <p v-if="!mediaItems.length" class="muted">{{ t("postiz.mediaEmpty") }}</p>
         <label style="margin-top: 10px">{{ t("postiz.content") }}</label>
-        <textarea v-model="content" rows="5" :placeholder="t('postiz.contentPh')"></textarea>
+        <t-textarea v-model="content" :autosize="{ minRows: 5 }" :placeholder="t('postiz.contentPh')" />
         <label style="margin-top: 10px">{{ t("postiz.action") }}</label>
         <div class="row" style="flex-wrap: wrap">
           <label class="row" style="margin: 0; width: auto"><input type="radio" name="pz-action" style="width: auto" value="draft" v-model="action" /> {{ t("postiz.actionDraft") }}</label>
@@ -70,9 +71,9 @@
           <input v-model="scheduleAt" type="datetime-local" style="max-width: 260px" />
         </div>
         <div class="row" style="margin-top: 10px">
-          <button type="button" :disabled="busy || !integrationId || (!content.trim() && !media) || (action === 'schedule' && !scheduleAt)" @click="submit">
+          <t-button theme="primary" variant="base" type="button" :disabled="busy || !integrationId || (!content.trim() && !media) || (action === 'schedule' && !scheduleAt)" @click="submit">
             {{ busy ? t("common.loading") : t("postiz.submit") }}
-          </button>
+          </t-button>
         </div>
         <p v-if="note" class="muted">{{ note }}</p>
       </div>
@@ -98,6 +99,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { api } from "../../api/client";
 import { t, translateError } from "../../i18n";
+import { confirmDialog } from "../../ui";
 import { useWorkspace } from "../../workspace/context";
 
 type PublishData = {
@@ -126,6 +128,7 @@ const scheduleAt = ref("");
 
 const status = computed(() => data.value?.postiz?.status || null);
 const config = computed(() => data.value?.postiz?.config || null);
+const consoleUrl = computed(() => status.value?.url || config.value?.base_url || "http://127.0.0.1:4007");
 const eligibility = computed(() => data.value?.eligibility || null);
 const channels = computed(() => data.value?.channels || []);
 const mediaItems = computed(() => data.value?.media || []);
@@ -161,7 +164,7 @@ async function submit() {
     : action.value === "now"
       ? t("postiz.confirmNow", { name: channels.value.find((c) => c.id === integrationId.value)?.name || "" })
       : t("postiz.confirmDraft");
-  if (!window.confirm(ask)) return;
+  if (!(await confirmDialog({ body: ask, danger: action.value === "now" }))) return;
   busy.value = true;
   note.value = "";
   error.value = "";

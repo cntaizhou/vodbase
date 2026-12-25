@@ -20,17 +20,17 @@
         <strong>{{ item.name || item.id }}</strong>
         <span class="muted"> · {{ kindLabel(item.kind) }}</span>
         <label>{{ t("models.name") }}</label>
-        <input v-model="item.name" />
+        <t-input v-model="item.name" />
         <label>{{ t("assets.desc") }}</label>
-        <textarea v-model="item.desc" rows="2"></textarea>
+        <t-textarea v-model="item.desc" :autosize="{ minRows: 2 }" />
         <label>{{ t("assets.promptExtra") }}</label>
-        <textarea v-model="item.prompt" rows="2" :placeholder="t('assets.promptExtraPh')"></textarea>
+        <t-textarea v-model="item.prompt" :autosize="{ minRows: 2 }" :placeholder="t('assets.promptExtraPh')" />
         <label>{{ t("assets.continuity") }}</label>
-        <textarea v-model="item.continuity" rows="2" :placeholder="t('assets.continuityPh')"></textarea>
+        <t-textarea v-model="item.continuity" :autosize="{ minRows: 2 }" :placeholder="t('assets.continuityPh')" />
       </div>
       <div class="row" style="margin-top: 10px">
-        <button class="secondary" type="button" @click="addAsset">{{ t("assets.add") }}</button>
-        <button type="button" :disabled="saving || !editable.length" @click="save">{{ t("assets.save") }}</button>
+        <t-button theme="default" variant="outline" type="button" @click="addAsset">{{ t("assets.add") }}</t-button>
+        <t-button theme="primary" variant="base" type="button" :disabled="saving || !editable.length" @click="save">{{ t("assets.save") }}</t-button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
     </section>

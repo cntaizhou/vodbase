@@ -3,23 +3,23 @@
     <h2>{{ t("canvas.title") }}</h2>
     <p class="muted">{{ t("canvas.lead") }}</p>
     <div class="row">
-      <button class="secondary" type="button" :disabled="busy" @click="seed">{{ t("canvas.seed") }}</button>
-      <button type="button" :disabled="busy" @click="save">{{ t("canvas.save") }}</button>
-      <button class="secondary" type="button" :disabled="busy" @click="syncClasses">{{ t("canvas.refresh") }}</button>
+      <t-button theme="default" variant="outline" type="button" :disabled="busy" @click="seed">{{ t("canvas.seed") }}</t-button>
+      <t-button theme="primary" variant="base" type="button" :disabled="busy" @click="save">{{ t("canvas.save") }}</t-button>
+      <t-button theme="default" variant="outline" type="button" :disabled="busy" @click="syncClasses">{{ t("canvas.refresh") }}</t-button>
     </div>
     <div class="row" style="margin-top: 8px">
       <span class="muted">{{ t("canvas.addNode") }}</span>
-      <button v-for="item in nodeKinds" :key="item.id" class="secondary" type="button" @click="addNode(item)">{{ item.name }}</button>
+      <t-button theme="default" variant="outline" v-for="item in nodeKinds" :key="item.id" type="button" @click="addNode(item)">{{ item.name }}</t-button>
     </div>
     <div class="row" style="margin-top: 10px">
-      <input v-model="rerunText" :placeholder="t('canvas.rerunPh')" style="max-width: 420px" />
-      <button class="secondary" type="button" :disabled="busy" @click="selectAllShots">{{ t("canvas.selectAll") }}</button>
-      <button class="secondary" type="button" :disabled="busy" @click="rerunSelected">{{ t("canvas.rerunSelected", { n: picked.length }) }}</button>
+      <t-input v-model="rerunText" :placeholder="t('canvas.rerunPh')" style="max-width: 420px" />
+      <t-button theme="default" variant="outline" type="button" :disabled="busy" @click="selectAllShots">{{ t("canvas.selectAll") }}</t-button>
+      <t-button theme="default" variant="outline" type="button" :disabled="busy" @click="rerunSelected">{{ t("canvas.rerunSelected", { n: picked.length }) }}</t-button>
     </div>
     <div class="row" style="margin-top: 10px">
-      <input v-model="assistText" :placeholder="t('canvas.assistPh')" style="max-width: 420px" />
-      <button class="secondary" type="button" :disabled="busy || !assistText.trim()" @click="askAssist">{{ t("canvas.makeProposal") }}</button>
-      <button v-if="proposal" class="secondary" type="button" @click="proposal = null">{{ t("canvas.dropProposal") }}</button>
+      <t-input v-model="assistText" :placeholder="t('canvas.assistPh')" style="max-width: 420px" />
+      <t-button theme="default" variant="outline" type="button" :disabled="busy || !assistText.trim()" @click="askAssist">{{ t("canvas.makeProposal") }}</t-button>
+      <t-button theme="default" variant="outline" v-if="proposal" type="button" @click="proposal = null">{{ t("canvas.dropProposal") }}</t-button>
     </div>
     <div v-if="proposal" class="cue-row" style="margin-top: 8px">
       <strong>{{ t("canvas.proposal") }}</strong>
@@ -27,7 +27,7 @@
       <div v-for="node in proposal.nodes" :key="'pn-' + String(node.id)" class="muted">{{ t("canvas.newNode") }}: {{ (node.data as any)?.label || node.id }}</div>
       <div v-for="edge in proposal.edges" :key="'pe-' + String(edge.id)" class="muted">{{ t("canvas.newEdge") }}: {{ edge.source }} → {{ edge.target }}</div>
       <div class="row" style="margin-top: 8px">
-        <button type="button" :disabled="busy" @click="applyProposal">{{ t("canvas.applyProposal") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="busy" @click="applyProposal">{{ t("canvas.applyProposal") }}</t-button>
       </div>
     </div>
     <p v-if="highlightId" class="muted">{{ t("canvas.located", { id: highlightId }) }}</p>

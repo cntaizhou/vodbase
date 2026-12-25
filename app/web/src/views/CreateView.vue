@@ -5,7 +5,7 @@
         <h1>{{ t("create.title") }}</h1>
         <p class="muted">{{ t("create.step") }}</p>
       </div>
-      <button class="secondary" type="button" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</button>
+      <t-button theme="default" variant="outline" type="button" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</t-button>
     </div>
 
     <section class="card">
@@ -13,30 +13,30 @@
       <div class="form-grid">
         <div>
           <label>{{ t("create.kind") }}</label>
-          <select v-model="typeId" @change="onTypeChange">
-            <option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</option>
-          </select>
+          <t-select v-model="typeId" @change="onTypeChange">
+            <t-option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</t-option>
+          </t-select>
           <p class="muted" style="font-size: 12px">{{ t("create.subtypeHint", { list: (current?.children || []).map(childName).join("、") }) }}</p>
         </div>
         <div>
           <label>{{ t("create.subtype") }}</label>
-          <select v-model="subtype">
-            <option v-for="item in current?.children || []" :key="item" :value="item">{{ childName(item) }}</option>
-          </select>
+          <t-select v-model="subtype">
+            <t-option v-for="item in current?.children || []" :key="item" :value="item">{{ childName(item) }}</t-option>
+          </t-select>
           <p v-if="!canEnter" class="muted" style="font-size: 12px">{{ t("create.later") }}</p>
         </div>
         <div>
           <label>{{ t("create.name") }}</label>
-          <input v-model="name" :placeholder="t('create.namePh')" />
+          <t-input v-model="name" :placeholder="t('create.namePh')" />
         </div>
         <div>
           <label>{{ t("create.inputMode") }}</label>
-          <select v-model="inputMode">
-            <option value="idea">{{ t("create.modeIdea") }}</option>
-            <option value="novel">{{ t("create.modeNovel") }}</option>
-            <option value="script">{{ t("create.modeScript") }}</option>
-            <option v-if="typeId === 'promo'" value="brief">{{ t("create.modeBrief") }}</option>
-          </select>
+          <t-select v-model="inputMode">
+            <t-option value="idea">{{ t("create.modeIdea") }}</t-option>
+            <t-option value="novel">{{ t("create.modeNovel") }}</t-option>
+            <t-option value="script">{{ t("create.modeScript") }}</t-option>
+            <t-option v-if="typeId === 'promo'" value="brief">{{ t("create.modeBrief") }}</t-option>
+          </t-select>
           <p v-if="inputMode === 'script'" class="muted" style="font-size: 12px">{{ t("create.scriptHint") }}</p>
         </div>
       </div>
@@ -47,7 +47,7 @@
 
       <div v-if="inputMode === 'idea'">
         <label>{{ t("create.idea") }}</label>
-        <textarea v-model="idea" rows="6" :placeholder="t('create.ideaPh')"></textarea>
+        <t-textarea v-model="idea" :autosize="{ minRows: 6 }" :placeholder="t('create.ideaPh')" />
       </div>
 
       <div v-if="inputMode === 'novel'">
@@ -70,23 +70,23 @@
           </div>
         </div>
         <label>{{ t("create.novel") }}</label>
-        <textarea v-model="novel" rows="4" :placeholder="t('create.novelPh')"></textarea>
+        <t-textarea v-model="novel" :autosize="{ minRows: 4 }" :placeholder="t('create.novelPh')" />
       </div>
 
       <div v-if="inputMode === 'script'">
         <label>{{ t("create.scriptLabel") }}</label>
         <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
-        <textarea v-model="importedScript" rows="8" :placeholder="t('create.scriptPh')"></textarea>
+        <t-textarea v-model="importedScript" :autosize="{ minRows: 8 }" :placeholder="t('create.scriptPh')" />
       </div>
 
       <div v-if="inputMode === 'brief'">
         <label>{{ t("create.briefLabel") }}</label>
         <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
-        <textarea v-model="clientBrief" rows="6" :placeholder="t('create.briefPh')"></textarea>
+        <t-textarea v-model="clientBrief" :autosize="{ minRows: 6 }" :placeholder="t('create.briefPh')" />
         <label>{{ t("create.moreIdea") }}</label>
-        <textarea v-model="idea" rows="2"></textarea>
+        <t-textarea v-model="idea" :autosize="{ minRows: 2 }" />
       </div>
     </section>
 
@@ -117,9 +117,9 @@
         </div>
         <div>
           <label>{{ t("create.aspect") }}</label>
-          <select v-model="aspect">
-            <option v-for="item in aspectOptions" :key="item" :value="item">{{ item }}</option>
-          </select>
+          <t-select v-model="aspect">
+            <t-option v-for="item in aspectOptions" :key="item" :value="item">{{ item }}</t-option>
+          </t-select>
         </div>
       </div>
       <p class="muted" style="font-size: 12px">{{ t("create.defaults") }}</p>
@@ -153,31 +153,31 @@
         <div v-if="placement.enabled" class="form-grid">
           <div>
             <label>{{ t("create.placementBrand") }}</label>
-            <input v-model="placement.brand" :placeholder="t('create.placementBrandPh')" />
+            <t-input v-model="placement.brand" :placeholder="t('create.placementBrandPh')" />
           </div>
           <div>
             <label>{{ t("create.placementProduct") }}</label>
-            <input v-model="placement.product" :placeholder="t('create.placementProductPh')" />
+            <t-input v-model="placement.product" :placeholder="t('create.placementProductPh')" />
           </div>
           <div>
             <label>{{ t("create.placementAllowed") }}</label>
-            <input v-model="placement.allowed" :placeholder="t('create.placementAllowedPh')" />
+            <t-input v-model="placement.allowed" :placeholder="t('create.placementAllowedPh')" />
           </div>
           <div>
             <label>{{ t("create.placementRequired") }}</label>
-            <input v-model="placement.required_text" :placeholder="t('exp.optional')" />
+            <t-input v-model="placement.required_text" :placeholder="t('exp.optional')" />
           </div>
           <div>
             <label>{{ t("create.placementForbidden") }}</label>
-            <input v-model="placement.forbidden" :placeholder="t('create.placementForbiddenPh')" />
+            <t-input v-model="placement.forbidden" :placeholder="t('create.placementForbiddenPh')" />
           </div>
           <div>
             <label>{{ t("create.placementTarget") }}</label>
-            <input v-model="placement.target" :placeholder="t('create.placementTargetPh')" />
+            <t-input v-model="placement.target" :placeholder="t('create.placementTargetPh')" />
           </div>
           <div style="grid-column: 1 / -1">
             <label>{{ t("create.placementNote") }}</label>
-            <input v-model="placement.note" :placeholder="t('exp.optional')" />
+            <t-input v-model="placement.note" :placeholder="t('exp.optional')" />
           </div>
         </div>
       </template>
@@ -188,39 +188,39 @@
       <div class="form-grid">
         <div>
           <label>{{ t("create.director") }}</label>
-          <select v-model="directorPreset">
-            <option value="">{{ t("create.directorNone") }}</option>
-            <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-          </select>
+          <t-select :placeholder="t('create.directorNone')"  v-model="directorPreset">
+            <t-option value="">{{ t("create.directorNone") }}</t-option>
+            <t-option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</t-option>
+          </t-select>
           <p class="muted" style="font-size: 12px">{{ t("create.directorHint") }}</p>
         </div>
         <div>
           <label>{{ t("create.borrow") }}</label>
-          <select v-model="directorBorrow">
-            <option value="">{{ t("create.directorNone") }}</option>
-            <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-          </select>
+          <t-select :placeholder="t('create.directorNone')"  v-model="directorBorrow">
+            <t-option value="">{{ t("create.directorNone") }}</t-option>
+            <t-option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+          </t-select>
         </div>
         <div>
           <label>{{ t("create.borrowDim") }}</label>
-          <select v-model="borrowDim">
-            <option value="">{{ t("create.directorNone") }}</option>
-            <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
-          </select>
+          <t-select :placeholder="t('create.directorNone')"  v-model="borrowDim">
+            <t-option value="">{{ t("create.directorNone") }}</t-option>
+            <t-option v-for="item in dims" :key="item" :value="item">{{ item }}</t-option>
+          </t-select>
         </div>
         <div>
           <label>{{ t("create.light") }}</label>
-          <select v-model="lightPreset">
-            <option value="">{{ t("create.baseline") }}</option>
-            <option v-for="item in lights" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-          </select>
+          <t-select :placeholder="t('create.baseline')"  v-model="lightPreset">
+            <t-option value="">{{ t("create.baseline") }}</t-option>
+            <t-option v-for="item in lights" :key="item.id" :value="item.id">{{ item.nameZh }}</t-option>
+          </t-select>
         </div>
         <div>
           <label>{{ t("create.aesthetic") }}</label>
-          <select v-model="aestheticPreset">
-            <option value="">{{ t("create.baseline") }}</option>
-            <option v-for="item in aesthetics" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-          </select>
+          <t-select :placeholder="t('create.baseline')"  v-model="aestheticPreset">
+            <t-option value="">{{ t("create.baseline") }}</t-option>
+            <t-option v-for="item in aesthetics" :key="item.id" :value="item.id">{{ item.nameZh }}</t-option>
+          </t-select>
         </div>
       </div>
       <label v-if="typeId === 'social'" class="field-check">
@@ -229,8 +229,8 @@
       </label>
       <p v-if="error" class="banner" style="margin-top: 14px; border-left-color: var(--danger)">{{ error }}</p>
       <div class="actions-bar">
-        <button @click="submit" :disabled="!canEnter || busy">{{ busy ? t("create.submitting") : t("create.submit") }}</button>
-        <button class="secondary" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</button>
+        <t-button theme="primary" variant="base" @click="submit" :disabled="!canEnter || busy">{{ busy ? t("create.submitting") : t("create.submit") }}</t-button>
+        <t-button theme="default" variant="outline" @click="router.push('/templates')">{{ t("create.fromTemplate") }}</t-button>
       </div>
     </section>
   </main>

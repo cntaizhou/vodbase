@@ -6,7 +6,7 @@
         <p class="muted">{{ t("usage.note") }}</p>
       </div>
       <div class="row">
-        <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+        <t-button theme="default" variant="outline" type="button" @click="load">{{ t("common.refresh") }}</t-button>
         <router-link class="btn secondary" to="/settings">{{ t("usage.backSettings") }}</router-link>
       </div>
     </div>
@@ -67,9 +67,9 @@
                 <td>{{ item.unknown_calls }}</td>
                 <td>{{ item.last_at || "—" }}</td>
                 <td>
-                  <button class="secondary" type="button" @click="toggle(item.project_id)">
+                  <t-button theme="default" variant="outline" type="button" @click="toggle(item.project_id)">
                     {{ openId === item.project_id ? t("usage.collapse") : t("usage.detail") }}
-                  </button>
+                  </t-button>
                 </td>
               </tr>
               <tr v-if="openId === item.project_id">

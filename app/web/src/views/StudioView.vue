@@ -14,7 +14,7 @@
           <router-link class="btn secondary small" to="/">← {{ t("studio.home") }}</router-link>
         </div>
       </div>
-      <StepBar :steps="steps" @open="openStation" />
+      <StepBar :steps="steps" :current-station="station" @open="openStation" />
     </section>
 
     <div class="studio-grid">
@@ -47,27 +47,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, watch } from "vue";
+import { computed, defineAsyncComponent, provide, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AgentChat from "../components/AgentChat.vue";
 import StationNav from "../components/studio/StationNav.vue";
 import StationShell from "../components/studio/StationShell.vue";
 import StepBar from "../components/studio/StepBar.vue";
-import AssetsStation from "../components/stations/AssetsStation.vue";
-import CanvasStation from "../components/stations/CanvasStation.vue";
-import CapabilitiesStation from "../components/stations/CapabilitiesStation.vue";
-import CharacterStation from "../components/stations/CharacterStation.vue";
-import CodeAnimationStation from "../components/stations/CodeAnimationStation.vue";
-import DirectorStation from "../components/stations/DirectorStation.vue";
-import ExportStation from "../components/stations/ExportStation.vue";
-import GenerateStation from "../components/stations/GenerateStation.vue";
-import OverviewStation from "../components/stations/OverviewStation.vue";
-import PostizStation from "../components/stations/PostizStation.vue";
-import PrevisStation from "../components/stations/PrevisStation.vue";
-import StoryboardStation from "../components/stations/StoryboardStation.vue";
-import TimelineStation from "../components/stations/TimelineStation.vue";
-import VoiceStation from "../components/stations/VoiceStation.vue";
-import WriterStation from "../components/stations/WriterStation.vue";
 import { WORKSPACE_KEY } from "../workspace/context";
 import { t } from "../i18n";
 import { STATIONS, nextStation, stationCode, stationName } from "../workspace/stations";
@@ -85,23 +70,23 @@ const ws = createProjectWorkspace(projectId);
 provide(WORKSPACE_KEY, ws);
 
 const stationComponents: Record<string, unknown> = {
-  home: OverviewStation,
-  writer: WriterStation,
-  assets: AssetsStation,
-  character: CharacterStation,
-  previs: PrevisStation,
-  storyboard: StoryboardStation,
-  director: DirectorStation,
-  canvas: CanvasStation,
-  generate: GenerateStation,
-  code: CodeAnimationStation,
-  voice: VoiceStation,
-  timeline: TimelineStation,
-  export: ExportStation,
-  publish: PostizStation,
-  capabilities: CapabilitiesStation,
+  home: defineAsyncComponent(() => import("../components/stations/OverviewStation.vue")),
+  writer: defineAsyncComponent(() => import("../components/stations/WriterStation.vue")),
+  assets: defineAsyncComponent(() => import("../components/stations/AssetsStation.vue")),
+  character: defineAsyncComponent(() => import("../components/stations/CharacterStation.vue")),
+  previs: defineAsyncComponent(() => import("../components/stations/PrevisStation.vue")),
+  storyboard: defineAsyncComponent(() => import("../components/stations/StoryboardStation.vue")),
+  director: defineAsyncComponent(() => import("../components/stations/DirectorStation.vue")),
+  canvas: defineAsyncComponent(() => import("../components/stations/CanvasStation.vue")),
+  generate: defineAsyncComponent(() => import("../components/stations/GenerateStation.vue")),
+  code: defineAsyncComponent(() => import("../components/stations/CodeAnimationStation.vue")),
+  voice: defineAsyncComponent(() => import("../components/stations/VoiceStation.vue")),
+  timeline: defineAsyncComponent(() => import("../components/stations/TimelineStation.vue")),
+  export: defineAsyncComponent(() => import("../components/stations/ExportStation.vue")),
+  publish: defineAsyncComponent(() => import("../components/stations/PostizStation.vue")),
+  capabilities: defineAsyncComponent(() => import("../components/stations/CapabilitiesStation.vue")),
 };
-const currentComponent = computed(() => stationComponents[station.value] || OverviewStation);
+const currentComponent = computed(() => stationComponents[station.value] || stationComponents.home);
 const steps = computed(() => ws.workspace.value?.steps || []);
 const stationTitle = computed(() => stationName(station.value));
 const nextId = computed(() => nextStation(station.value));

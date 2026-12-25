@@ -42,11 +42,11 @@
         </div>
       </div>
       <div class="row" style="margin-top: 10px">
-        <button class="secondary" type="button" :disabled="busyEngine === engine.id" @click="save(engine)">{{ t("codeAnim.saveSpec") }}</button>
-        <button type="button" :disabled="busyEngine === engine.id" @click="run(engine)">{{ t("codeAnim.runSkeleton") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="busyEngine === engine.id" @click="save(engine)">{{ t("codeAnim.saveSpec") }}</t-button>
+        <t-button theme="primary" variant="base" type="button" :disabled="busyEngine === engine.id" @click="run(engine)">{{ t("codeAnim.runSkeleton") }}</t-button>
         <label class="row" style="margin: 0">
           <span class="muted">{{ t("codeAnim.shotOptional") }}</span>
-          <input v-model="shotByEngine[engine.id]" :placeholder="t('codeAnim.shotPh')" style="width: 110px" />
+          <t-input v-model="shotByEngine[engine.id]" :placeholder="t('codeAnim.shotPh')" style="width: 110px" />
         </label>
       </div>
       <p v-if="notes[engine.id]" class="muted">{{ notes[engine.id] }}</p>

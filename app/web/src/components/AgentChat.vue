@@ -23,8 +23,8 @@
           <input type="file" multiple accept="image/*,.txt,.md,.json" @change="onFiles" />
         </label>
         <div class="row" style="gap: 6px; margin-left: auto">
-          <button class="secondary small" v-if="projectId" @click="stop" :disabled="busy">{{ t("agent.stop") }}</button>
-          <button class="small" @click="send" :disabled="busy || (!draft.trim() && !attachments.length)">{{ t("agent.send") }}</button>
+          <t-button theme="default" variant="outline" size="small" v-if="projectId" @click="stop" :disabled="busy">{{ t("agent.stop") }}</t-button>
+          <t-button theme="primary" variant="base" size="small" @click="send" :disabled="busy || (!draft.trim() && !attachments.length)">{{ t("agent.send") }}</t-button>
         </div>
       </div>
     </div>

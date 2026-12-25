@@ -3,15 +3,15 @@
     <h2>{{ t("art.title") }}</h2>
     <p class="muted">{{ t("art.lead") }}</p>
     <div class="row" style="margin-bottom: 8px">
-      <select v-model="medium" style="max-width: 160px">
-        <option value="">{{ t("art.allMedia") }}</option>
-        <option v-for="item in media" :key="item.id" :value="item.id">{{ item.name }}</option>
-      </select>
-      <select v-model="tag" style="max-width: 140px">
-        <option value="">{{ t("art.allTags") }}</option>
-        <option v-for="item in allTags" :key="item" :value="item">{{ item }}</option>
-      </select>
-      <input v-model="query" :placeholder="t('art.searchPh')" style="max-width: 240px" />
+      <t-select :placeholder="t('art.allMedia')"  v-model="medium" style="max-width: 160px">
+        <t-option value="">{{ t("art.allMedia") }}</t-option>
+        <t-option v-for="item in media" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+      </t-select>
+      <t-select :placeholder="t('art.allTags')"  v-model="tag" style="max-width: 140px">
+        <t-option value="">{{ t("art.allTags") }}</t-option>
+        <t-option v-for="item in allTags" :key="item" :value="item">{{ item }}</t-option>
+      </t-select>
+      <t-input v-model="query" :placeholder="t('art.searchPh')" style="max-width: 240px" />
     </div>
     <p v-if="note" class="muted">{{ note }}</p>
     <p v-if="currentStyle" class="muted">{{ t("art.applied") }}: <strong>{{ currentStyle.name }}</strong> ({{ currentStyle.medium_label || currentStyle.medium }})</p>
@@ -41,8 +41,8 @@
           <div class="muted">{{ t("art.negative") }}: {{ item.negative }}</div>
         </details>
         <div class="row" style="margin-top: 8px">
-          <button v-if="ws" class="secondary" type="button" :disabled="busy === item.id" @click="apply(item.id)">{{ t("art.apply") }}</button>
-          <button v-if="item.custom" class="secondary" type="button" :disabled="busy === item.id" @click="removeCustom(item.id)">{{ t("common.delete") }}</button>
+          <t-button theme="default" variant="outline" v-if="ws" type="button" :disabled="busy === item.id" @click="apply(item.id)">{{ t("art.apply") }}</t-button>
+          <t-button theme="default" variant="outline" v-if="item.custom" type="button" :disabled="busy === item.id" @click="removeCustom(item.id)">{{ t("common.delete") }}</t-button>
         </div>
       </article>
     </div>
@@ -51,43 +51,43 @@
       <div class="row">
         <div style="flex: 1; min-width: 150px">
           <label>{{ t("art.name") }}</label>
-          <input v-model="custom.name" :placeholder="t('art.namePh')" />
+          <t-input v-model="custom.name" :placeholder="t('art.namePh')" />
         </div>
         <div style="min-width: 140px">
           <label>{{ t("art.medium") }}</label>
-          <select v-model="custom.medium">
-            <option v-for="item in media" :key="'c-' + item.id" :value="item.id">{{ item.name }}</option>
-          </select>
+          <t-select v-model="custom.medium">
+            <t-option v-for="item in media" :key="'c-' + item.id" :value="item.id">{{ item.name }}</t-option>
+          </t-select>
         </div>
       </div>
       <div class="row">
         <div>
           <label>{{ t("art.primary") }}</label>
-          <input v-model="custom.primary" placeholder="#d8c3a5" />
+          <t-input v-model="custom.primary" placeholder="#d8c3a5" />
         </div>
         <div>
           <label>{{ t("art.secondary") }}</label>
-          <input v-model="custom.secondary" placeholder="#7a6a58" />
+          <t-input v-model="custom.secondary" placeholder="#7a6a58" />
         </div>
         <div>
           <label>{{ t("art.accent") }}</label>
-          <input v-model="custom.accent" placeholder="#c45a3c" />
+          <t-input v-model="custom.accent" placeholder="#c45a3c" />
         </div>
       </div>
       <label>{{ t("art.tags") }}</label>
-      <input v-model="custom.tags" :placeholder="t('art.tagsPh')" />
+      <t-input v-model="custom.tags" :placeholder="t('art.tagsPh')" />
       <label>{{ t("art.material") }}</label>
-      <textarea v-model="custom.material_light" rows="2"></textarea>
+      <t-textarea v-model="custom.material_light" :autosize="{ minRows: 2 }" />
       <label>{{ t("art.promptLabel") }}</label>
-      <textarea v-model="custom.prompt_template" rows="2" :placeholder="t('art.promptPh')"></textarea>
+      <t-textarea v-model="custom.prompt_template" :autosize="{ minRows: 2 }" :placeholder="t('art.promptPh')" />
       <label>{{ t("art.motion") }}</label>
-      <input v-model="custom.motion" :placeholder="t('art.motionPh')" />
+      <t-input v-model="custom.motion" :placeholder="t('art.motionPh')" />
       <label>{{ t("art.negative") }}</label>
-      <input v-model="custom.negative" :placeholder="t('art.negativePh')" />
+      <t-input v-model="custom.negative" :placeholder="t('art.negativePh')" />
       <label>{{ t("art.preview") }}</label>
       <input type="file" accept="image/*" @change="onPreviewFile" />
       <div class="row" style="margin-top: 8px">
-        <button type="button" :disabled="savingCustom" @click="saveCustom">{{ savingCustom ? t("common.saving") : t("art.saveCustomBtn") }}</button>
+        <t-button theme="primary" variant="base" type="button" :disabled="savingCustom" @click="saveCustom">{{ savingCustom ? t("common.saving") : t("art.saveCustomBtn") }}</t-button>
       </div>
     </details>
   </section>

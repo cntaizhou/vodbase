@@ -2,7 +2,7 @@
   <div>
     <section class="card">
       <h2>{{ t("sb.title") }}</h2>
-      <button v-if="ws.payload.value.script_confirmed && ws.characterReady.value && !ws.payload.value.storyboard?.length" @click="ws.makeStoryboard" :disabled="ws.busy.value">{{ t("sb.write") }}</button>
+      <t-button theme="primary" variant="base" v-if="ws.payload.value.script_confirmed && ws.characterReady.value && !ws.payload.value.storyboard?.length" @click="ws.makeStoryboard" :disabled="ws.busy.value">{{ t("sb.write") }}</t-button>
       <p v-else-if="!ws.payload.value.script_confirmed" class="muted">{{ t("sb.needScript") }}</p>
       <div v-if="ws.payload.value.storyboard?.length" class="card" style="padding: 12px">
         <h3>{{ t("sb.list") }}</h3>
@@ -54,22 +54,22 @@
             <p v-if="liveNote" class="muted">{{ liveNote }}</p>
           </div>
           <div class="row" style="margin-top: 8px">
-            <button class="secondary" type="button" :disabled="ws.busy.value" @click="applyDirector(current.id)">{{ t("sb.polish") }}</button>
+            <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="applyDirector(current.id)">{{ t("sb.polish") }}</t-button>
             <router-link class="btn secondary" :to="canvasPath(current.id)">{{ t("sb.canvas") }}</router-link>
           </div>
           <p v-if="cooperationNote" class="muted">{{ cooperationNote }}</p>
           <div v-if="!ws.payload.value.preview_confirmed" style="margin-top: 8px">
             <label>{{ t("project.templateId") }}</label>
-            <input v-model="ws.shotTemplate[current.id]" />
+            <t-input v-model="ws.shotTemplate[current.id]" />
             <div class="row" style="margin-top: 8px">
-              <button class="secondary" @click="ws.applyShotTemplate(current.id)" :disabled="ws.busy.value || !ws.shotTemplate[current.id]">{{ t("project.applyTemplate") }}</button>
-              <button class="secondary" @click="ws.restoreShot(current.id)" :disabled="ws.busy.value">{{ t("project.restoreShot") }}</button>
+              <t-button theme="default" variant="outline" @click="ws.applyShotTemplate(current.id)" :disabled="ws.busy.value || !ws.shotTemplate[current.id]">{{ t("project.applyTemplate") }}</t-button>
+              <t-button theme="default" variant="outline" @click="ws.restoreShot(current.id)" :disabled="ws.busy.value">{{ t("project.restoreShot") }}</t-button>
             </div>
           </div>
           <div v-if="ws.payload.value.preview_confirmed" style="margin-top: 8px">
             <label>{{ t("sb.redrawLabel") }}</label>
-            <input v-model="ws.redrawText[current.id]" :placeholder="t('sb.redrawPh')" />
-            <button class="secondary" @click="ws.redrawShot(current.id)" :disabled="ws.busy.value || !ws.redrawText[current.id]">{{ t("sb.redraw") }}</button>
+            <t-input v-model="ws.redrawText[current.id]" :placeholder="t('sb.redrawPh')" />
+            <t-button theme="default" variant="outline" @click="ws.redrawShot(current.id)" :disabled="ws.busy.value || !ws.redrawText[current.id]">{{ t("sb.redraw") }}</t-button>
           </div>
         </section>
         <aside class="board-col">
@@ -81,9 +81,9 @@
             <strong>{{ t("sb.remaining") }}</strong>
             <div v-for="(issue, index) in currentReviewDetail.remaining" :key="'rm-' + index">{{ issue.detail || issue }}</div>
           </div>
-          <button @click="ws.makePreview" :disabled="ws.busy.value">{{ t("sb.makePreview") }}</button>
+          <t-button theme="primary" variant="base" @click="ws.makePreview" :disabled="ws.busy.value">{{ t("sb.makePreview") }}</t-button>
           <div class="row" v-if="ws.files.value.preview">
-            <button @click="ws.confirmPreview" :disabled="ws.payload.value.preview_confirmed">{{ t("sb.confirmPreview") }}</button>
+            <t-button theme="primary" variant="base" @click="ws.confirmPreview" :disabled="ws.payload.value.preview_confirmed">{{ t("sb.confirmPreview") }}</t-button>
           </div>
         </aside>
       </div>

@@ -9,48 +9,48 @@
     <section class="card">
       <div class="filters">
         <label>{{ t("templates.category") }}
-          <select v-model="category" @change="reload(1)">
-            <option value="">{{ t("templates.all") }}</option>
-            <option value="社媒视频">{{ t("kind.social") }}</option>
-            <option value="宣传广告">{{ t("kind.promo") }}</option>
-            <option value="剧情影像">{{ t("kind.drama") }}</option>
-            <option value="平面作品">{{ t("kind.graphic") }}</option>
-          </select>
+          <t-select :placeholder="t('templates.all')"  v-model="category" @change="reload(1)">
+            <t-option value="">{{ t("templates.all") }}</t-option>
+            <t-option value="社媒视频">{{ t("kind.social") }}</t-option>
+            <t-option value="宣传广告">{{ t("kind.promo") }}</t-option>
+            <t-option value="剧情影像">{{ t("kind.drama") }}</t-option>
+            <t-option value="平面作品">{{ t("kind.graphic") }}</t-option>
+          </t-select>
         </label>
         <label>{{ t("templates.topic") }}
-          <select v-model="topic" @change="reload(1)">
-            <option value="">{{ t("templates.all") }}</option>
-            <option v-for="item in topics" :key="item.id" :value="item.id">{{ topicName(item.id, isEnglish() ? item.titleEn : item.titleZh) }}</option>
-          </select>
+          <t-select :placeholder="t('templates.all')"  v-model="topic" @change="reload(1)">
+            <t-option value="">{{ t("templates.all") }}</t-option>
+            <t-option v-for="item in topics" :key="item.id" :value="item.id">{{ topicName(item.id, isEnglish() ? item.titleEn : item.titleZh) }}</t-option>
+          </t-select>
         </label>
         <label>{{ t("templates.kind") }}
-          <select v-model="kind" @change="reload(1)">
-            <option value="">{{ t("templates.all") }}</option>
-            <option value="video">{{ t("templates.video") }}</option>
-            <option value="image">{{ t("templates.image") }}</option>
-          </select>
+          <t-select :placeholder="t('templates.all')"  v-model="kind" @change="reload(1)">
+            <t-option value="">{{ t("templates.all") }}</t-option>
+            <t-option value="video">{{ t("templates.video") }}</t-option>
+            <t-option value="image">{{ t("templates.image") }}</t-option>
+          </t-select>
         </label>
         <label>{{ t("templates.ratio") }}
-          <select v-model="ratio" @change="reload(1)">
-            <option value="">{{ t("templates.all") }}</option>
-            <option v-for="item in ratios" :key="item" :value="item">{{ item }}</option>
-          </select>
+          <t-select :placeholder="t('templates.all')"  v-model="ratio" @change="reload(1)">
+            <t-option value="">{{ t("templates.all") }}</t-option>
+            <t-option v-for="item in ratios" :key="item" :value="item">{{ item }}</t-option>
+          </t-select>
         </label>
         <label>{{ t("templates.tag") }}
           <input v-model="tag" @change="reload(1)" />
         </label>
         <label>{{ t("templates.search") }}
-          <input v-model="q" :placeholder="t('templates.searchPh')" @keyup.enter="reload(1)" />
+          <t-input v-model="q" :placeholder="t('templates.searchPh')" @enter="reload(1)" />
         </label>
       </div>
       <div class="row" style="margin-top: 12px">
-        <button class="secondary" @click="reload(1)">{{ t("templates.search") }}</button>
-        <button v-if="admin" class="secondary" @click="askCovers">{{ t("templates.covers") }}</button>
+        <t-button theme="default" variant="outline" @click="reload(1)">{{ t("templates.search") }}</t-button>
+        <t-button theme="default" variant="outline" v-if="admin" @click="askCovers">{{ t("templates.covers") }}</t-button>
       </div>
       <p v-if="coverNote" class="muted">{{ coverNote }}</p>
       <div v-if="coverAsk" class="banner">
         <p>{{ t("templates.coversAsk", { calls: coverCalls }) }}</p>
-        <button @click="generateCovers">{{ t("templates.coversConfirm") }}</button>
+        <t-button theme="primary" variant="base" @click="generateCovers">{{ t("templates.coversConfirm") }}</t-button>
       </div>
     </section>
 
@@ -64,23 +64,23 @@
         </button>
       </div>
       <div class="row" style="margin-top: 12px">
-        <button class="secondary" :disabled="page <= 1" @click="reload(page - 1)">{{ t("templates.prev") }}</button>
+        <t-button theme="default" variant="outline" :disabled="page <= 1" @click="reload(page - 1)">{{ t("templates.prev") }}</t-button>
         <span class="muted">{{ t("templates.page", { page, pages }) }}</span>
-        <button class="secondary" :disabled="page >= pages" @click="reload(page + 1)">{{ t("templates.next") }}</button>
+        <t-button theme="default" variant="outline" :disabled="page>= pages" @click="reload(page + 1)">{{ t("templates.next") }}</t-button>
       </div>
     </section>
 
     <section v-else class="card">
-      <button class="secondary small" @click="current = null">← {{ t("templates.back") }}</button>
+      <t-button theme="default" variant="outline" size="small" @click="current = null">← {{ t("templates.back") }}</t-button>
       <h2 style="margin-top: 12px">{{ titleOf(current) }}</h2>
       <p class="muted">{{ topicName(current.topic) }} · {{ current.ratio }} · {{ current.kind === "image" ? t("templates.image") : t("templates.video") }}</p>
       <p class="muted">{{ (isEnglish() ? current.tagsEn : current.tagsZh).join(" · ") }}</p>
       <p v-if="current.kind === 'image'" class="muted">{{ t("templates.imageNote") }}</p>
       <p class="muted">{{ t("templates.durationNote") }}</p>
       <div class="row">
-        <button class="secondary" @click="promptLang = 'zh'">{{ t("templates.promptZh") }}</button>
-        <button class="secondary" @click="promptLang = 'en'">{{ t("templates.promptEn") }}</button>
-        <button class="secondary" @click="copyPrompt">{{ t("templates.copy") }}</button>
+        <t-button theme="default" variant="outline" @click="promptLang = 'zh'">{{ t("templates.promptZh") }}</t-button>
+        <t-button theme="default" variant="outline" @click="promptLang = 'en'">{{ t("templates.promptEn") }}</t-button>
+        <t-button theme="default" variant="outline" @click="copyPrompt">{{ t("templates.copy") }}</t-button>
       </div>
       <pre class="plain">{{ promptLang === "en" ? current.promptEn : current.promptZh }}</pre>
       <label class="row" style="margin-top: 10px">
@@ -88,17 +88,17 @@
         {{ t("templates.keepSingle") }}
       </label>
       <div class="row" style="margin-top: 10px">
-        <button @click="applyNew">{{ t("templates.applyNew") }}</button>
-        <button class="secondary" @click="saveMine">{{ t("templates.saveMine") }}</button>
+        <t-button theme="primary" variant="base" @click="applyNew">{{ t("templates.applyNew") }}</t-button>
+        <t-button theme="default" variant="outline" @click="saveMine">{{ t("templates.saveMine") }}</t-button>
       </div>
       <label>{{ t("templates.project") }}</label>
-      <select v-model="projectId">
-        <option value="">{{ t("templates.all") }}</option>
-        <option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</option>
-      </select>
+      <t-select :placeholder="t('templates.all')"  v-model="projectId">
+        <t-option value="">{{ t("templates.all") }}</t-option>
+        <t-option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+      </t-select>
       <label>{{ t("templates.shot") }}</label>
-      <input v-model="shotId" placeholder="S01" />
-      <button class="secondary" style="margin-top: 10px" @click="applyShot" :disabled="!projectId || !shotId">{{ t("templates.applyShot") }}</button>
+      <t-input v-model="shotId" placeholder="S01" />
+      <t-button theme="default" variant="outline" style="margin-top: 10px" @click="applyShot" :disabled="!projectId || !shotId">{{ t("templates.applyShot") }}</t-button>
       <p v-if="message" class="muted">{{ message }}</p>
     </section>
   </main>

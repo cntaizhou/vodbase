@@ -19,7 +19,7 @@
       <p v-if="!ws.payload.value.preview_confirmed" class="muted">{{ t("gen.needPreview") }}</p>
       <p>{{ t("gen.willGenerate", { n: ws.payload.value.generate_plan?.shot_count || ws.payload.value.storyboard?.length }) }}</p>
       <p>{{ t("gen.modelShots", { n: ws.payload.value.generate_plan?.model_shots ?? 0 }) }}</p>
-      <button @click="ws.generate" :disabled="ws.busy.value || !ws.payload.value.preview_confirmed">{{ t("gen.start") }}</button>
+      <t-button theme="primary" variant="base" @click="ws.generate" :disabled="ws.busy.value || !ws.payload.value.preview_confirmed">{{ t("gen.start") }}</t-button>
       <video v-if="ws.files.value.picture && !ws.files.value.film" :src="ws.files.value.picture" controls></video>
       <details style="margin-top: 12px">
         <summary>{{ t("gen.routes") }}</summary>

@@ -38,19 +38,29 @@
         </div>
       </div>
       <div class="row" style="margin-top: 8px; flex-wrap: wrap">
-        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('install')">{{ t("postiz.installBtn") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('start')">{{ t("postiz.startBtn") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('stop')">{{ t("postiz.stopBtn") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="loadPostiz">{{ t("common.refresh") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="postizBusy" @click="postizAction('install')">{{ t("postiz.installBtn") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="postizBusy" @click="postizAction('start')">{{ t("postiz.startBtn") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="postizBusy" @click="postizAction('stop')">{{ t("postiz.stopBtn") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="postizBusy" @click="loadPostiz">{{ t("common.refresh") }}</t-button>
+        <a class="btn secondary" :href="postizConsoleUrl" target="_blank" rel="noreferrer">{{ t("postiz.openConsole") }} ↗</a>
+      </div>
+      <div class="postiz-guide">
+        <h3>{{ t("postiz.consoleTitle") }}</h3>
+        <ol class="postiz-steps">
+          <li>{{ t("postiz.consoleStep1") }}</li>
+          <li>{{ t("postiz.consoleStep2") }}</li>
+          <li>{{ t("postiz.consoleStep3") }}</li>
+          <li>{{ t("postiz.consoleStep4") }}</li>
+        </ol>
       </div>
       <p class="muted">{{ postizMessage }}</p>
       <label style="margin-top: 10px">{{ t("postiz.baseUrl") }}</label>
-      <input v-model="postizBaseUrl" placeholder="http://127.0.0.1:4007" style="max-width: 320px" />
+      <t-input v-model="postizBaseUrl" placeholder="http://127.0.0.1:4007" style="max-width: 320px" />
       <label style="margin-top: 8px">{{ t("postiz.apiKey") }}</label>
       <div class="row">
-        <input v-model="postizKey" type="password" autocomplete="off" :placeholder="postizConfig?.api_key_masked ? t('postiz.keyKeep', { mask: postizConfig.api_key_masked }) : t('postiz.keyPh')" style="max-width: 320px" />
-        <button class="secondary" type="button" :disabled="postizBusy" @click="savePostizConfig">{{ t("common.save") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="testPostiz">{{ t("postiz.testBtn") }}</button>
+        <t-input v-model="postizKey" type="password" autocomplete="off" :placeholder="postizConfig?.api_key_masked ? t('postiz.keyKeep', { mask: postizConfig.api_key_masked }) : t('postiz.keyPh')" style="max-width: 320px" />
+        <t-button theme="default" variant="outline" type="button" :disabled="postizBusy" @click="savePostizConfig">{{ t("common.save") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="postizBusy" @click="testPostiz">{{ t("postiz.testBtn") }}</t-button>
       </div>
       <p class="muted">{{ t("postiz.keyNote") }}</p>
     </section>
@@ -59,25 +69,25 @@
       <div class="form-grid">
         <div>
           <label>{{ t("settings.language") }}</label>
-          <select v-model="language">
-            <option value="zh-CN">{{ t("lang.zh") }}</option>
-            <option value="en">{{ t("lang.en") }}</option>
-          </select>
+          <t-select v-model="language">
+            <t-option value="zh-CN">{{ t("lang.zh") }}</t-option>
+            <t-option value="en">{{ t("lang.en") }}</t-option>
+          </t-select>
         </div>
         <div>
           <label>{{ t("settings.defaultAspect") }}</label>
-          <select v-model="defaultAspect">
-            <option v-for="item in allowedAspects" :key="item" :value="item">{{ item }}</option>
-          </select>
+          <t-select v-model="defaultAspect">
+            <t-option v-for="item in allowedAspects" :key="item" :value="item">{{ item }}</t-option>
+          </t-select>
         </div>
         <div>
           <label>{{ t("settings.outputDir") }}</label>
-          <input v-model="outputDir" placeholder="outputs/" />
+          <t-input v-model="outputDir" placeholder="outputs/" />
           <p class="muted" style="font-size: 12px">{{ t("settings.outputDirHint", { path: outputDirResolved || "outputs/" }) }}</p>
         </div>
         <div>
           <label>{{ t("settings.costLimit") }}</label>
-          <input v-model="costLimit" :placeholder="t('settings.costLimitPh')" />
+          <t-input v-model="costLimit" :placeholder="t('settings.costLimitPh')" />
         </div>
       </div>
       <div style="margin-top: 12px">
@@ -101,7 +111,7 @@
         <p class="muted" style="font-size: 12px">{{ t("settings.trashHint", { n: trashCount }) }}</p>
       </div>
       <div class="actions-bar">
-        <button @click="save">{{ t("common.save") }}</button>
+        <t-button theme="primary" variant="base" @click="save">{{ t("common.save") }}</t-button>
       </div>
       <p class="muted">{{ message }}</p>
     </section>
@@ -125,9 +135,9 @@
       <h2>{{ t("settings.envTitle") }}</h2>
       <p class="muted">{{ t("settings.envHint") }}</p>
       <div class="row" style="margin-top: 8px">
-        <button class="secondary" type="button" :disabled="checkingEnv" @click="runEnvCheck">
+        <t-button theme="default" variant="outline" type="button" :disabled="checkingEnv" @click="runEnvCheck">
           {{ checkingEnv ? t("settings.envChecking") : t("settings.envCheck") }}
-        </button>
+        </t-button>
       </div>
       <div v-if="envResult" style="margin-top: 10px">
         <p>
@@ -144,9 +154,9 @@
       <h2>{{ t("settings.backupTitle") }}</h2>
       <p class="muted">{{ t("settings.backupHint") }}</p>
       <div class="row" style="margin-top: 8px">
-        <input v-model="backupNote" :placeholder="t('settings.backupNotePh')" style="max-width: 260px" />
-        <button class="secondary" type="button" :disabled="backupBusy" @click="createBackup">{{ t("settings.backupCreate") }}</button>
-        <button class="secondary" type="button" @click="loadBackups">{{ t("settings.backupRefresh") }}</button>
+        <t-input v-model="backupNote" :placeholder="t('settings.backupNotePh')" style="max-width: 260px" />
+        <t-button theme="default" variant="outline" type="button" :disabled="backupBusy" @click="createBackup">{{ t("settings.backupCreate") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" @click="loadBackups">{{ t("settings.backupRefresh") }}</t-button>
       </div>
       <p class="muted">{{ backupMessage }}</p>
       <div v-if="!backups.length" class="muted">{{ t("settings.backupEmpty") }}</div>
@@ -158,7 +168,7 @@
           <span v-if="item.note" class="muted"> · {{ item.note }}</span>
           <span v-if="item.created_at" class="muted"> · {{ item.created_at }}</span>
         </span>
-        <button class="secondary" type="button" :disabled="backupBusy" @click="restoreBackup(item.name)">{{ t("settings.backupRestore") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="backupBusy" @click="restoreBackup(item.name)">{{ t("settings.backupRestore") }}</t-button>
       </div>
     </section>
     <section class="card" id="fonts">
@@ -184,22 +194,22 @@
             <span v-if="item.text" class="muted"> · {{ item.text }}</span>
           </span>
         </label>
-        <button class="secondary" type="button" @click="removeWatermark(item.id)">{{ t("common.delete") }}</button>
+        <t-button theme="default" variant="outline" type="button" @click="removeWatermark(item.id)">{{ t("common.delete") }}</t-button>
       </div>
       <div class="row" style="margin-top: 8px">
-        <button class="secondary" type="button" :disabled="!selected" @click="chooseWatermark('')">{{ t("settings.wmUnselect") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="!selected" @click="chooseWatermark('')">{{ t("settings.wmUnselect") }}</t-button>
       </div>
       <h3>{{ t("settings.wmAddText") }}</h3>
       <div class="row">
-        <input v-model="textName" :placeholder="t('settings.wmNamePh')" style="max-width: 220px" />
-        <input v-model="textValue" :placeholder="t('settings.wmValuePh')" style="max-width: 260px" />
-        <button class="secondary" type="button" @click="addTextWatermark">{{ t("settings.wmAddTextBtn") }}</button>
+        <t-input v-model="textName" :placeholder="t('settings.wmNamePh')" style="max-width: 220px" />
+        <t-input v-model="textValue" :placeholder="t('settings.wmValuePh')" style="max-width: 260px" />
+        <t-button theme="default" variant="outline" type="button" @click="addTextWatermark">{{ t("settings.wmAddTextBtn") }}</t-button>
       </div>
       <h3>{{ t("settings.wmAddImage") }}</h3>
       <div class="row">
-        <input v-model="imageName" :placeholder="t('settings.wmImageNamePh')" style="max-width: 220px" />
+        <t-input v-model="imageName" :placeholder="t('settings.wmImageNamePh')" style="max-width: 220px" />
         <input type="file" accept="image/png,image/jpeg,image/webp" @change="onImageFile" style="max-width: 260px" />
-        <button class="secondary" type="button" :disabled="!imageFile" @click="addImageWatermark">{{ t("settings.wmAddImageBtn") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="!imageFile" @click="addImageWatermark">{{ t("settings.wmAddImageBtn") }}</t-button>
       </div>
       <p class="muted">{{ watermarkMessage }}</p>
     </section>
@@ -209,7 +219,7 @@
       <p>{{ t("settings.agentAccount") }}: {{ agentAccount || "local" }}</p>
       <p>{{ t("settings.agentMask") }}: {{ agentMasked || t("settings.agentNotCreated") }}</p>
       <div class="row" style="margin-top: 12px">
-        <button class="secondary" @click="regenKey">{{ t("settings.agentRegen") }}</button>
+        <t-button theme="default" variant="outline" @click="regenKey">{{ t("settings.agentRegen") }}</t-button>
       </div>
       <p class="muted">{{ keyMessage }}</p>
     </section>
@@ -217,8 +227,8 @@
       <h2>{{ t("settings.serviceTitle") }}</h2>
       <p class="muted">{{ t("settings.serviceHint") }}</p>
       <div class="row" style="margin-top: 8px">
-        <button class="secondary" type="button" :disabled="serviceBusy" @click="restartService">{{ t("settings.serviceRestart") }}</button>
-        <button class="secondary" type="button" :disabled="serviceBusy" @click="stopService">{{ t("settings.serviceStop") }}</button>
+        <t-button theme="default" variant="outline" type="button" :disabled="serviceBusy" @click="restartService">{{ t("settings.serviceRestart") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="serviceBusy" @click="stopService">{{ t("settings.serviceStop") }}</t-button>
       </div>
       <p class="muted">{{ serviceMessage }}</p>
     </section>
@@ -227,7 +237,7 @@
       <p>{{ t("settings.diskFree", { n: diskFree }) }}</p>
       <p class="muted">{{ diskSuggest }}</p>
       <div class="row" style="margin-top: 12px">
-        <button class="secondary" @click="cleanup">{{ t("settings.cleanup") }}</button>
+        <t-button theme="default" variant="outline" @click="cleanup">{{ t("settings.cleanup") }}</t-button>
       </div>
       <p class="muted">{{ cleanupMessage }}</p>
     </section>
@@ -237,10 +247,10 @@
       <p v-if="!habits.length" class="muted">{{ t("settings.habitsEmpty") }}</p>
       <div v-for="item in habits" :key="item.id" class="card">
         <div>{{ item.pattern }} · {{ t("settings.habitsTimes", { n: item.count }) }}</div>
-        <input v-model="item.note" />
+        <t-input v-model="item.note" />
         <div class="row" style="margin-top: 8px">
-          <button class="secondary" @click="saveHabit(item)">{{ t("settings.habitsSave") }}</button>
-          <button class="secondary" @click="removeHabit(item.id)">{{ t("common.delete") }}</button>
+          <t-button theme="default" variant="outline" @click="saveHabit(item)">{{ t("settings.habitsSave") }}</t-button>
+          <t-button theme="default" variant="outline" @click="removeHabit(item.id)">{{ t("common.delete") }}</t-button>
         </div>
       </div>
     </section>
@@ -248,10 +258,15 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api/client";
 import { setLanguage, t } from "../i18n";
+import { confirmDialog } from "../ui";
+
+const postizConsoleUrl = computed(
+  () => postizStatus.value?.url || postizConfig.value?.base_url || postizBaseUrl.value || "http://127.0.0.1:4007",
+);
 
 const route = useRoute();
 const language = ref("zh-CN");
@@ -410,7 +425,7 @@ async function createBackup() {
 }
 
 async function restoreBackup(name: string) {
-  if (!window.confirm(t("settings.restoreConfirm", { name }))) return;
+  if (!(await confirmDialog({ body: t("settings.restoreConfirm", { name }), danger: true }))) return;
   backupBusy.value = true;
   backupMessage.value = t("settings.restoreStarting");
   try {
@@ -594,7 +609,7 @@ async function loadPostiz() {
 }
 
 async function postizAction(kind: "install" | "start" | "stop") {
-  if (kind === "stop" && !window.confirm(t("postiz.confirmStop"))) return;
+  if (kind === "stop" && !(await confirmDialog({ body: t("postiz.confirmStop"), danger: true }))) return;
   postizBusy.value = true;
   postizMessage.value = "";
   try {
@@ -648,7 +663,7 @@ async function testPostiz() {
 }
 
 async function stopService() {
-  if (!window.confirm(t("settings.serviceStopConfirm"))) return;
+  if (!(await confirmDialog({ body: t("settings.serviceStopConfirm"), danger: true }))) return;
   serviceBusy.value = true;
   try {
     const data = await api<{ note?: string }>("/api/settings/stop-service", { method: "POST" });
@@ -661,7 +676,7 @@ async function stopService() {
 }
 
 async function restartService() {
-  if (!window.confirm(t("settings.serviceRestartConfirm"))) return;
+  if (!(await confirmDialog({ body: t("settings.serviceRestartConfirm") }))) return;
   serviceBusy.value = true;
   try {
     const data = await api<{ note?: string }>("/api/settings/restart-service", { method: "POST" });

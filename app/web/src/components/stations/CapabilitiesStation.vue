@@ -10,11 +10,11 @@
         <div v-if="unavailableNames.length" class="muted">{{ t("caps.unavailable") }}: {{ unavailableNames.join("、") }}</div>
       </div>
       <div class="row" style="margin: 10px 0">
-        <input v-model="query" :placeholder="t('caps.searchPh')" style="max-width: 280px" />
-        <select v-model="filterStation" style="max-width: 200px">
-          <option value="">{{ t("caps.allStages") }}</option>
-          <option v-for="name in stationNames" :key="name" :value="name">{{ name }}</option>
-        </select>
+        <t-input v-model="query" :placeholder="t('caps.searchPh')" style="max-width: 280px" />
+        <t-select :placeholder="t('caps.allStages')"  v-model="filterStation" style="max-width: 200px">
+          <t-option value="">{{ t("caps.allStages") }}</t-option>
+          <t-option v-for="name in stationNames" :key="name" :value="name">{{ name }}</t-option>
+        </t-select>
       </div>
       <div v-for="group in groups" :key="group.station" style="margin: 14px 0">
         <h3>{{ group.station }}</h3>
@@ -64,58 +64,58 @@
         </label>
       </div>
       <label>{{ t("writer.templates") }}</label>
-      <input v-model="writerTemplatesText" :placeholder="t('caps.templatesPh')" />
+      <t-input v-model="writerTemplatesText" :placeholder="t('caps.templatesPh')" />
       <label>{{ t("caps.characterMode") }}</label>
-      <select v-model="options.character_mode">
-        <option value="">{{ t("caps.auto") }}</option>
-        <option value="3d">{{ t("caps.mode3d") }}</option>
-        <option value="2d">{{ t("caps.mode2d") }}</option>
-        <option value="skip">{{ t("caps.modeSkip") }}</option>
-      </select>
+      <t-select :placeholder="t('caps.auto')"  v-model="options.character_mode">
+        <t-option value="">{{ t("caps.auto") }}</t-option>
+        <t-option value="3d">{{ t("caps.mode3d") }}</t-option>
+        <t-option value="2d">{{ t("caps.mode2d") }}</t-option>
+        <t-option value="skip">{{ t("caps.modeSkip") }}</t-option>
+      </t-select>
       <label>{{ t("caps.styleTemplate") }}</label>
-      <select v-model="options.style_template_id">
-        <option value="">{{ t("caps.noStyle") }}</option>
-        <option v-for="item in templates" :key="item.id" :value="item.id">{{ item.titleZh }}（{{ item.topic || item.kind }}）</option>
-      </select>
+      <t-select :placeholder="t('caps.noStyle')"  v-model="options.style_template_id">
+        <t-option value="">{{ t("caps.noStyle") }}</t-option>
+        <t-option v-for="item in templates" :key="item.id" :value="item.id">{{ item.titleZh }}（{{ item.topic || item.kind }}）</t-option>
+      </t-select>
       <label>{{ t("create.director") }}</label>
-      <select v-model="options.director_preset">
-        <option value="">{{ t("create.baseline") }}</option>
-        <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
+      <t-select :placeholder="t('create.baseline')"  v-model="options.director_preset">
+        <t-option value="">{{ t("create.baseline") }}</t-option>
+        <t-option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</t-option>
+      </t-select>
       <label>{{ t("create.borrowDim") }}</label>
       <div class="row">
-        <select v-model="options.director_borrow" style="max-width: 260px">
-          <option value="">{{ t("caps.noBorrow") }}</option>
-          <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-        </select>
-        <select v-model="borrowDim" style="max-width: 180px" :disabled="!options.director_borrow">
-          <option value="">{{ t("caps.noDim") }}</option>
-          <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
-        </select>
+        <t-select :placeholder="t('caps.noBorrow')"  v-model="options.director_borrow" style="max-width: 260px">
+          <t-option value="">{{ t("caps.noBorrow") }}</t-option>
+          <t-option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+        </t-select>
+        <t-select :placeholder="t('caps.noDim')"  v-model="borrowDim" style="max-width: 180px" :disabled="!options.director_borrow">
+          <t-option value="">{{ t("caps.noDim") }}</t-option>
+          <t-option v-for="item in dims" :key="item" :value="item">{{ item }}</t-option>
+        </t-select>
       </div>
       <label>{{ t("create.light") }}</label>
-      <select v-model="options.light_preset">
-        <option value="">{{ t("caps.baseline") }}</option>
-        <option v-for="item in lights" :key="'l-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
+      <t-select :placeholder="t('caps.baseline')"  v-model="options.light_preset">
+        <t-option value="">{{ t("caps.baseline") }}</t-option>
+        <t-option v-for="item in lights" :key="'l-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+      </t-select>
       <label>{{ t("create.aesthetic") }}</label>
-      <select v-model="options.aesthetic_preset">
-        <option value="">{{ t("caps.baseline") }}</option>
-        <option v-for="item in aesthetics" :key="'a-' + item.id" :value="item.id">{{ item.nameZh }}</option>
-      </select>
+      <t-select :placeholder="t('caps.baseline')"  v-model="options.aesthetic_preset">
+        <t-option value="">{{ t("caps.baseline") }}</t-option>
+        <t-option v-for="item in aesthetics" :key="'a-' + item.id" :value="item.id">{{ item.nameZh }}</t-option>
+      </t-select>
       <label>{{ t("caps.pictureRoute") }}</label>
-      <select v-model="options.picture_route">
-        <option v-for="item in pictureRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
-      </select>
+      <t-select v-model="options.picture_route">
+        <t-option v-for="item in pictureRoutes" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+      </t-select>
       <label>{{ t("caps.voice") }}</label>
-      <select v-model="options.voice_name">
-        <option value="">{{ t("caps.defaultVoice") }}</option>
-        <option v-for="item in voices" :key="item.name" :value="item.name">{{ item.name }}</option>
-      </select>
+      <t-select :placeholder="t('caps.defaultVoice')"  v-model="options.voice_name">
+        <t-option value="">{{ t("caps.defaultVoice") }}</t-option>
+        <t-option v-for="item in voices" :key="item.name" :value="item.name">{{ item.name }}</t-option>
+      </t-select>
       <label>{{ t("caps.subtitleStyle") }}</label>
-      <select v-model="options.subtitle_style">
-        <option v-for="item in subtitleStyles" :key="item" :value="item">{{ item }}</option>
-      </select>
+      <t-select v-model="options.subtitle_style">
+        <t-option v-for="item in subtitleStyles" :key="item" :value="item">{{ item }}</t-option>
+      </t-select>
       <label class="row" style="margin-top: 10px">
         <input v-model="options.jianying" type="checkbox" style="width: auto" />
         {{ t("project.jianyingAlso") }}
@@ -125,7 +125,7 @@
         {{ t("caps.previs") }}
       </label>
       <label>{{ t("caps.languages") }}</label>
-      <input v-model="languagesText" placeholder="en,ja,ko" />
+      <t-input v-model="languagesText" placeholder="en,ja,ko" />
       <label>{{ t("caps.platforms") }}</label>
       <div class="row" style="margin-bottom: 6px">
         <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
@@ -134,10 +134,10 @@
         </label>
       </div>
       <label>{{ t("caps.flowName") }}</label>
-      <input v-model="flowName" :placeholder="t('caps.flowNamePh')" />
+      <t-input v-model="flowName" :placeholder="t('caps.flowNamePh')" />
       <div class="row" style="margin-top: 10px">
-        <button @click="saveProjectCombo" :disabled="!ws.projectId.value">{{ t("caps.applyToWork") }}</button>
-        <button class="secondary" @click="saveFlow">{{ t("caps.saveFlow") }}</button>
+        <t-button theme="primary" variant="base" @click="saveProjectCombo" :disabled="!ws.projectId.value">{{ t("caps.applyToWork") }}</t-button>
+        <t-button theme="default" variant="outline" @click="saveFlow">{{ t("caps.saveFlow") }}</t-button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
     </section>
@@ -148,8 +148,8 @@
       <div v-for="item in flows" :key="item.id" class="row" style="justify-content: space-between; margin: 6px 0">
         <span>{{ item.name }} <span class="muted">{{ t("caps.flowMeta", { n: item.enabled.length }) }}</span></span>
         <div class="row">
-          <button class="secondary" @click="useFlow(item)">{{ t("caps.useFlow") }}</button>
-          <button class="secondary" @click="removeFlow(item.id)">{{ t("common.delete") }}</button>
+          <t-button theme="default" variant="outline" @click="useFlow(item)">{{ t("caps.useFlow") }}</t-button>
+          <t-button theme="default" variant="outline" @click="removeFlow(item.id)">{{ t("common.delete") }}</t-button>
         </div>
       </div>
     </section>

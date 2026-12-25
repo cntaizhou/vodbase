@@ -6,10 +6,28 @@
       <p class="mp-sub">{{ t("models.lead") }}</p>
       <div class="mp-search">
         <span class="mp-search-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.4" y2="16.4" /></svg>
+          <t-icon name="search" size="18px" />
         </span>
-        <input ref="searchInput" v-model="query" class="mp-search-input" :placeholder="t('models.searchPh')" />
-        <button class="mp-search-btn" type="button" @click="focusSearch">{{ t("models.searchBtn") }}</button>
+        <input v-model="query" class="mp-search-input" :placeholder="t('models.searchPh')" />
+        <t-button class="mp-search-btn" theme="primary" @click="focusSearch">{{ t("models.searchBtn") }}</t-button>
+      </div>
+      <div class="mp-stats">
+        <button class="mp-stat" :class="{ active: usableOnly }" type="button" @click="usableOnly = !usableOnly">
+          <span>{{ t("models.statUsable") }}</span>
+          <strong>{{ usableCount }}</strong>
+        </button>
+        <button class="mp-stat" :class="{ active: providerFilter !== '' }" type="button" @click="providerFilter = ''">
+          <span>{{ t("models.statProviders") }}</span>
+          <strong>{{ connectedProviders }}<em>/{{ visibleProviders.length }}</em></strong>
+        </button>
+        <button class="mp-stat" :class="{ active: pendingOnly }" type="button" @click="pendingOnly = !pendingOnly">
+          <span>{{ t("models.statPending") }}</span>
+          <strong>{{ pendingCount }}</strong>
+        </button>
+        <div class="mp-stat mp-stat-static">
+          <span>{{ t("models.statDynamic") }}</span>
+          <strong>{{ dynamicCount }}</strong>
+        </div>
       </div>
       <p v-if="data?.note" class="mp-note">{{ data?.note }}</p>
     </section>
@@ -96,9 +114,11 @@
     <div class="mp-result-bar">
       <span class="mp-count">{{ t("models.count", { total: models.length, shown: filteredModels.length }) }}</span>
       <div class="mp-result-actions">
-        <button v-if="hasFilter" class="mp-btn-outline mp-btn-sm" type="button" @click="resetFilters">{{ t("models.reset") }}</button>
-        <a class="mp-btn-outline mp-btn-sm" href="#providers">{{ t("models.providerSection") }}</a>
-        <button class="mp-btn mp-btn-sm" type="button" @click="openAddModel">＋ {{ t("models.addModel") }}</button>
+        <t-button variant="outline" size="small" @click="usableOnly = !usableOnly">{{ t("models.quickUsable") }}</t-button>
+        <t-button variant="outline" size="small" @click="pendingOnly = !pendingOnly">{{ t("models.quickPending") }}</t-button>
+        <t-button v-if="hasFilter" variant="outline" size="small" @click="resetFilters">{{ t("models.reset") }}</t-button>
+        <t-button variant="outline" size="small" @click="scrollToProviders">{{ t("models.providerSection") }}</t-button>
+        <t-button theme="primary" size="small" @click="openAddModel">{{ t("models.addModel") }}</t-button>
       </div>
     </div>
     <p v-if="note" class="mp-msg">{{ note }}</p>
@@ -129,9 +149,9 @@
         <div class="mp-card-foot">
           <span class="mp-state" :class="{ on: item.enabled }"><i></i>{{ item.enabled ? t("models.enabled") : t("models.disabled") }}</span>
           <div class="mp-card-actions">
-            <button class="mp-btn-outline" type="button" @click="startEditModel(item)">{{ t("common.edit") }}</button>
-            <button class="mp-btn-outline" type="button" @click="toggleModel(item)">{{ item.enabled ? t("common.disable") : t("common.enable") }}</button>
-            <button class="mp-btn-danger" type="button" @click="removeModel(item.id)">{{ t("common.delete") }}</button>
+            <t-button variant="outline" size="small" @click="startEditModel(item)">{{ t("common.edit") }}</t-button>
+            <t-button variant="outline" size="small" @click="toggleModel(item)">{{ item.enabled ? t("common.disable") : t("common.enable") }}</t-button>
+            <t-button theme="danger" variant="outline" size="small" @click="removeModel(item.id)">{{ t("common.delete") }}</t-button>
           </div>
         </div>
       </article>
@@ -147,12 +167,12 @@
       <div class="mp-key-panel">
         <span class="mp-key-title">{{ t("models.keyFormTitle") }}</span>
         <div class="mp-key-form">
-          <select v-model="provider" class="mp-input mp-select">
-            <option v-for="item in visibleProviders" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-          <input v-model="key" type="password" autocomplete="off" class="mp-input" :placeholder="t('models.keyPh')" @keyup.enter="saveKey" />
-          <button class="mp-btn" type="button" @click="saveKey">{{ t("models.saveKey") }}</button>
-          <button class="mp-btn-outline" type="button" @click="checkUnicom">{{ t("models.checkUnicom") }}</button>
+          <t-select v-model="provider" class="mp-provider-select" :placeholder="t('models.filterProvider')">
+            <t-option v-for="item in visibleProviders" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+          </t-select>
+          <t-input v-model="key" type="password" autocomplete="off" class="mp-key-input" :placeholder="t('models.keyPh')" @enter="saveKey" />
+          <t-button theme="primary" @click="saveKey">{{ t("models.saveKey") }}</t-button>
+          <t-button variant="outline" @click="checkUnicom">{{ t("models.checkUnicom") }}</t-button>
         </div>
         <p v-if="checkText" class="mp-msg">{{ checkText }}</p>
       </div>
@@ -163,7 +183,7 @@
             <span class="mp-logo">{{ providerGlyph(item.id) }}</span>
             <div class="mp-card-title">
               <template v-if="editingProvider === item.id">
-                <input v-model="providerForm.name" class="mp-input mp-input-sm" :placeholder="item.name" />
+                <t-input v-model="providerForm.name" size="small" :placeholder="item.name" />
               </template>
               <template v-else>
                 <strong>{{ item.name }}</strong>
@@ -176,7 +196,7 @@
           <div class="mp-provider-url">
             <template v-if="editingProvider === item.id">
               <label class="mp-field-label">{{ t("models.baseUrl") }}</label>
-              <input v-model="providerForm.base_url" class="mp-input mp-input-sm" :placeholder="item.base_url" />
+              <t-input v-model="providerForm.base_url" size="small" :placeholder="item.base_url" />
             </template>
             <template v-else>
               <span class="mp-field-label">{{ t("models.baseUrl") }}</span>
@@ -189,90 +209,89 @@
             <div v-if="!item.keys_masked?.length" class="mp-no-key">{{ t("models.noKey") }}</div>
             <div v-for="(masked, index) in item.keys_masked || []" :key="item.id + '-key-' + index" class="mp-key-row">
               <code>{{ masked }}</code>
-              <button class="mp-btn-danger mp-btn-xs" type="button" @click="removeKey(item.id, index)">{{ t("models.removeKey") }}</button>
+              <t-button theme="danger" variant="outline" size="small" @click="removeKey(item.id, index)">{{ t("models.removeKey") }}</t-button>
             </div>
             <div class="mp-key-count">{{ t("models.keyCount", { n: item.key_count || 0 }) }}</div>
           </div>
 
           <div class="mp-card-actions mp-provider-actions">
             <template v-if="editingProvider === item.id">
-              <button class="mp-btn mp-btn-sm" type="button" @click="saveProvider(item.id)">{{ t("common.save") }}</button>
-              <button class="mp-btn-outline mp-btn-sm" type="button" @click="editingProvider = ''">{{ t("common.cancel") }}</button>
+              <t-button theme="primary" size="small" @click="saveProvider(item.id)">{{ t("common.save") }}</t-button>
+              <t-button variant="outline" size="small" @click="editingProvider = ''">{{ t("common.cancel") }}</t-button>
             </template>
             <template v-else>
-              <button class="mp-btn-outline mp-btn-sm" type="button" @click="startEditProvider(item)">{{ t("common.edit") }}</button>
-              <button class="mp-btn-outline mp-btn-sm" type="button" @click="toggleProvider(item)">{{ item.enabled ? t("common.disable") : t("common.enable") }}</button>
-              <button class="mp-btn-danger mp-btn-sm" type="button" :disabled="item.deleted" @click="deleteProvider(item.id)">{{ t("common.delete") }}</button>
+              <t-button variant="outline" size="small" @click="startEditProvider(item)">{{ t("common.edit") }}</t-button>
+              <t-button variant="outline" size="small" @click="toggleProvider(item)">{{ item.enabled ? t("common.disable") : t("common.enable") }}</t-button>
+              <t-button theme="danger" variant="outline" size="small" :disabled="item.deleted" @click="deleteProvider(item.id)">{{ t("common.delete") }}</t-button>
             </template>
           </div>
         </article>
       </div>
     </section>
 
-    <div v-if="modalOpen" class="mp-modal-mask" @click.self="closeModal">
-      <section class="mp-modal" role="dialog" aria-modal="true">
-        <header class="mp-modal-head">
-          <h3>{{ addingModel ? t("models.addModel") : t("models.editModel") }}</h3>
-          <button class="mp-btn-outline mp-btn-sm" type="button" @click="closeModal">{{ t("common.cancel") }}</button>
-        </header>
-        <div class="mp-form-grid">
-          <label v-if="addingModel" class="mp-field">
-            <span>{{ t("models.modelId") }}</span>
-            <input v-model="modelForm.id" class="mp-input" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.modelName") }}</span>
-            <input v-model="modelForm.name" class="mp-input" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.provider") }}</span>
-            <select v-model="modelForm.provider" class="mp-input mp-select">
-              <option v-for="item in visibleProviders" :key="item.id" :value="item.id">{{ item.name }}</option>
-            </select>
-          </label>
-          <label v-if="addingModel" class="mp-field">
-            <span>{{ t("models.tiers") }}</span>
-            <input v-model="modelForm.tiersText" class="mp-input" :placeholder="t('models.tiersPh')" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.callId") }}</span>
-            <input v-model="modelForm.call_id" class="mp-input" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.capabilities") }}</span>
-            <input v-model="modelForm.capabilitiesText" class="mp-input" :placeholder="t('models.capabilitiesPh')" />
-          </label>
-          <label v-if="editingModel" class="mp-field">
-            <span>{{ t("models.tiers") }}</span>
-            <input v-model="modelForm.tiersText" class="mp-input" :placeholder="t('models.tiersPh')" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.price") }}</span>
-            <input v-model="modelForm.price" class="mp-input" :placeholder="t('models.pricePh')" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.priceSource") }}</span>
-            <input v-model="modelForm.price_source" class="mp-input" />
-          </label>
-          <label class="mp-field">
-            <span>{{ t("models.checked") }}</span>
-            <input v-model="modelForm.checked" class="mp-input" />
-          </label>
-          <label class="mp-field mp-field-wide">
-            <span>{{ t("models.summary") }}</span>
-            <textarea v-model="modelForm.summary" class="mp-input" rows="2"></textarea>
-          </label>
-          <label class="mp-field mp-field-wide">
-            <span>{{ t("models.strengths") }}</span>
-            <input v-model="modelForm.strengths" class="mp-input" />
-          </label>
-        </div>
-        <footer class="mp-modal-foot">
-          <button class="mp-btn-outline" type="button" @click="closeModal">{{ t("common.cancel") }}</button>
-          <button class="mp-btn" type="button" @click="submitModal">{{ t("common.save") }}</button>
-        </footer>
-      </section>
-    </div>
+    <t-dialog
+      v-model:visible="dialogOpen"
+      dialog-class-name="mp-dialog"
+      :header="addingModel ? t('models.addModel') : t('models.editModel')"
+      :width="680"
+      :confirm-btn="{ content: t('common.save'), theme: 'primary' }"
+      :cancel-btn="{ content: t('common.cancel'), theme: 'default', variant: 'outline' }"
+      @confirm="submitModal"
+      @close="closeModal"
+    >
+      <div class="mp-form-grid">
+        <label v-if="addingModel" class="mp-field">
+          <span>{{ t("models.modelId") }}</span>
+          <t-input v-model="modelForm.id" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.modelName") }}</span>
+          <t-input v-model="modelForm.name" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.provider") }}</span>
+          <t-select v-model="modelForm.provider">
+            <t-option v-for="item in visibleProviders" :key="item.id" :value="item.id">{{ item.name }}</t-option>
+          </t-select>
+        </label>
+        <label v-if="addingModel" class="mp-field">
+          <span>{{ t("models.tiers") }}</span>
+          <t-input v-model="modelForm.tiersText" :placeholder="t('models.tiersPh')" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.callId") }}</span>
+          <t-input v-model="modelForm.call_id" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.capabilities") }}</span>
+          <t-input v-model="modelForm.capabilitiesText" :placeholder="t('models.capabilitiesPh')" />
+        </label>
+        <label v-if="editingModel" class="mp-field">
+          <span>{{ t("models.tiers") }}</span>
+          <t-input v-model="modelForm.tiersText" :placeholder="t('models.tiersPh')" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.price") }}</span>
+          <t-input v-model="modelForm.price" :placeholder="t('models.pricePh')" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.priceSource") }}</span>
+          <t-input v-model="modelForm.price_source" />
+        </label>
+        <label class="mp-field">
+          <span>{{ t("models.checked") }}</span>
+          <t-input v-model="modelForm.checked" />
+        </label>
+        <label class="mp-field mp-field-wide">
+          <span>{{ t("models.summary") }}</span>
+          <t-textarea v-model="modelForm.summary" :autosize="{ minRows: 2 }" />
+        </label>
+        <label class="mp-field mp-field-wide">
+          <span>{{ t("models.strengths") }}</span>
+          <t-input v-model="modelForm.strengths" />
+        </label>
+      </div>
+    </t-dialog>
   </main>
 </template>
 
@@ -280,6 +299,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../api/client";
 import { t } from "../i18n";
+import { confirmDialog, toastError } from "../ui";
 
 type Provider = {
   id: string;
@@ -328,6 +348,7 @@ const editingProvider = ref("");
 const providerForm = reactive({ name: "", base_url: "" });
 const editingModel = ref("");
 const addingModel = ref(false);
+const dialogOpen = ref(false);
 const modelForm = reactive({
   id: "",
   name: "",
@@ -349,12 +370,12 @@ const providerFilter = ref("");
 const tierFilter = ref("");
 const statusFilter = ref("");
 const capFilter = ref("");
-const searchInput = ref<HTMLInputElement | null>(null);
+const usableOnly = ref(false);
+const pendingOnly = ref(false);
 
 const groups = computed(() => data.value?.capability_groups || ["文本", "图片", "视频", "语音", "向量", "3D", "翻译"]);
 const visibleProviders = computed(() => (data.value?.providers || []).filter((item) => !item.deleted));
 const models = computed(() => data.value?.models || []);
-const modalOpen = computed(() => addingModel.value || editingModel.value !== "");
 
 const groupCounts = computed(() => {
   const map: Record<string, number> = {};
@@ -372,6 +393,11 @@ const providerCounts = computed(() => {
   }
   return map;
 });
+
+const connectedProviders = computed(() => visibleProviders.value.filter((item) => item.has_key).length);
+const usableCount = computed(() => models.value.filter((item) => item.enabled && providerReady(item.provider)).length);
+const pendingCount = computed(() => models.value.filter((item) => priceMode(item) === "pending").length);
+const dynamicCount = computed(() => models.value.filter((item) => priceMode(item) === "dynamic").length);
 
 const tierOptions = computed(() => {
   const order = ["试看档", "成片档", "待核对"];
@@ -403,13 +429,24 @@ const capOptions = computed(() => {
 });
 
 const hasFilter = computed(() =>
-  Boolean(query.value.trim() || groupFilter.value || providerFilter.value || tierFilter.value || statusFilter.value || capFilter.value),
+  Boolean(
+    query.value.trim() ||
+      groupFilter.value ||
+      providerFilter.value ||
+      tierFilter.value ||
+      statusFilter.value ||
+      capFilter.value ||
+      usableOnly.value ||
+      pendingOnly.value,
+  ),
 );
 
 const filteredModels = computed(() => {
   const needle = query.value.trim().toLowerCase();
   const groupOrder = groups.value;
   const rows = models.value.filter((item) => {
+    if (usableOnly.value && !(item.enabled && providerReady(item.provider))) return false;
+    if (pendingOnly.value && priceMode(item) !== "pending") return false;
     if (groupFilter.value && (item.group || groupOrder[0]) !== groupFilter.value) return false;
     if (providerFilter.value && item.provider !== providerFilter.value) return false;
     if (tierFilter.value && !(item.tiers || []).includes(tierFilter.value)) return false;
@@ -451,14 +488,25 @@ function resetFilters() {
   tierFilter.value = "";
   statusFilter.value = "";
   capFilter.value = "";
+  usableOnly.value = false;
+  pendingOnly.value = false;
 }
 
 function focusSearch() {
-  searchInput.value?.focus();
+  if (query.value.trim()) groupFilter.value = "";
+}
+
+function scrollToProviders() {
+  document.getElementById("providers")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function providerGlyph(id: string) {
   return PROVIDER_GLYPH[id] || (id || "?").slice(0, 2).toUpperCase();
+}
+
+function providerReady(id: string) {
+  const item = data.value?.providers.find((row) => row.id === id);
+  return Boolean(item && item.enabled && item.has_key && !item.deleted);
 }
 
 function priceMode(item: Model) {
@@ -502,7 +550,7 @@ async function saveKey() {
 }
 
 async function removeKey(providerId: string, index: number) {
-  if (!window.confirm(t("models.removeKeyConfirm"))) return;
+  if (!(await confirmDialog({ body: t("models.removeKeyConfirm"), danger: true }))) return;
   try {
     data.value = await api<Config>(`/api/models/providers/${encodeURIComponent(providerId)}/keys/${index}`, { method: "DELETE" });
     note.value = t("models.keyRemoved");
@@ -543,7 +591,7 @@ async function toggleProvider(item: Provider) {
 }
 
 async function deleteProvider(providerId: string) {
-  if (!window.confirm(t("models.deleteProviderConfirm"))) return;
+  if (!(await confirmDialog({ body: t("models.deleteProviderConfirm"), danger: true }))) return;
   try {
     data.value = await api<Config>(`/api/models/providers/${encodeURIComponent(providerId)}`, { method: "DELETE" });
     note.value = t("models.providerDeleted");
@@ -571,6 +619,7 @@ function startEditModel(item: Model) {
   editingModel.value = item.id;
   addingModel.value = false;
   fillModelForm(item);
+  dialogOpen.value = true;
 }
 
 function openAddModel() {
@@ -588,9 +637,11 @@ function openAddModel() {
   modelForm.checked = "";
   modelForm.summary = "";
   modelForm.strengths = "";
+  dialogOpen.value = true;
 }
 
 function closeModal() {
+  dialogOpen.value = false;
   addingModel.value = false;
   editingModel.value = "";
 }
@@ -621,10 +672,11 @@ async function submitAddModel() {
         strengths: modelForm.strengths,
       }),
     });
+    dialogOpen.value = false;
     addingModel.value = false;
     note.value = t("models.modelSaved");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : t("models.saveFailed");
+    toastError(err instanceof Error ? err.message : t("models.saveFailed"));
   }
 }
 
@@ -645,10 +697,11 @@ async function saveModelEdit() {
         strengths: modelForm.strengths,
       }),
     });
+    dialogOpen.value = false;
     editingModel.value = "";
     note.value = t("models.modelSaved");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : t("models.saveFailed");
+    toastError(err instanceof Error ? err.message : t("models.saveFailed"));
   }
 }
 
@@ -665,7 +718,7 @@ async function toggleModel(item: Model) {
 }
 
 async function removeModel(modelId: string) {
-  if (!window.confirm(t("models.deleteModelConfirm"))) return;
+  if (!(await confirmDialog({ body: t("models.deleteModelConfirm"), danger: true }))) return;
   try {
     data.value = await api<Config>(`/api/models/${encodeURIComponent(modelId)}`, { method: "DELETE" });
     note.value = t("models.modelDeleted");
@@ -699,6 +752,24 @@ onMounted(load);
   --mp-ink-2: #5a5372;
   --mp-muted: #8e89a3;
   --mp-line: #ece8f7;
+  /* TDesign tokens scoped to the model plaza */
+  --td-brand-color-1: #f3f0ff;
+  --td-brand-color-2: #e6dfff;
+  --td-brand-color-3: #cfc2ff;
+  --td-brand-color-4: #b5a1ff;
+  --td-brand-color-5: #9a80ff;
+  --td-brand-color-6: #7c5cff;
+  --td-brand-color-7: #5b3df5;
+  --td-brand-color-8: #4b2ee0;
+  --td-brand-color-9: #3a22b8;
+  --td-brand-color-10: #2a178c;
+  --td-brand-color: #5b3df5;
+  --td-brand-color-hover: #6d4df6;
+  --td-brand-color-active: #4b2ee0;
+  --td-brand-color-focus: #e6dfff;
+  --td-brand-color-light: #f1edff;
+  --td-brand-color-light-hover: #e6dfff;
+  --td-brand-color-disabled: #cfc2ff;
   padding-top: 18px;
 }
 
@@ -707,7 +778,7 @@ onMounted(load);
   position: relative;
   overflow: hidden;
   text-align: center;
-  padding: 34px 24px 28px;
+  padding: 32px 24px 24px;
   margin-bottom: 16px;
   border-radius: 22px;
   border: 1px solid #ece4ff;
@@ -795,24 +866,72 @@ onMounted(load);
 }
 .models-page .mp-search-btn {
   flex-shrink: 0;
-  padding: 9px 24px;
+  height: 38px;
+  padding: 0 24px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #7c5cff 0%, #5b3df5 100%);
-  color: #fff;
   font-size: 13.5px;
   font-weight: 600;
-  border: 0;
-  box-shadow: 0 6px 14px rgba(91, 61, 245, 0.28);
 }
-.models-page .mp-search-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #6d4df6 0%, #4b2ee0 100%);
-  box-shadow: 0 8px 18px rgba(91, 61, 245, 0.34);
+.mp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 760px;
+  margin: 16px auto 0;
+  position: relative;
+  z-index: 1;
+}
+.models-page .mp-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--mp-purple-border);
+  box-shadow: none;
+  color: var(--mp-ink-2);
+  text-align: left;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+.models-page .mp-stat:hover:not(:disabled) {
+  background: #fff;
+  border-color: #c9bbfb;
+  box-shadow: 0 4px 12px rgba(109, 77, 246, 0.1);
+  transform: none;
+}
+.models-page .mp-stat.active {
+  background: #fff;
+  border-color: var(--mp-purple);
+  box-shadow: 0 0 0 2px rgba(91, 61, 245, 0.14);
+}
+.models-page .mp-stat span {
+  font-size: 11.5px;
+  color: var(--mp-muted);
+}
+.models-page .mp-stat strong {
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--mp-purple-dark);
+  font-weight: 700;
+}
+.models-page .mp-stat strong em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mp-muted);
+}
+.models-page .mp-stat-static {
+  cursor: default;
 }
 .mp-note {
   margin: 12px auto 0;
   max-width: 760px;
   color: var(--mp-muted);
   font-size: 12px;
+  position: relative;
+  z-index: 1;
 }
 
 /* 筛选条件 */
@@ -906,75 +1025,6 @@ onMounted(load);
   border: 1px solid #e3dcfb;
   color: #5b45c9;
   font-size: 12.5px;
-}
-
-/* 通用按钮（紫色主题） */
-.models-page .mp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  background: linear-gradient(135deg, #7c5cff 0%, #5b3df5 100%);
-  color: #fff;
-  border: 0;
-  border-radius: 9px;
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 5px 12px rgba(91, 61, 245, 0.22);
-}
-.models-page .mp-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #6d4df6 0%, #4b2ee0 100%);
-  box-shadow: 0 7px 16px rgba(91, 61, 245, 0.3);
-}
-.models-page .mp-btn-outline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  color: var(--mp-ink-2);
-  border: 1px solid #ddd6f5;
-  border-radius: 9px;
-  padding: 7px 14px;
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: none;
-  text-decoration: none;
-}
-.models-page .mp-btn-outline:hover:not(:disabled) {
-  background: var(--mp-purple-soft);
-  color: var(--mp-purple-dark);
-  border-color: #c9bbfb;
-  box-shadow: none;
-}
-.models-page .mp-btn-danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  color: #c4456a;
-  border: 1px solid #f3d3de;
-  border-radius: 9px;
-  padding: 7px 12px;
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: none;
-}
-.models-page .mp-btn-danger:hover:not(:disabled) {
-  background: #fdf0f4;
-  color: #a83155;
-  border-color: #efbccd;
-  box-shadow: none;
-}
-.models-page .mp-btn-sm {
-  padding: 5px 12px;
-  font-size: 12px;
-  border-radius: 8px;
-}
-.models-page .mp-btn-xs {
-  padding: 2px 8px;
-  font-size: 11px;
-  border-radius: 6px;
 }
 
 /* 模型卡片 */
@@ -1181,9 +1231,6 @@ onMounted(load);
   border-radius: 16px;
   background: #faf8ff;
 }
-.mp-empty + .mp-grid {
-  display: none;
-}
 
 /* 服务商与密钥 */
 .mp-providers {
@@ -1218,6 +1265,9 @@ onMounted(load);
   background: linear-gradient(180deg, #f7f4ff, #fbfaff);
   border: 1px solid #e8e1ff;
 }
+.mp-key-panel .mp-msg {
+  margin: 10px 0 0;
+}
 .mp-key-title {
   display: block;
   margin-bottom: 8px;
@@ -1231,34 +1281,13 @@ onMounted(load);
   gap: 8px;
   flex-wrap: wrap;
 }
-.mp-key-form .mp-select {
-  max-width: 180px;
+.models-page .mp-provider-select {
+  width: 180px;
+  flex: 0 0 180px;
 }
-.mp-key-form .mp-input:not(.mp-select) {
+.models-page .mp-key-input {
   flex: 1 1 240px;
   max-width: 360px;
-}
-.models-page .mp-input {
-  padding: 8px 12px;
-  border: 1px solid #ddd6f5;
-  border-radius: 9px;
-  background: #fff;
-  color: var(--mp-ink);
-  font-size: 13px;
-  box-shadow: none;
-}
-.models-page .mp-input:focus {
-  outline: none;
-  border-color: #9c83ff;
-  box-shadow: 0 0 0 3px rgba(109, 77, 246, 0.14);
-}
-.models-page .mp-input-sm {
-  padding: 5px 9px;
-  font-size: 12px;
-  border-radius: 8px;
-}
-.models-page .mp-select {
-  cursor: pointer;
 }
 .mp-provider-grid {
   display: grid;
@@ -1343,50 +1372,12 @@ onMounted(load);
   border-top: 1px dashed var(--mp-line);
 }
 
-/* 编辑 / 添加模型弹窗 */
-.mp-modal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 7vh 16px;
-  overflow: auto;
-  background: rgba(28, 18, 60, 0.38);
-  backdrop-filter: blur(5px);
-}
-.mp-modal {
-  width: min(680px, 100%);
-  padding: 20px 22px;
-  border-radius: 18px;
-  background: #fff;
-  border: 1px solid var(--mp-line);
-  box-shadow: 0 24px 60px rgba(38, 20, 96, 0.25);
-  animation: mp-pop 0.24s ease both;
-}
-@keyframes mp-pop {
-  from { opacity: 0; transform: translateY(10px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.mp-modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--mp-line);
-}
-.mp-modal-head h3 {
-  margin: 0;
-  color: var(--mp-ink);
-  font-size: 16px;
-}
+/* 编辑 / 添加模型表单 */
 .mp-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 14px;
+  padding: 4px 0;
 }
 .mp-field {
   display: grid;
@@ -1399,24 +1390,17 @@ onMounted(load);
 .mp-field-wide {
   grid-column: 1 / -1;
 }
-.mp-modal-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--mp-line);
-}
 
 @media (max-width: 760px) {
   .mp-hero { padding: 26px 14px 20px; border-radius: 18px; }
   .mp-title { font-size: 30px; }
+  .mp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mp-filters { padding: 12px 14px; }
   .mp-filter-row { flex-direction: column; gap: 4px; }
   .mp-filter-label { padding-top: 0; }
   .mp-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
   .mp-form-grid { grid-template-columns: 1fr; }
   .mp-providers { padding: 16px 14px; }
-  .mp-key-form .mp-input:not(.mp-select) { max-width: none; }
+  .models-page .mp-key-input { max-width: none; }
 }
 </style>

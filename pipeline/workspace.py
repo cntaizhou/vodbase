@@ -1037,16 +1037,21 @@ def write_shot_prompts(pid: str) -> None:
 
 
 def write_handoff_index(pid: str) -> dict[str, Any]:
+    from urllib.parse import quote
+
     folder = _folder(pid)
+    account = proj.project_account(pid)
     files = []
     for name, writer in HANDOFF_FILES:
         path = folder / name
+        exists = path.exists()
         files.append(
             {
                 "name": name,
                 "writer": writer,
-                "exists": path.exists(),
-                "updated_at": path.stat().st_mtime if path.exists() else 0,
+                "exists": exists,
+                "updated_at": path.stat().st_mtime if exists else 0,
+                "url": f"/media/projects/{account}/{pid}/{quote(name)}" if exists else "",
             }
         )
     index = {"project_id": pid, "updated_at": now(), "files": files, "stations": STATIONS}
