@@ -116,6 +116,13 @@ class ProviderIn(BaseModel):
     enabled: bool | None = None
 
 
+class PromoClipIn(BaseModel):
+    label: str = "预告片"
+    start: float = 0.0
+    duration: float | None = None
+    shot_ids: list[str] | None = None
+
+
 class ModelIn(BaseModel):
     id: str | None = None
     name: str | None = None
@@ -563,6 +570,24 @@ def create_model_route(body: ModelIn) -> dict[str, Any]:
         return add_model(body.model_dump(exclude_unset=True, exclude_none=True))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/models/providers/{provider_id}/test")
+def test_provider_route(provider_id: str, generate: bool = False) -> dict[str, Any]:
+    from models.client import test_provider
+
+    try:
+        return test_provider(provider_id, generate=generate)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "服务商测试没有完成。")) from exc
+
+
+@app.get("/api/motion-prompts")
+def motion_prompts(q: str = "", limit: int = 12) -> dict[str, Any]:
+    from pipeline import motion_prompt
+
+    items = motion_prompt.search_terms(q, limit=max(1, min(int(limit or 12), 60)))
+    return {"total": len(motion_prompt.all_terms()), "items": items}
 
 
 @app.post("/api/models/{model_id:path}")
@@ -1721,6 +1746,29 @@ def assemble(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/confirm-film")
 def confirm_film(pid: str) -> dict[str, Any]:
     return _run(proj.confirm_film, pid)
+
+
+@app.get("/api/projects/{pid}/promo-clips")
+def get_promo_clips(pid: str) -> dict[str, Any]:
+    from pipeline import promo as promo_lib
+
+    return promo_lib.promo_view(pid)
+
+
+@app.post("/api/projects/{pid}/promo-clips")
+def post_promo_clips(pid: str, body: PromoClipIn) -> dict[str, Any]:
+    from pipeline import promo as promo_lib
+
+    try:
+        return promo_lib.make_clip(
+            pid,
+            label=body.label,
+            start=body.start,
+            duration=body.duration,
+            shot_ids=body.shot_ids,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "宣发片段没有做成。")) from exc
 
 
 @app.post("/api/projects/{pid}/export")

@@ -108,6 +108,15 @@ def _payload(pid: str) -> dict[str, Any]:
 
 
 def _persist(row: dict[str, Any], payload: dict[str, Any], step: str, status: str) -> dict[str, Any]:
+    # 成片确认作废时，宣发确认同时作废，旧的宣发片段记录不再可用
+    if payload.get("film_confirmed") is not True:
+        job = payload.get("job")
+        if isinstance(job, dict) and job.get("promo_authorized"):
+            job = dict(job)
+            job["promo_authorized"] = False
+            payload["job"] = job
+        if payload.get("promo_clips"):
+            payload["promo_clips"] = []
     row = dict(row)
     row["payload"] = json.dumps(payload, ensure_ascii=False)
     row["step"] = step
@@ -785,6 +794,14 @@ def build_storyboard(pid: str) -> dict[str, Any]:
             f"\n画风预设只作风格参考：{art_style.get('name')}（{art_style.get('medium_label') or art_style.get('medium')}）。"
             f"模板：{str(art_style.get('prompt_template'))[:300]}。动态建议：{str(art_style.get('motion') or '')[:120]}。"
         )
+    try:
+        from pipeline.motion_prompt import storyboard_hint
+
+        hint = storyboard_hint(str(payload.get("script") or ""))
+        if hint:
+            prompt += hint
+    except Exception:  # noqa: BLE001
+        pass
     try:
         result = call_writer(kind, "成片档", "正式分镜", prompt, pid)
         parsed = None

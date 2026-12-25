@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +95,101 @@ FAMILIES: list[dict[str, Any]] = [
 BY_ID = {item["id"]: item for item in FAMILIES}
 PURPOSE_MAP = {purpose: item["id"] for item in FAMILIES for purpose in item["purposes"]}
 LOCAL_ONLY_NAMES = ("阿里巴巴普惠体", "MiSans", "OPPO Sans")
+
+
+LOCAL_FAMILIES: list[dict[str, Any]] = [
+    {
+        "id": "alibaba-puhuiti",
+        "name": "阿里巴巴普惠体",
+        "license": "可商用（本机安装使用，字体文件不随千幕软件再分发）",
+        "source": "https://www.alibabafonts.com/#/font",
+        "match": ("puhuiti", "alibabapuhui"),
+        "note": "本机已安装时界面和导出可以改用；不放进 assets/fonts/，不提交 Git，不随安装包分发。",
+    },
+    {
+        "id": "misans",
+        "name": "MiSans",
+        "license": "可商用（本机安装使用，字体文件不随千幕软件再分发）",
+        "source": "https://hyperos.mi.com/font/",
+        "match": ("misans", "misansvf"),
+        "note": "本机已安装时界面和导出可以改用；不放进 assets/fonts/，不提交 Git，不随安装包分发。",
+    },
+    {
+        "id": "oppo-sans",
+        "name": "OPPO Sans",
+        "license": "可商用（本机安装使用，字体文件不随千幕软件再分发）",
+        "source": "https://www.coloros.com/brand/font",
+        "match": ("opposans",),
+        "note": "本机已安装时界面和导出可以改用；不放进 assets/fonts/，不提交 Git，不随安装包分发。",
+    },
+]
+
+
+def _local_font_dirs() -> list[Path]:
+    dirs: list[Path] = []
+    if sys.platform.startswith("win"):
+        windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows"
+        dirs.append(Path(windir) / "Fonts")
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            dirs.append(Path(local_app) / "Microsoft" / "Windows" / "Fonts")
+    else:
+        dirs.extend(
+            [
+                Path("/usr/share/fonts"),
+                Path("/usr/local/share/fonts"),
+                Path.home() / ".fonts",
+                Path.home() / ".local" / "share" / "fonts",
+            ]
+        )
+    return [d for d in dirs if d.is_dir()]
+
+
+def _local_font_files() -> list[Path]:
+    found: list[Path] = []
+    for folder in _local_font_dirs():
+        try:
+            for path in folder.rglob("*"):
+                if path.is_file() and path.suffix.lower() in {".ttf", ".otf", ".ttc", ".otc"}:
+                    found.append(path)
+        except Exception:  # noqa: BLE001
+            continue
+    return found
+
+
+def local_font_status() -> list[dict[str, Any]]:
+    """检测本机是否安装了阿里巴巴普惠体、MiSans、OPPO Sans（只看文件名，不复制文件）。"""
+    files = _local_font_files()
+    rows = []
+    for spec in LOCAL_FAMILIES:
+        matched = []
+        for path in files:
+            name = re.sub(r"[\s_\-]", "", path.name.lower())
+            if any(key in name for key in spec["match"]):
+                matched.append(path.name)
+        rows.append(
+            {
+                "id": spec["id"],
+                "name": spec["name"],
+                "license": spec["license"],
+                "source": spec["source"],
+                "note": spec["note"],
+                "installed": bool(matched),
+                "files": sorted(set(matched))[:8],
+            }
+        )
+    return rows
+
+
+def local_font_path(family_id: str) -> Path | None:
+    spec = next((item for item in LOCAL_FAMILIES if item["id"] == family_id), None)
+    if not spec:
+        return None
+    for path in _local_font_files():
+        name = re.sub(r"[\s_\-]", "", path.name.lower())
+        if any(key in name for key in spec["match"]):
+            return path
+    return None
 
 
 def _font_path(family_id: str, bold: bool = False) -> Path | None:
@@ -197,7 +294,8 @@ def register_payload() -> dict[str, Any]:
     return {
         "items": items,
         "local_only": list(LOCAL_ONLY_NAMES),
-        "note": "自带 6 套字体均为 SIL Open Font License 1.1，可商用、可随软件分发，字体本身不能单独出售；每套附带自己的版权声明和许可证全文。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，未放进项目。",
+        "local_only_status": local_font_status(),
+        "note": "自带 6 套字体均为 SIL Open Font License 1.1，可商用、可随软件分发，字体本身不能单独出售；每套附带自己的版权声明和许可证全文。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，不放进项目；检测到本机已安装时可以在界面和导出中使用。",
     }
 
 
@@ -223,4 +321,7 @@ def license_summary(used_families: list[str] | None = None) -> list[str]:
     if not lines:
         lines.append("自带字体：没有核对到可用的自带字体，未写成已可商用")
     lines.append("阿里巴巴普惠体、MiSans、OPPO Sans 只使用本机已安装版本，不随千幕软件再分发。")
+    for item in local_font_status():
+        if item["installed"]:
+            lines.append(f"{item['name']}：本机已安装，可商用；字体文件没有随千幕软件再分发。")
     return lines

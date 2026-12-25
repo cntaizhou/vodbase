@@ -19,7 +19,7 @@
         </div>
         <div class="eyebrow" style="margin-top: 18px; color: var(--muted)">{{ t("workbench.quickTitle") }}</div>
         <div class="quick-links">
-          <button class="quick-link" type="button" @click="goKind('promo')">{{ t("workbench.writer") }}</button>
+          <button class="quick-link" type="button" @click="goQuickWriter">{{ t("workbench.writer") }}</button>
           <button class="quick-link" type="button" @click="goKind('promo')">{{ t("workbench.promo") }}</button>
           <button class="quick-link" type="button" @click="goKind('graphic')">{{ t("workbench.graphic") }}</button>
           <button class="quick-link" type="button" @click="goKind('social')">{{ t("workbench.social") }}</button>
@@ -338,6 +338,18 @@ function go(item: TypeItem) {
 
 function goKind(kind: string) {
   router.push({ path: "/create", query: { kind } });
+}
+
+function goQuickWriter() {
+  // 快捷入口「编剧」：已有待确认的剧本时直接回到确认处，否则先从宣传广告开始写稿
+  const target = waitingProjects.value.find(
+    (item) => item.continue_station === "writer" || String(item.waiting_for || "").includes("剧本"),
+  );
+  if (target) {
+    router.push(`/project/${target.id}/studio/writer`);
+    return;
+  }
+  router.push({ path: "/create", query: { kind: "promo" } });
 }
 
 function goMode(mode: string) {

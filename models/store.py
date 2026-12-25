@@ -388,8 +388,41 @@ def public_config() -> dict[str, Any]:
         "usable_providers": sorted(usable_providers),
         "usable_models": len(usable_models),
         "usable_text_models": len(usable_text),
+        "tier_defaults": tier_defaults(),
         "note": "模型和服务商的修改只保存在本机 config/models.local.json。界面只显示密钥掩码。",
     }
+
+
+def tier_defaults() -> list[dict[str, Any]]:
+    """按能力分组给出试看档/成片档当前默认选用的模型。"""
+    groups = [
+        ("文本", "文本推理"),
+        ("图片", "图片"),
+        ("视频", "视频"),
+        ("语音", "语音"),
+        ("向量", "向量"),
+        ("3D", "3D"),
+        ("翻译", "翻译"),
+    ]
+    rows = []
+    for group, cap in groups:
+        row: dict[str, Any] = {"group": group, "capability": cap, "preview": None, "final": None}
+        for tier, key in (("试看档", "preview"), ("成片档", "final")):
+            try:
+                ranked = pick_models(cap, tier)
+            except Exception:  # noqa: BLE001
+                ranked = []
+            if ranked:
+                item = ranked[0]
+                row[key] = {
+                    "id": item.get("id"),
+                    "name": item.get("name"),
+                    "provider": item.get("provider"),
+                    "call_id": item.get("call_id"),
+                    "price": item.get("price"),
+                }
+        rows.append(row)
+    return rows
 
 
 def usable_stats() -> dict[str, int]:

@@ -91,7 +91,23 @@ def main() -> int:
         for p in (ROOT / "app" / "web" / "src").rglob("*.vue")
     ))
 
-    # 5. 关键配置 JSON 可解析
+    # 5. 本轮补齐的小缺口
+    motion_path = ROOT / "references" / "motion-prompt" / "terms.json"
+    check("motion-prompt 术语副本存在", motion_path.is_file(), str(motion_path.relative_to(ROOT)))
+    if motion_path.is_file():
+        motion = json.loads(motion_path.read_text(encoding="utf-8"))
+        check("motion-prompt 术语条数完整", int(motion.get("count") or 0) == 264 and len(motion.get("terms") or []) == 264)
+    store_src = read("models/store.py")
+    client_src = read("models/client.py")
+    fonts_src = read("pipeline/fonts.py")
+    server_src = read("app/server.py")
+    check("模型管理提供档位用途默认模型", "def tier_defaults(" in store_src and "tier_defaults" in store_src)
+    check("服务商测试连接接口已注册", "def test_provider(" in client_src and "/api/models/providers/{provider_id}/test" in server_src)
+    check("本机三套字体检测已接入", "def local_font_status(" in fonts_src and "local_only_status" in fonts_src)
+    check("宣发预告片/切片接口已注册", (ROOT / "pipeline" / "promo.py").is_file() and "/api/projects/{pid}/promo-clips" in server_src)
+    check("宣发片段记录随成片确认作废", "成片确认作废时，宣发确认同时作废" in read("pipeline/project.py"))
+
+    # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
         path = ROOT / rel
         if path.is_file():

@@ -1030,6 +1030,14 @@ def write_shot_prompts(pid: str) -> None:
         image_lines.append("")
         video_lines.append(f"## {shot_id}")
         video_lines.append(str(shot.get("video_prompt") or shot.get("camera") or visual))
+        try:
+            from pipeline.motion_prompt import shot_video_hint
+
+            hint = shot_video_hint(shot)
+            if hint:
+                video_lines.append(hint)
+        except Exception:  # noqa: BLE001
+            pass
         video_lines.append("")
     if payload.get("storyboard"):
         (folder / "图片提示词.md").write_text("\n".join(image_lines), encoding="utf-8")

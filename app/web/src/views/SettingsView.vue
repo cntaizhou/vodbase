@@ -180,6 +180,14 @@
         <span v-if="!item.installed" class="muted"> · {{ t("settings.fontMissing") }}</span>
         <a :href="fontUrl(item)" target="_blank" rel="noreferrer" class="muted" style="margin-left: 8px">{{ t("settings.fontLicense") }}</a>
       </div>
+      <h3>{{ t("settings.localFontsTitle") }}</h3>
+      <p class="muted" style="font-size: 12px">{{ t("settings.localFontNote") }}</p>
+      <div v-for="item in localFonts" :key="'local-' + item.id" style="margin: 6px 0">
+        <strong>{{ item.name }}</strong>
+        <span class="status-pill" :class="item.installed ? 'ok' : ''" style="margin-left: 6px">{{ item.installed ? t("settings.localFontYes") : t("settings.localFontNo") }}</span>
+        <span class="muted"> · {{ item.license }}</span>
+        <span v-if="item.installed && item.files?.length" class="muted"> · {{ item.files.join("、") }}</span>
+      </div>
     </section>
     <section class="card" id="wm">
       <h2>{{ t("settings.wmTitle") }}</h2>
@@ -296,6 +304,7 @@ const backupMessage = ref("");
 const fontItems = ref<
   { id: string; name: string; uses: string; license: string; installed: boolean; license_exists: boolean; license_file: string; license_text: string; notice_text: string }[]
 >([]);
+const localFonts = ref<{ id: string; name: string; license: string; source: string; note: string; installed: boolean; files: string[] }[]>([]);
 const habits = ref<{ id: number; pattern: string; count: number; note: string }[]>([]);
 const agentAccount = ref("");
 const agentMasked = ref("");
@@ -395,10 +404,12 @@ async function loadBackups() {
 
 async function loadFonts() {
   try {
-    const data = await api<{ items: typeof fontItems.value }>("/api/fonts");
+    const data = await api<{ items: typeof fontItems.value; local_only_status?: typeof localFonts.value }>("/api/fonts");
     fontItems.value = data.items || [];
+    localFonts.value = data.local_only_status || [];
   } catch {
     fontItems.value = [];
+    localFonts.value = [];
   }
 }
 

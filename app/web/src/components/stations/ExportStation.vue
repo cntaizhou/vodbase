@@ -89,6 +89,47 @@
     </section>
 
     <section class="card">
+      <h2>{{ t("exp.promoClipsTitle") }}</h2>
+      <p class="muted">{{ t("exp.promoClipsHint") }}</p>
+      <p v-if="!promo.film_confirmed || !promo.film_exists" class="empty-note">{{ t("exp.promoNeedFilm") }}</p>
+      <template v-else>
+        <div class="row" style="align-items: flex-end">
+          <div>
+            <label>{{ t("exp.promoLabelPh") }}</label>
+            <input v-model="promoLabel" :placeholder="t('exp.promoDefaultLabel')" style="width: 170px" />
+          </div>
+          <div>
+            <label>{{ t("exp.promoStartShot") }}</label>
+            <t-select v-model="promoStartShot" style="width: 170px">
+              <t-option v-for="item in promo.shots" :key="'ps-' + item.id" :value="item.id">
+                {{ item.id }} · {{ item.start.toFixed(1) }}s
+              </t-option>
+            </t-select>
+          </div>
+          <div>
+            <label>{{ t("exp.promoEndShot") }}</label>
+            <t-select v-model="promoEndShot" style="width: 170px">
+              <t-option v-for="item in promo.shots" :key="'pe-' + item.id" :value="item.id">
+                {{ item.id }} · {{ item.end.toFixed(1) }}s
+              </t-option>
+            </t-select>
+          </div>
+          <t-button :disabled="promoBusy || !promoStartShot || !promoEndShot" @click="makePromoClip">{{ promoBusy ? t("common.loading") : t("exp.promoMake") }}</t-button>
+        </div>
+        <p class="muted" style="margin-top: 8px">{{ t("exp.promoRule") }}</p>
+        <p v-if="promoNote" class="muted">{{ promoNote }}</p>
+        <p v-if="!promo.clips.length" class="empty-note">{{ t("exp.promoEmpty") }}</p>
+        <div v-for="clip in promo.clips" :key="clip.name" class="cue-row">
+          <div class="row" style="justify-content: space-between">
+            <strong>{{ clip.name }}</strong>
+            <a :href="clip.url" target="_blank" rel="noreferrer">{{ t("shell.openFile") }}</a>
+          </div>
+          <video :src="clip.url" controls preload="metadata" style="max-width: 360px"></video>
+        </div>
+      </template>
+    </section>
+
+    <section class="card">
       <h2>{{ t("exp.tablesTitle") }}</h2>
       <p class="muted">{{ t("exp.tablesHint") }}</p>
       <div class="row">
@@ -342,6 +383,18 @@ const quote = ref<{
 } | null>(null);
 const watermarks = ref<WatermarkItem[]>([]);
 const tablesNote = ref("");
+const promo = ref<{
+  film_confirmed: boolean;
+  film_exists: boolean;
+  shots: { id: string; visual?: string; start: number; duration: number; end: number }[];
+  clips: { name: string; url: string; bytes: number }[];
+  records?: Record<string, unknown>[];
+}>({ film_confirmed: false, film_exists: false, shots: [], clips: [] });
+const promoLabel = ref("");
+const promoStartShot = ref("");
+const promoEndShot = ref("");
+const promoBusy = ref(false);
+const promoNote = ref("");
 const assetOptions = ref<{ id: string; name: string; kind: string }[]>([]);
 const brandKit = reactive({ logo_asset_id: "", endcard_asset_id: "", cta_text: "", footer_text: "", confirmed: false });
 const adDurations = ref<number[]>([15, 30]);
@@ -675,11 +728,46 @@ async function doExportPlatforms() {
   }
 }
 
+async function loadPromo() {
+  try {
+    const data = await api<typeof promo.value>(`/api/projects/${ws.projectId.value}/promo-clips`);
+    promo.value = data;
+    if (!promoLabel.value) promoLabel.value = t("exp.promoDefaultLabel");
+    if (!promoStartShot.value && data.shots.length) promoStartShot.value = data.shots[0].id;
+    if (!promoEndShot.value && data.shots.length) promoEndShot.value = data.shots[Math.min(2, data.shots.length - 1)].id;
+  } catch {
+    /* 新作品还没有分镜或成片 */
+  }
+}
+
+async function makePromoClip() {
+  const ids = promo.value.shots.map((item) => item.id);
+  const a = ids.indexOf(promoStartShot.value);
+  const b = ids.indexOf(promoEndShot.value);
+  if (a < 0 || b < 0) return;
+  const wanted = ids.slice(Math.min(a, b), Math.max(a, b) + 1);
+  promoBusy.value = true;
+  promoNote.value = "";
+  try {
+    promo.value = await api<typeof promo.value>(`/api/projects/${ws.projectId.value}/promo-clips`, {
+      method: "POST",
+      body: JSON.stringify({ label: promoLabel.value || t("exp.promoDefaultLabel"), shot_ids: wanted }),
+    });
+    promoNote.value = t("exp.promoDone");
+    await ws.loadWorkspace("export");
+  } catch (err) {
+    promoNote.value = err instanceof Error ? err.message : t("exp.promoFailed");
+  } finally {
+    promoBusy.value = false;
+  }
+}
+
 watch(
   () => ws.projectId.value,
   () => {
     void loadJob();
     void loadQuote();
+    void loadPromo();
     syncPrintSpec();
     syncTables();
     syncBrandKit();
@@ -710,6 +798,6 @@ onMounted(async () => {
   }
   platformPicked.value = [...(ws.payload.value.platform_wanted || [])];
   if (!platformPicked.value.length) platformPicked.value = [...platforms.value];
-  await Promise.all([loadJob(), loadQuote(), loadWatermarks(), loadAssetOptions()]);
+  await Promise.all([loadJob(), loadQuote(), loadWatermarks(), loadAssetOptions(), loadPromo()]);
 });
 </script>

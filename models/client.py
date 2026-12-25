@@ -360,3 +360,80 @@ def _image_once(
 
 def dump_safe(data: dict[str, Any]) -> str:
     return json.dumps(data, ensure_ascii=False)
+
+
+def test_provider(provider_id: str, generate: bool = False) -> dict[str, Any]:
+    """服务商测试连接：文本做一次很短的对话；其余只查地址、密钥和模型列表，不默认真正生成。"""
+    from models.store import effective_models
+
+    keys = provider_keys(provider_id)
+    base = provider_base(provider_id).rstrip("/")
+    if not keys:
+        return {
+            "ok": False,
+            "provider": provider_id,
+            "called": False,
+            "method": "none",
+            "reason": "本机没有填写该服务商密钥，没有真实调用",
+        }
+    mask = mask_key(keys[0])
+    if not (base.startswith("http://") or base.startswith("https://")):
+        return {"ok": False, "provider": provider_id, "called": False, "method": "address-check", "reason": "服务商地址要以 http:// 或 https:// 开头", "key_mask": mask}
+
+    text_model = next(
+        (
+            m
+            for m in effective_models()
+            if m.get("provider") == provider_id
+            and m.get("enabled", True)
+            and "文本推理" in (m.get("capabilities") or [])
+            and (m.get("call_id") or m.get("id"))
+        ),
+        None,
+    )
+    if text_model:
+        try:
+            result = chat(
+                provider_id,
+                {"id": text_model.get("id"), "call_id": text_model.get("call_id") or text_model.get("id"), "capabilities": text_model.get("capabilities") or []},
+                [{"role": "user", "content": "只回复：通"}],
+                timeout=40,
+            )
+            return {
+                "ok": True,
+                "provider": provider_id,
+                "called": True,
+                "method": "text-chat",
+                "model": text_model.get("id"),
+                "call_id": result.get("call_id") or "",
+                "reply": str(result.get("text") or "")[:60],
+                "key_mask": result.get("key_mask") or mask,
+                "detail": "文本接口已调通（一次很短的对话测试）",
+            }
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "ok": False,
+                "provider": provider_id,
+                "called": True,
+                "method": "text-chat",
+                "model": text_model.get("id"),
+                "reason": str(exc)[:240],
+                "detail": "文本接口测试没有通过",
+            }
+
+    # 非文本服务商（例如 Vidu）：不默认真正生成，只检查地址可达与密钥存在
+    if generate:
+        return {"ok": True, "provider": provider_id, "called": False, "method": "generate-skipped", "detail": "该服务商没有文本接口，未自动发起付费生成；请在分镜预览或正式生成中使用", "key_mask": mask}
+    try:
+        with httpx.Client(timeout=20) as client:
+            res = client.get(base)
+        return {
+            "ok": res.status_code < 500,
+            "provider": provider_id,
+            "called": False,
+            "method": "address-check",
+            "detail": f"地址可访问（HTTP {res.status_code}），只检查了地址和密钥，没有真正生成",
+            "key_mask": mask,
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "provider": provider_id, "called": False, "method": "address-check", "reason": str(exc)[:240], "key_mask": mask}

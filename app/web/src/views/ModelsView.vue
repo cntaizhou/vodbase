@@ -157,6 +157,36 @@
       </article>
     </div>
 
+    <section class="mp-tiers" v-if="data?.tier_defaults?.length">
+      <div class="mp-section-head">
+        <div>
+          <h2>{{ t("models.tierTitle") }}</h2>
+          <p class="mp-sub-left">{{ t("models.tierHint") }}</p>
+        </div>
+      </div>
+      <div class="mp-tier-grid">
+        <article v-for="row in data.tier_defaults" :key="'tier-' + row.group" class="mp-tier-card">
+          <strong class="mp-tier-group">{{ groupLabel(row.group) }}</strong>
+          <div class="mp-tier-line">
+            <span class="mp-tier-badge preview">{{ t("models.tierPreview") }}</span>
+            <span v-if="row.preview" class="mp-tier-model" :title="row.preview.id">
+              {{ row.preview.name || row.preview.id }}
+              <em>{{ providerName(row.preview.provider) }}</em>
+            </span>
+            <span v-else class="mp-tier-none">{{ t("models.tierNone") }}</span>
+          </div>
+          <div class="mp-tier-line">
+            <span class="mp-tier-badge final">{{ t("models.tierFinal") }}</span>
+            <span v-if="row.final" class="mp-tier-model" :title="row.final.id">
+              {{ row.final.name || row.final.id }}
+              <em>{{ providerName(row.final.provider) }}</em>
+            </span>
+            <span v-else class="mp-tier-none">{{ t("models.tierNone") }}</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="mp-providers" id="providers">
       <div class="mp-section-head">
         <div>
@@ -220,6 +250,7 @@
               <t-button variant="outline" size="small" @click="editingProvider = ''">{{ t("common.cancel") }}</t-button>
             </template>
             <template v-else>
+              <t-button variant="outline" size="small" :disabled="testingProvider === item.id || !item.has_key || item.deleted" @click="testProviderConnection(item)">{{ testingProvider === item.id ? t("models.testing") : t("models.testBtn") }}</t-button>
               <t-button variant="outline" size="small" @click="startEditProvider(item)">{{ t("common.edit") }}</t-button>
               <t-button variant="outline" size="small" @click="toggleProvider(item)">{{ item.enabled ? t("common.disable") : t("common.enable") }}</t-button>
               <t-button theme="danger" variant="outline" size="small" :disabled="item.deleted" @click="deleteProvider(item.id)">{{ t("common.delete") }}</t-button>
@@ -327,7 +358,9 @@ type Model = {
   group?: string;
   custom?: boolean;
 };
-type Config = { providers: Provider[]; models: Model[]; capability_groups?: string[]; note?: string };
+type TierPick = { id: string; name?: string; provider: string; call_id?: string; price?: string };
+type TierDefault = { group: string; capability: string; preview: TierPick | null; final: TierPick | null };
+type Config = { providers: Provider[]; models: Model[]; capability_groups?: string[]; tier_defaults?: TierDefault[]; note?: string };
 
 const PROVIDER_GLYPH: Record<string, string> = {
   unicom: "联",
@@ -372,6 +405,7 @@ const statusFilter = ref("");
 const capFilter = ref("");
 const usableOnly = ref(false);
 const pendingOnly = ref(false);
+const testingProvider = ref("");
 
 const groups = computed(() => data.value?.capability_groups || ["文本", "图片", "视频", "语音", "向量", "3D", "翻译"]);
 const visibleProviders = computed(() => (data.value?.providers || []).filter((item) => !item.deleted));
@@ -724,6 +758,34 @@ async function removeModel(modelId: string) {
     note.value = t("models.modelDeleted");
   } catch (err) {
     note.value = err instanceof Error ? err.message : t("models.saveFailed");
+  }
+}
+
+async function testProviderConnection(item: Provider) {
+  if (!item.has_key) {
+    note.value = t("models.testNoKey");
+    return;
+  }
+  testingProvider.value = item.id;
+  note.value = "";
+  try {
+    const result = await api<{ ok: boolean; method?: string; called?: boolean; model?: string; reply?: string; detail?: string; reason?: string }>(
+      `/api/models/providers/${encodeURIComponent(item.id)}/test`,
+      { method: "POST" },
+    );
+    if (result.ok) {
+      const detail =
+        result.method === "text-chat"
+          ? t("models.testTextResult", { model: result.model || "", reply: result.reply || "" })
+          : t("models.testNonGen", { detail: result.detail || "" });
+      note.value = `${item.name}：${t("models.testOk")} · ${detail}`;
+    } else {
+      note.value = `${item.name}：${t("models.testFail")} · ${result.reason || result.detail || ""}`;
+    }
+  } catch (err) {
+    note.value = `${item.name}：${t("models.testFail")} · ${err instanceof Error ? err.message : ""}`;
+  } finally {
+    testingProvider.value = "";
   }
 }
 
@@ -1370,6 +1432,79 @@ onMounted(load);
   justify-content: flex-end;
   padding-top: 8px;
   border-top: 1px dashed var(--mp-line);
+}
+
+/* 档位用途（当前默认模型） */
+.mp-tiers {
+  padding: 20px 22px 18px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid var(--mp-line);
+  box-shadow: 0 6px 20px rgba(109, 77, 246, 0.06);
+}
+.mp-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.mp-tier-card {
+  display: grid;
+  gap: 7px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #fcfbff;
+  border: 1px solid var(--mp-line);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.mp-tier-card:hover {
+  border-color: #d5c9fb;
+  box-shadow: 0 6px 16px rgba(109, 77, 246, 0.08);
+}
+.mp-tier-group {
+  font-size: 13.5px;
+  color: var(--mp-ink);
+  font-weight: 700;
+}
+.mp-tier-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+.mp-tier-badge {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.mp-tier-badge.preview {
+  background: #e9f7ef;
+  color: #2f9a5e;
+}
+.mp-tier-badge.final {
+  background: #f0ecff;
+  color: #6a4ee0;
+}
+.mp-tier-model {
+  color: var(--mp-ink-2);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-tier-model em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--mp-muted);
+  font-size: 11px;
+  margin-left: 4px;
+}
+.mp-tier-none {
+  color: var(--mp-muted);
 }
 
 /* 编辑 / 添加模型表单 */
