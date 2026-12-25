@@ -33,6 +33,11 @@
       </label>
       <label>{{ t("exp.note") }}</label>
       <t-input v-model="job.note" :placeholder="t('exp.optional')" />
+      <label>{{ t("exp.reviewers") }}</label>
+      <div class="row">
+        <t-input v-model="reviewersText" :placeholder="t('exp.reviewersPh')" style="max-width: 360px" />
+        <t-button variant="outline" :disabled="jobBusy" @click="saveReviewers">{{ t("exp.reviewersSave") }}</t-button>
+      </div>
       <h3>{{ t("exp.rightsTitle") }}</h3>
       <p class="muted">{{ t("exp.rightsHint") }}</p>
       <div class="row">
@@ -59,6 +64,7 @@
         <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="doCostSheet">{{ t("overview.exportCost") }}</t-button>
       </div>
       <p v-if="jobNote" class="muted">{{ jobNote }}</p>
+      <p v-if="reviewersNote" class="muted">{{ reviewersNote }}</p>
       <p v-if="info" class="muted">
         {{ t("exp.currentState") }}: {{ job.delivery_status }} · {{ t("exp.revisionRounds") }} {{ info.revision_rounds }}<span v-if="agreedText"> / {{ t("exp.agreed") }} {{ agreedText }}</span>
         <span v-if="info.archived"> · {{ t("exp.archivedAt") }} {{ info.archived_at }}</span>
@@ -384,6 +390,8 @@ const job = reactive({
   music_rights: "",
 });
 const agreedText = ref("");
+const reviewersText = ref("");
+const reviewersNote = ref("");
 const jobBusy = ref(false);
 const jobNote = ref("");
 const info = ref<JobInfo | null>(null);
@@ -617,6 +625,29 @@ async function loadWatermarks() {
   }
 }
 
+async function saveReviewers() {
+  jobBusy.value = true;
+  reviewersNote.value = "";
+  try {
+    const names = reviewersText.value.split(/[,，\s]+/).map((item) => item.trim()).filter(Boolean);
+    await api(`/api/projects/${ws.projectId.value}/reviewers`, { method: "POST", body: JSON.stringify({ usernames: names }) });
+    reviewersNote.value = t("exp.reviewersSaved");
+  } catch (err) {
+    reviewersNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function loadReviewers() {
+  try {
+    const data = await api<{ reviewers: string[] }>(`/api/projects/${ws.projectId.value}/reviewers`);
+    reviewersText.value = (data.reviewers || []).join(", ");
+  } catch {
+    reviewersText.value = "";
+  }
+}
+
 async function saveJob() {
   jobBusy.value = true;
   jobNote.value = "";
@@ -810,6 +841,7 @@ watch(
     void loadJob();
     void loadQuote();
     void loadPromo();
+    void loadReviewers();
     syncPrintSpec();
     syncTables();
     syncBrandKit();
@@ -841,7 +873,7 @@ onMounted(async () => {
   }
   platformPicked.value = [...(ws.payload.value.platform_wanted || [])];
   if (!platformPicked.value.length) platformPicked.value = [...platforms.value];
-  await Promise.all([loadJob(), loadQuote(), loadWatermarks(), loadAssetOptions(), loadPromo()]);
+  await Promise.all([loadJob(), loadQuote(), loadWatermarks(), loadAssetOptions(), loadPromo(), loadReviewers()]);
   if (String(route.query.focus || "") === "lang") {
     setTimeout(() => document.getElementById("lang")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
   }

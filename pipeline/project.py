@@ -1192,8 +1192,43 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     still_call = ""
     still_name = ""
     try:
-        if route not in {"HyperFrames", "AI 生图生视频"}:
-            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线，请改用 HyperFrames 或 AI 生视频")
+        if route not in {"HyperFrames", "AI 生图生视频", "Cinetic"}:
+            raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线，请改用 HyperFrames、AI 生视频或 Cinetic 文字动效")
+        if route == "Cinetic":
+            from pipeline.cinetic import render_text_motion_clip
+
+            clip_text = title or str(shot.get("subtitle") or "") or visual
+            try:
+                info = render_text_motion_clip(
+                    clip_text,
+                    output,
+                    width=width,
+                    height=height,
+                    fps=fps,
+                    seconds=seconds,
+                    kind=kind,
+                    palette_index=shot_index,
+                )
+                info.update({"route": "Cinetic", "route_reason": "Cinetic 文字动效（Skia + kinetic）", "engine": info.get("engine") or "Cinetic"})
+                return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
+            except Exception as cine_exc:  # noqa: BLE001
+                fallback_note = f"Cinetic 失败（{str(cine_exc)[:120]}），已改用 HyperFrames 包装"
+                info = render_hyperframes_shot(
+                    output,
+                    title,
+                    subtitle,
+                    seconds,
+                    width,
+                    height,
+                    fps,
+                    preview,
+                    shot_index,
+                    still_path=None,
+                    plain=kind != "promo",
+                    kind=kind,
+                )
+                info.update({"fallback": fallback_note, "route": "HyperFrames"})
+                return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
         if not black:
             from pipeline.character3d import character_reference
 
@@ -2007,6 +2042,65 @@ def generate_shot_video(pid: str, shot_id: str, mode: str = "") -> dict[str, Any
     return project_view(pid)
 
 
+def generate_shot_cinetic(pid: str, shot_id: str, mode: str = "") -> dict[str, Any]:
+    """用 Cinetic 文字动效单独重做某一镜（试看或正式）。"""
+    row = _payload(pid)
+    payload = row["payload"]
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("剧本还没有确认，后面不能正式生成")
+    shots = [dict(item) for item in (payload.get("storyboard") or [])]
+    shot = next((item for item in shots if str(item.get("id")) == str(shot_id)), None)
+    if shot is None:
+        raise RuntimeError("找不到这个镜头")
+    preview = True if str(mode) == "preview" else (False if str(mode) == "final" else not bool(payload.get("preview_confirmed")))
+    if not preview and not payload.get("preview_confirmed"):
+        raise RuntimeError("预览还没有确认，不能正式生成")
+    folder = _dir(pid)
+    shot["force_route"] = "Cinetic"
+    shot["route"] = "Cinetic"
+    shot["route_reason"] = "Cinetic 文字动效（Skia + kinetic）"
+    shot["backup_route"] = "HyperFrames"
+    payload["storyboard"] = [shot if str(item.get("id")) == str(shot_id) else item for item in shots]
+    order = [str(item.get("id") or "") for item in shots]
+    shot_index = order.index(str(shot_id)) if str(shot_id) in order else 0
+    result = _render_one(pid, shot, preview, shot_index)
+    if not result.get("ok"):
+        raise RuntimeError(sanitize_visible(result.get("error")) or "这一镜没有用 Cinetic 做成")
+    info = result.get("info") or {}
+    payload.setdefault("shots", {})[str(shot_id)] = {
+        "status": "完成",
+        "progress": 100,
+        "file": result["file"],
+        "error": "",
+        "route": info.get("route") or "Cinetic",
+        "engine": info.get("engine") or "Cinetic",
+        "fallback": info.get("fallback") or "",
+    }
+    if preview:
+        payload["preview_confirmed"] = False
+        payload["preview_file"] = "preview.mp4"
+        payload["stopped"] = False
+        _reconcat_shots(pid, payload, payload["storyboard"], preview=True)
+        status, step = "待确认预览", "preview"
+    else:
+        payload["film_confirmed"] = False
+        payload["film_file"] = ""
+        payload["subtitles_burned"] = False
+        payload["proofread_done"] = False
+        payload["needs_recut"] = True
+        payload["needs_reproofread"] = True
+        from pipeline.jobs import bump_revision
+
+        bump_revision(payload)
+        _reconcat_shots(pid, payload, payload["storyboard"], preview=False)
+        status, step = "已用 Cinetic 重做镜头，请重新看成片并确认", "generate"
+    _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+    _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
+    log_op(project_id=pid, action="Cinetic 重做镜头", reason=f"镜头 {shot_id} 用 Cinetic 文字动效生成", target="画面生成台")
+    _persist(row, payload, step, status)
+    return project_view(pid)
+
+
 def redraw_shot(pid: str, shot_id: str, instruction: str) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
@@ -2180,6 +2274,25 @@ def export_deliverables(pid: str, master: bool, stems: bool, captions: bool, cov
     payload["deliverables"] = exported
     write_json(folder / "成片" / "交付.json", exported)
     return _persist(row, payload, "export", "已导出交付文件")
+
+
+def upload_character_vrm(pid: str, source: Path) -> dict[str, Any]:
+    """上传 VRM 角色文件，供三维资产台用 three-vrm 预览。"""
+    row = _payload(pid)
+    payload = row["payload"]
+    if not source.is_file() or source.stat().st_size < 2000:
+        raise RuntimeError("没有收到可用的 VRM 文件")
+    folder = _dir(pid)
+    char_dir = folder / "角色"
+    char_dir.mkdir(parents=True, exist_ok=True)
+    dest = char_dir / "角色.vrm"
+    dest.write_bytes(source.read_bytes())
+    character = dict(payload.get("character") or {})
+    character["vrm_file"] = "角色/角色.vrm"
+    payload["character"] = character
+    saved = _persist(row, payload, str(row.get("step") or "character"), str(row.get("status") or ""))
+    log_op(project_id=pid, action="上传 VRM 模型", reason="三维资产台 three-vrm 预览", target="三维资产台")
+    return saved
 
 
 def upload_shot_live_media(pid: str, shot_id: str, source: Path) -> dict[str, Any]:
@@ -2497,6 +2610,11 @@ def project_view(pid: str) -> dict[str, Any]:
         model_rel = "角色/角色.glb"
     if model_rel and (folder / model_rel).exists():
         data["files"]["character_model"] = f"{media}/{model_rel}?t={stamp}"
+    vrm_rel = str(character.get("vrm_file") or "")
+    if not vrm_rel and (folder / "角色" / "角色.vrm").is_file():
+        vrm_rel = "角色/角色.vrm"
+    if vrm_rel and (folder / vrm_rel).exists():
+        data["files"]["character_vrm"] = f"{media}/{vrm_rel}?t={stamp}"
     data["character_renders"] = []
     for rel in character.get("renders") or []:
         if rel and (folder / rel).exists():

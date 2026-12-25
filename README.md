@@ -8,7 +8,7 @@
 
 双击 `start.bat`。浏览器打开 `http://127.0.0.1:8765`。
 
-首次打开会进入登录页，先创建管理员账号；本机已经创建过管理员：账号 `admin`，初始密码 `qianmu123`，建议登录后在「设置 → 修改我的密码」里改掉。密码用 PBKDF2 加盐哈希存在 `data/qianmu.sqlite`，未登录时制作接口会返回 401。管理员在设置页「账号管理」可添加普通用户、停用账号和重置密码；普通用户不显示模型管理、海外发布设置与备份。需求中的 Casdoor 服务尚未安装，本机先用这套账号体系过渡；审阅人只读与公网访问仍待补。
+首次打开会进入登录页，先创建管理员账号；本机已经创建过管理员：账号 `admin`，初始密码 `qianmu123`，建议登录后在「设置 → 修改我的密码」里改掉。密码用 PBKDF2 加盐哈希存在 `data/qianmu.sqlite`，未登录时制作接口会返回 401。管理员在设置页「账号管理」可添加普通用户、审阅人和管理员，停用账号和重置密码；普通用户不显示模型管理、海外发布设置与备份。审阅人只能查看被指定作品并写审阅意见，不能改稿、确认或导出；作品审阅人在导出台接活信息里填写。顶栏显示局域网地址，设置环境变量 `QIANMU_HOST=0.0.0.0` 后重启服务可让同一局域网用局域网地址访问（仍需登录）；公网访问需要路由器端口映射或本机隧道。需求中的 Casdoor 服务尚未安装，本机先用这套账号体系过渡。
 
 停止：运行 `stop.bat`。
 
@@ -120,7 +120,7 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | --- | --- | --- | --- |
 | Drama Skills | https://github.com/zenstory-ai/drama-skills | MIT | 编剧方法，技能副本在 `skills/drama-skills` |
 | screenwriting-skills | https://github.com/jtydhr88/screenwriting-skills | MIT | 编剧方法，技能副本在 `skills/screenwriting-skills` |
-| Cinetic | https://github.com/Leonxlnx/cinetic | MIT | 完整套件这一期未接通，不把镜头标成已用 Cinetic 出画面 |
+| Cinetic | https://github.com/Leonxlnx/cinetic | MIT | 文字动效镜头由 `pipeline/cinetic.py` 调用技能副本 lettering/kinetic + Skia 渲染；上游 stage/sound 模块未随技能副本提供，不做写实画面 |
 | HyperFrames | https://github.com/heygen-com/hyperframes | Apache 2.0 | 这一期画面包装路线，调用本机 `hyperframes render` |
 | ffmpeg-skill | https://github.com/kajisho5/ffmpeg-skill | MIT | 拼接、烧字幕、响度和导出。技能副本在 `skills/ffmpeg-skill`。接不通时改用本机 FFmpeg，并写进开发日志 |
 | FunASR | https://github.com/modelscope/FunASR | MIT（代码）；权重另有协议 | 中文字幕时间轴。字幕文字来自确认稿旁白或对白，校对确认后才烧进画面 |
@@ -147,6 +147,9 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | animation-skills | https://github.com/Hmzbo/animation-skills | MIT / Apache-2.0（仅取 Motion Canvas、Three.js、Manim、WebGPU 着色器四套） | 只借鉴功能和管线思路并登记到代码动画台，不硬拷外部源码；排除 remotion（非 OSI 开源）和 gsap-motion（带竞业条款） |
 | Frame Atlas（画风预设结构参考） | — | 未复制任何代码、图片或原文案 | 只借鉴「媒介-色板-材质光影-提示词模板-动态建议-负面」的结构，全部为千幕原创 |
 | TDesign（tdesign-vue-next、tdesign-icons-vue-next） | https://github.com/Tencent/tdesign-vue-next | MIT | 腾讯开源 Vue 3 组件库与图标，全站按钮、输入、下拉、标签、步骤条、弹窗和消息提示统一使用；主题色板映射到千幕米白深绿 |
+| @google/model-viewer | https://github.com/google/model-viewer | Apache-2.0 | 三维资产台 GLB 模型页面预览 |
+| @gltf-transform/core / functions / extensions | https://github.com/donmccurdy/glTF-Transform | MIT | 已有 GLB 模型压缩（dedup / weld / quantize），保留未压缩原件 |
+| three / @pixiv/three-vrm | https://github.com/pixiv/three-vrm | MIT | 三维资产台 VRM 角色页面预览 |
 | vue-sonner / @tanstack/vue-table / embla-carousel-vue / @floating-ui/vue / @number-flow/vue | npm | MIT | 前端组件与微交互依赖 |
 | creative-director-skill | https://github.com/smixs/creative-director-skill | CC BY 4.0（保留署名 Serge Shima） | 广告洞察与概念技能副本在 `skills/creative-director`；尚未接入策划自动流程 |
 | logo-design-skill | https://github.com/kaankiziltug/logo-design-skill | MIT | 品牌标识技能副本在 `skills/logo-design`（未带入真实标识库素材）；尚未接入自动流程 |

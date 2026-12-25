@@ -63,6 +63,16 @@
       <p class="muted">{{ t("tl.audioHint") }}</p>
       <div v-if="ws.payload.value.bgm_sfx?.mixed" class="banner">{{ t("tl.mixed", { bgm: (ws.payload.value.bgm_sfx.bgm || []).join("、") || t("tl.none"), sfx: ws.payload.value.bgm_sfx.sfx || 0 }) }}</div>
       <p v-else-if="ws.payload.value.bgm_sfx?.note" class="muted">{{ ws.payload.value.bgm_sfx.note }}</p>
+      <div class="cue-row" style="margin-bottom: 10px">
+        <strong>{{ t("tl.reelcueTitle") }}</strong>
+        <p class="muted" style="font-size: 12px">{{ t("tl.reelcueHint") }}</p>
+        <div class="row" style="align-items: center">
+          <t-button variant="outline" type="button" :disabled="ws.busy.value || reelcueBusy" @click="runReelcue">{{ reelcueBusy ? t("common.loading") : t("tl.reelcueBtn") }}</t-button>
+          <span v-if="reelcueStats" class="muted">{{ reelcueStats }}</span>
+          <span v-if="ws.payload.value.auto_duck" class="status-pill ok">{{ t("tl.reelcueDuckOn") }}</span>
+        </div>
+        <p v-if="reelcueNote" class="muted">{{ reelcueNote }}</p>
+      </div>
       <h3>{{ t("tl.bgm") }}</h3>
       <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'bgm')" />
       <p v-if="!bgmAssets.length" class="muted">{{ t("tl.bgmEmpty") }}</p>
@@ -144,6 +154,9 @@ type DraftShot = { id: string; duration: number; visual: string };
 type AudioAsset = { kind: string; name: string; folder: string; file: string; seconds: number; url: string };
 
 const audioBusy = ref(false);
+const reelcueBusy = ref(false);
+const reelcueNote = ref("");
+const reelcueStats = ref("");
 const audioNote = ref("");
 const filmVersion = ref("");
 watch(
@@ -180,6 +193,21 @@ function readAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error(t("tl.audioUnreadable")));
     reader.readAsDataURL(file);
   });
+}
+
+async function runReelcue() {
+  reelcueBusy.value = true;
+  reelcueNote.value = "";
+  try {
+    const result = await ws.autoReelcue();
+    const data = result as { cuts?: number; shots?: number; speech_seconds?: number };
+    reelcueNote.value = t("tl.reelcueDone", { n: data.cuts ?? 0 });
+    reelcueStats.value = t("tl.reelcueStats", { shots: data.shots ?? 0, cuts: data.cuts ?? 0, speech: data.speech_seconds ?? 0 });
+  } catch (err) {
+    reelcueNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    reelcueBusy.value = false;
+  }
 }
 
 async function onUpload(event: Event, kind: "bgm" | "sfx") {

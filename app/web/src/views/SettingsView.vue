@@ -119,6 +119,7 @@
     <section class="card" id="accounts" v-if="isAdmin">
       <h2>{{ t("auth.accountsTitle") }}</h2>
       <p class="muted">{{ t("auth.accountsHint") }}</p>
+      <p class="muted" style="font-size: 12px">{{ t("auth.accountsReviewerNote") }}</p>
       <div class="row" style="margin-bottom: 8px; align-items: flex-end">
         <div>
           <label>{{ t("auth.username") }}</label>
@@ -132,6 +133,7 @@
           <label>{{ t("auth.role") }}</label>
           <t-select v-model="newAccount.role" style="width: 140px">
             <t-option value="user">{{ t("auth.roleUser") }}</t-option>
+            <t-option value="reviewer">{{ t("auth.roleReviewer") }}</t-option>
             <t-option value="admin">{{ t("auth.roleAdmin") }}</t-option>
           </t-select>
         </div>
@@ -141,7 +143,7 @@
       <p v-if="!accounts.length" class="muted">{{ t("auth.accountsEmpty") }}</p>
       <div v-for="item in accounts" :key="'acc-' + item.id" class="list-row">
         <div class="list-row-main">
-          <strong>{{ item.username }} <span class="status-pill" :class="item.disabled ? '' : 'ok'">{{ item.role === "admin" ? t("auth.roleAdmin") : t("auth.roleUser") }}</span></strong>
+          <strong>{{ item.username }} <span class="status-pill" :class="item.disabled ? '' : 'ok'">{{ roleText(item.role) }}</span></strong>
           <span class="muted">{{ t("auth.status") }}: {{ item.disabled ? t("auth.disabled") : t("auth.enabled") }} · {{ t("auth.createdAt") }}: {{ item.created_at }}</span>
         </div>
         <div class="list-row-actions">
@@ -699,6 +701,12 @@ async function toggleAccount(item: AccountItem) {
   } finally {
     accountBusy.value = false;
   }
+}
+
+function roleText(role: string) {
+  if (role === "admin") return t("auth.roleAdmin");
+  if (role === "reviewer") return t("auth.roleReviewer");
+  return t("auth.roleUser");
 }
 
 function openReset(item: AccountItem) {

@@ -486,3 +486,17 @@ def export_package(pid: str) -> dict[str, Any]:
     log_op(project_id=pid, action="导出交付包", reason=f"{len(entries)} 个文件", target="导出台")
     _append_schedule(pid, "导出交付包", f"{len(entries)} 个文件", "导出台")
     return {"file": rel, "url": "/media/" + (rel[len("outputs/"):] if rel.startswith("outputs/") else rel), "entries": entries, "promo_included": bool(promo_authorized)}
+
+
+def set_reviewers(pid: str, usernames: list[str]) -> dict[str, Any]:
+    row = proj._payload(pid)
+    payload = row["payload"]
+    clean = []
+    for item in usernames or []:
+        name = str(item or "").strip()
+        if name and name not in clean:
+            clean.append(name)
+    payload["reviewers"] = clean
+    proj._persist(row, payload, row.get("step") or "input", row.get("status") or "")
+    log_op(project_id=pid, action="设置审阅人", reason="、".join(clean) or "清空审阅人", target="导出台")
+    return {"reviewers": clean}

@@ -657,6 +657,66 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     await loadWorkspace("storyboard");
   }
 
+  async function generateShotCinetic(shotId: string, mode: "preview" | "final" = "preview") {
+    busy.value = true;
+    error.value = "";
+    try {
+      await api(`/api/projects/${projectId.value}/shots/${encodeURIComponent(shotId)}/cinetic`, {
+        method: "POST",
+        body: JSON.stringify({ mode }),
+      });
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "Cinetic 文字动效没有成功";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+    await load(true);
+    await loadWorkspace("generate");
+  }
+
+  async function compressModel() {
+    busy.value = true;
+    error.value = "";
+    try {
+      await api(`/api/projects/${projectId.value}/model-compress`, { method: "POST" });
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "模型没有压缩完成";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+    await load(true);
+    await loadWorkspace("character");
+  }
+
+  async function autoReelcue() {
+    busy.value = true;
+    error.value = "";
+    try {
+      const result = await api(`/api/projects/${projectId.value}/reelcue/auto`, { method: "POST" });
+      await load(true);
+      await loadWorkspace("timeline");
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "自动配乐音效没有完成";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function uploadCharacterVrm(file: File) {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch(`/api/projects/${projectId.value}/character-vrm`, { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(String(data.detail || "VRM 模型没有保存"));
+    project.value = data as Project;
+    await load(true);
+    await loadWorkspace("character");
+  }
+
   async function generateShotVideo(shotId: string, mode: "preview" | "final" = "preview") {
     busy.value = true;
     error.value = "";
@@ -881,6 +941,10 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     analyzeNovel,
     uploadShotLive,
     generateShotVideo,
+    compressModel,
+    generateShotCinetic,
+    autoReelcue,
+    uploadCharacterVrm,
     setFilmVersion,
     createNextSeason,
     applyArtStyle,

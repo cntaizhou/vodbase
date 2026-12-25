@@ -19,7 +19,7 @@ from app.db import connect, now
 COOKIE_NAME = "qianmu_session"
 SESSION_DAYS = 30
 ITERATIONS = 120000
-ROLES = ("admin", "user")
+ROLES = ("admin", "user", "reviewer")
 
 
 def hash_password(password: str) -> str:
@@ -154,6 +154,34 @@ def authenticate(username: str, password: str) -> dict[str, Any] | None:
     if not verify_password(str(password or ""), str(row["password_hash"])):
         return None
     return _public(row)
+
+
+def is_assigned_reviewer(account: dict[str, Any] | None, project: dict[str, Any] | None) -> bool:
+    if not account or not project:
+        return False
+    payload = project.get("payload") or {}
+    names = {str(item).strip().lower() for item in (payload.get("reviewers") or []) if str(item).strip()}
+    if not names:
+        return False
+    uname = str(account.get("username") or "").strip().lower()
+    aid = str(account.get("id") or "").strip().lower()
+    return uname in names or aid in names
+
+
+def assigned_projects(account: dict[str, Any]) -> list[dict[str, Any]]:
+    from pipeline import project as proj
+
+    rows: list[dict[str, Any]] = []
+    conn = connect()
+    items = conn.execute("SELECT id FROM projects").fetchall()
+    conn.close()
+    for item in items:
+        row = proj.get_project(str(item["id"]))
+        if not row:
+            continue
+        if is_assigned_reviewer(account, row):
+            rows.append(row)
+    return rows
 
 
 def create_session(account_id: str = "local") -> tuple[str, dict[str, Any]]:

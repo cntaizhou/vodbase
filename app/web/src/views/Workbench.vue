@@ -2,7 +2,20 @@
   <main class="page">
     <FirstRunGuide v-if="showGuide" @done="onGuideDone" />
 
-    <div class="wb-hero">
+    <section class="card" v-if="isReviewer">
+      <div class="section-head"><h2>{{ t("wb.reviewing") }}</h2></div>
+      <p class="banner">{{ t("wb.reviewerBanner") }}</p>
+      <p class="muted">{{ t("wb.reviewingHint") }}</p>
+      <p v-if="!reviewTasks.length" class="empty-note">{{ t("wb.reviewingEmpty") }}</p>
+      <div v-for="item in reviewTasks" :key="'rev-' + item.id" class="list-row">
+        <div class="list-row-main">
+          <strong>{{ item.name }}</strong>
+          <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.updated_at }}</span>
+        </div>
+        <router-link class="btn small" :to="continuePath(item)">{{ t("wb.reviewingOpen") }}</router-link>
+      </div>
+    </section>
+    <div class="wb-hero" v-if="!isReviewer">
       <section class="card wb-hero-main">
         <div class="eyebrow">{{ t("workbench.eyebrow") }}</div>
         <h1>{{ t("workbench.title") }}</h1>
@@ -257,6 +270,8 @@ const kindFilter = ref("");
 const statusFilter = ref("");
 const deliveryFilter = ref("");
 const clientFilter = ref("");
+const isReviewer = ref(false);
+const reviewTasks = ref<ProjectItem[]>([]);
 
 const statusOptions = computed(() => Array.from(new Set(projects.value.map((item) => item.status).filter(Boolean))));
 const activeProjects = computed(() => projects.value.filter((item) => !item.archived));
@@ -421,6 +436,16 @@ async function purgeTrash(id: string) {
 }
 
 onMounted(async () => {
+  try {
+    const me = await api<{ account?: { role?: string } }>("/api/auth/me");
+    isReviewer.value = me.account?.role === "reviewer";
+    if (isReviewer.value) {
+      const tasks = await api<{ items: ProjectItem[] }>("/api/review-tasks");
+      reviewTasks.value = tasks.items || [];
+    }
+  } catch {
+    isReviewer.value = false;
+  }
   const typeData = await api<{ types: TypeItem[] }>("/api/types");
   types.value = typeData.types;
   await Promise.all([loadProjects(), loadTrash(), loadClients()]);

@@ -41,6 +41,9 @@
         <t-tag v-if="status" variant="light" theme="default" class="status-pill">
           {{ t("top.disk") }} <NumberFlow :value="status.disk?.free_mb ?? 0" :format="{ maximumFractionDigits: 0 }" /> MB
         </t-tag>
+        <t-tag v-for="url in status?.lan_urls || []" :key="url" variant="light" theme="default" class="status-pill" :title="url">
+          {{ t("top.lan") }} {{ url }}
+        </t-tag>
         <t-tag v-if="status" variant="light" theme="default" class="status-pill">
           {{ t("top.costLimit") }} {{ status.cost_limit === null || status.cost_limit === undefined ? t("top.costUnset") : status.cost_limit + " " + t("top.yuan") }}
         </t-tag>
@@ -88,6 +91,9 @@ type Status = {
   disk?: { free_mb?: number };
   cost_limit?: number | null;
   local_url?: string;
+  lan_urls?: string[];
+  listen_host?: string;
+  public_note?: string;
   gpu_in_use?: boolean | null;
   gpu_detail?: string;
   usable_models?: number;

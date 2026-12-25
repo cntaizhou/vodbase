@@ -121,6 +121,15 @@ def main() -> int:
     check("前端登录页与路由守卫存在", login_src.count("<template>") == 1 and "/login" in router_src and "authKnown" in router_src)
     check("管理员专属接口有权限校验", "def _require_admin" in server_src and server_src.count("_require_admin(request)") >= 10)
 
+    auth_src = read("app/auth.py")
+    jobs_src = read("pipeline/jobs.py")
+    check("审阅人只读与待我审阅", "reviewer" in auth_src and "is_assigned_reviewer" in auth_src and "set_reviewers" in jobs_src and "/api/review-tasks" in server_src)
+    check("局域网地址与监听配置", "_lan_urls" in server_src and "QIANMU_HOST" in server_src)
+    check("glTF-Transform 压缩脚本与模块", (ROOT / "app" / "web" / "scripts" / "gltf_compress.mjs").is_file() and (ROOT / "pipeline" / "gltf_compress.py").is_file())
+    check("three-vrm 预览组件", (ROOT / "app" / "web" / "src" / "components" / "stations" / "VrmViewer.vue").is_file() and "three-vrm" in read("app/web/package.json"))
+    check("ReelCue 自动配乐音效模块", (ROOT / "pipeline" / "reelcue.py").is_file() and "auto_duck" in read("pipeline/voice.py"))
+    check("Cinetic 文字动效渲染模块", (ROOT / "pipeline" / "cinetic.py").is_file() and "render_text_motion_clip" in read("pipeline/cinetic.py"))
+
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
         path = ROOT / rel

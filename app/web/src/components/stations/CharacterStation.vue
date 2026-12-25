@@ -55,6 +55,30 @@
         :alt="t('char.preview3d')"
         style="width: 100%; height: 360px; background: #f4f1ea; border-radius: 12px; display: block"
       ></model-viewer>
+      <div class="row" style="margin-top: 8px">
+        <t-button variant="outline" :disabled="ws.busy.value" @click="compressModel">{{ t("char.compress3d") }}</t-button>
+        <span class="muted" v-if="ws.payload.value.character?.model_compress">
+          {{ ws.payload.value.character.model_compress.before }} → {{ ws.payload.value.character.model_compress.after }}
+          · {{ ws.payload.value.character.model_compress.engine }}
+        </span>
+      </div>
+      <p v-if="ws.payload.value.character?.model_original" class="muted" style="font-size: 12px">
+        {{ t("char.compress3dBefore", { name: ws.payload.value.character.model_original }) }}
+      </p>
+      <p v-if="compressNote" class="muted">{{ compressNote }}</p>
+    </div>
+    <div style="margin-top: 12px">
+      <div class="muted">{{ t("char.vrmTitle") }}</div>
+      <p class="muted" style="font-size: 12px">{{ t("char.vrmHint") }}</p>
+      <div v-if="ws.payload.value.script_confirmed || ws.files.value.character_vrm" class="row" style="margin-bottom: 8px">
+        <label class="muted" style="margin: 0; font-weight: 400">
+          {{ t("char.vrmUpload") }}
+          <input type="file" accept=".vrm" :disabled="vrmBusy" @change="onVrmFile" />
+        </label>
+        <span v-if="vrmNote" class="muted">{{ vrmNote }}</span>
+      </div>
+      <VrmViewer v-if="ws.files.value.character_vrm" :src="ws.files.value.character_vrm" />
+      <p v-else class="muted" style="font-size: 12px">—</p>
     </div>
     <div v-if="ws.characterRenders.value.length" class="row" style="margin-top: 10px; flex-wrap: wrap">
       <div v-for="item in ws.characterRenders.value" :key="item.url" style="margin: 6px">
@@ -70,6 +94,7 @@
 import { computed, ref } from "vue";
 import "@google/model-viewer";
 import { t } from "../../i18n";
+import VrmViewer from "./VrmViewer.vue";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
@@ -77,6 +102,36 @@ const lookBusy = ref(false);
 const lookNote = ref("");
 const lineBusy = ref(false);
 const lineNote = ref("");
+const compressNote = ref("");
+const vrmBusy = ref(false);
+const vrmNote = ref("");
+
+async function compressModel() {
+  compressNote.value = "";
+  try {
+    await ws.compressModel();
+    compressNote.value = t("char.compress3dDone");
+  } catch (err) {
+    compressNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  }
+}
+
+async function onVrmFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  vrmBusy.value = true;
+  vrmNote.value = "";
+  try {
+    await ws.uploadCharacterVrm(file);
+    vrmNote.value = t("char.vrmUploaded");
+  } catch (err) {
+    vrmNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    vrmBusy.value = false;
+    input.value = "";
+  }
+}
 
 async function submitShowcaseLine() {
   lineBusy.value = true;

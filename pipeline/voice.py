@@ -207,7 +207,31 @@ def ensure_api() -> None:
     raise RuntimeError("本机配音服务没有启动成功。请查看运行记录后再试。")
 
 
-# 当前本机环境验证过的配音语言：中文和英文。日文缺 pyopenjtalk，韩文和粤语语音前端未完全验证，先不列入。
+def tts_langs() -> set[str]:
+    """按本机 GPT-SoVITS venv 里实际有的多语言前端决定能配音的语言。"""
+    langs = {"zh", "en"}
+    venv = gpt_python()
+    if not venv:
+        return langs
+    site = venv.parent.parent / "Lib" / "site-packages"
+    if not site.is_dir():
+        site = venv.parent.parent / "lib"
+    try:
+        names = {sub.name.lower() for sub in site.iterdir()} if site.is_dir() else set()
+        for sub in list(site.glob("python*/site-packages")):
+            names |= {item.name.lower() for item in sub.iterdir()}
+    except Exception:  # noqa: BLE001
+        names = set()
+    if "ko_pron" in names or "g2pk" in names:
+        langs.add("ko")
+    if "tojyutping" in names:
+        langs.add("yue")
+    if "pyopenjtalk" in names:
+        langs.add("ja")
+    return langs
+
+
+# 兼容旧引用：当前可用的配音语言集合
 TTS_LANGS = {"zh", "en"}
 
 
@@ -217,10 +241,11 @@ def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh
         raise RuntimeError(NO_VOICE)
     ensure_api()
     dest.parent.mkdir(parents=True, exist_ok=True)
-    lang = text_lang if text_lang in TTS_LANGS else "zh"
-    if text_lang and text_lang not in TTS_LANGS and text_lang != "zh":
+    available = tts_langs()
+    lang = text_lang if text_lang in available else "zh"
+    if text_lang and text_lang not in available and text_lang != "zh":
         raise RuntimeError(
-            f"本机配音暂不支持 {text_lang} 语音合成（当前只支持中文和英文）。可以先生成该语言的翻译字幕。"
+            f"本机配音暂不支持 {text_lang} 语音合成（当前支持：{'、'.join(sorted(available))}）。可以先生成该语言的翻译字幕。"
         )
     body = {
         "text": text,
@@ -540,11 +565,18 @@ def mix_bgm_sfx(video: Path, dest: Path, folder: Path, payload: dict[str, Any]) 
         return {"mixed": False}
     command = [_ffmpeg(), "-y", "-i", str(video)]
     filters: list[str] = []
-    labels = ["[0:a]"]
+    duck = bool(payload.get("auto_duck")) and bool(bgm_files)
+    labels = ["[voice]" if duck else "[0:a]"]
+    if duck:
+        filters.append("[0:a]asplit=2[voice][side]")
     index = 1
     for path in bgm_files:
         command.extend(["-stream_loop", "-1", "-i", str(path)])
-        filters.append(f"[{index}:a]atrim=0:{total:.3f},volume=0.22,aresample=44100[b{index}]")
+        if duck:
+            filters.append(f"[{index}:a]atrim=0:{total:.3f},volume=0.34,aresample=44100[raw{index}]")
+            filters.append(f"[raw{index}][side]sidechaincompress=threshold=0.035:ratio=7:attack=25:release=320:makeup=1[b{index}]")
+        else:
+            filters.append(f"[{index}:a]atrim=0:{total:.3f},volume=0.22,aresample=44100[b{index}]")
         labels.append(f"[b{index}]")
         index += 1
     for path, start in sfx_items:
@@ -574,4 +606,4 @@ def mix_bgm_sfx(video: Path, dest: Path, folder: Path, payload: dict[str, Any]) 
         ]
     )
     subprocess.run(command, check=True, capture_output=True)
-    return {"mixed": True, "bgm": [path.name for path in bgm_files], "sfx": len(sfx_items)}
+    return {"mixed": True, "bgm": [path.name for path in bgm_files], "sfx": len(sfx_items), "auto_duck": duck}

@@ -55,7 +55,8 @@
               <td>{{ shotState(shot.id).engine || "—" }}</td>
               <td>
                 <div class="row" style="gap: 6px; flex-wrap: nowrap">
-                  <t-button size="small" variant="outline" :loading="videoBusy === shot.id + ':preview'" :disabled="!!videoBusy || ws.busy.value" @click="runVideo(shot.id, 'preview')">{{ t("gen.videoPreview") }}</t-button>
+                  <t-button size="small" variant="outline" :loading="cineBusy === shot.id" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runCinetic(shot.id)">{{ t("gen.cineticBtn") }}</t-button>
+                  <t-button size="small" variant="outline" :loading="videoBusy === shot.id + ':preview'" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runVideo(shot.id, 'preview')">{{ t("gen.videoPreview") }}</t-button>
                   <t-button size="small" theme="primary" :loading="videoBusy === shot.id + ':final'" :disabled="!!videoBusy || ws.busy.value || !ws.payload.value.preview_confirmed" @click="runVideo(shot.id, 'final')">{{ t("gen.videoFinal") }}</t-button>
                 </div>
               </td>
@@ -77,11 +78,26 @@ import ArtStyleLibrary from "./ArtStyleLibrary.vue";
 const ws = useWorkspace();
 const styleKinds = ["anime", "graphic", "promo", "social"];
 const videoBusy = ref("");
+const cineBusy = ref("");
 const videoNote = ref("");
 
 function shotState(shotId: string) {
   const shots = (ws.payload.value.shots || {}) as Record<string, Record<string, unknown>>;
   return shots[String(shotId)] || {};
+}
+
+async function runCinetic(shotId: string) {
+  cineBusy.value = shotId;
+  videoNote.value = t("gen.cineticBusy");
+  const mode: "preview" | "final" = ws.payload.value.preview_confirmed ? "final" : "preview";
+  try {
+    await ws.generateShotCinetic(shotId, mode);
+    videoNote.value = t("gen.cineticDone");
+  } catch (err) {
+    videoNote.value = `${t("gen.cineticFailed")}：${err instanceof Error ? err.message : ""}`;
+  } finally {
+    cineBusy.value = "";
+  }
 }
 
 async function runVideo(shotId: string, mode: "preview" | "final") {

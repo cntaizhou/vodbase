@@ -34,8 +34,27 @@ from pipeline import jobs as job_lib
 from pipeline import watermarks as wm_lib
 from pipeline import workspace as ws
 
-HOST = "127.0.0.1"
-PORT = 8765
+HOST = os.environ.get("QIANMU_HOST", "127.0.0.1").strip() or "127.0.0.1"
+PORT = int(os.environ.get("QIANMU_PORT", "8765") or 8765)
+
+
+def _lan_urls() -> list[str]:
+    """本机局域网地址，方便同一局域网内的人用浏览器打开（仍需登录）。"""
+    import socket
+
+    urls: list[str] = []
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = str(info[4][0])
+            if ip.startswith("127.") or ip in {"0.0.0.0"}:
+                continue
+            url = f"http://{ip}:{PORT}"
+            if url not in urls:
+                urls.append(url)
+    except Exception:  # noqa: BLE001
+        pass
+    return urls
 
 app = FastAPI(title="千幕")
 app.add_middleware(
@@ -107,7 +126,19 @@ async def auth_middleware(request: Request, call_next):
         detail = "未登录或会话已过期，请先登录。" if auth.accounts_exist() else "首次使用，请先创建管理员账号。"
         return JSONResponse({"detail": detail}, status_code=401)
     request.state.account = account
-    tokens = bind_call(account["id"], "网页")
+    if account.get("role") == "reviewer":
+        # 审阅人只读：只有写审阅意见可以提交，其他制作、确认、导出、删除全部拦住
+        if method not in {"GET", "HEAD", "OPTIONS"} and not path.endswith("/review-note"):
+            return JSONResponse({"detail": "审阅人只能查看和写审阅意见，不能改稿、确认或导出。"}, status_code=403)
+        if path.startswith("/api/projects/") and method in {"GET", "HEAD"}:
+            parts = path.strip("/").split("/")
+            if len(parts) >= 3 and parts[1] == "projects":
+                pid = parts[2]
+                if pid not in {"", "reviewers"}:
+                    target = proj.get_project(pid)
+                    if target and not auth.is_assigned_reviewer(account, target):
+                        return JSONResponse({"detail": "这部作品没有指定给当前审阅人。"}, status_code=403)
+    tokens = bind_call(account["id"], "审阅" if account.get("role") == "reviewer" else "网页")
     try:
         return await call_next(request)
     finally:
@@ -988,8 +1019,48 @@ def backups_restore(name: str, request: Request) -> dict[str, Any]:
 
 
 @app.get("/api/projects")
-def projects() -> list[dict[str, Any]]:
+def projects(request: Request) -> list[dict[str, Any]]:
+    account = _request_account(request)
+    if account and account.get("role") == "reviewer":
+        rows = auth.assigned_projects(account)
+        out = []
+        for row in rows:
+            view = proj.project_view(str(row["id"]))
+            view = {key: value for key, value in view.items() if key != "payload"}
+            out.append(view)
+        return out
     return proj.all_projects()
+
+
+@app.get("/api/review-tasks")
+def review_tasks(request: Request) -> dict[str, Any]:
+    account = _request_account(request)
+    if not account:
+        raise HTTPException(401, "未登录。")
+    rows = auth.assigned_projects(account)
+    items = []
+    for row in rows:
+        view = proj.project_view(str(row["id"]))
+        items.append({key: value for key, value in view.items() if key != "payload"})
+    return {"items": items}
+
+
+class ReviewersIn(BaseModel):
+    usernames: list[str] = []
+
+
+@app.get("/api/projects/{pid}/reviewers")
+def project_reviewers(pid: str) -> dict[str, Any]:
+    view = proj.project_view(pid)
+    return {"reviewers": (view.get("payload") or {}).get("reviewers") or []}
+
+
+@app.post("/api/projects/{pid}/reviewers")
+def project_reviewers_save(pid: str, body: ReviewersIn, request: Request) -> dict[str, Any]:
+    account = _request_account(request)
+    if not account or account.get("role") == "reviewer":
+        raise HTTPException(403, "审阅人不能修改审阅人名单。")
+    return job_lib.set_reviewers(pid, body.usernames)
 
 
 @app.post("/api/projects")
@@ -1340,6 +1411,9 @@ def system_status() -> dict[str, Any]:
         "cost_limit": cost_limit_value(),
         "env": env_info,
         "local_url": f"http://{HOST}:{PORT}",
+        "listen_host": HOST,
+        "lan_urls": _lan_urls(),
+        "public_note": "本机默认只监听 " + HOST + "；同一局域网可把设置里的环境变量 QIANMU_HOST 改为 0.0.0.0 后重启服务用局域网地址访问（仍需登录）。公网访问需要路由器端口映射或本机隧道，并保持登录与账号隔离。",
         "gpu_in_use": gpu_in_use,
         "gpu_detail": gpu_detail,
         "phase": "主工作台与分工作台",
@@ -1580,6 +1654,25 @@ def project_next_season(pid: str) -> dict[str, Any]:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "下一季没有建好。")) from exc
+
+
+@app.post("/api/projects/{pid}/character-vrm")
+async def project_character_vrm(pid: str, file: UploadFile = File(...)) -> dict[str, Any]:
+    temp_dir = RUNTIME / "tmp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    temp = temp_dir / f"character-vrm-{pid}.vrm"
+    try:
+        raw = await file.read()
+        if len(raw) > 200 * 1024 * 1024:
+            raise HTTPException(400, "VRM 文件太大，请控制在 200 MB 以内")
+        temp.write_bytes(raw)
+        return proj.upload_character_vrm(pid, temp)
+    except Exception as exc:  # noqa: BLE001
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(400, user_message(exc, "VRM 模型没有保存。")) from exc
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 @app.post("/api/projects/{pid}/shots/{shot_id}/live-media")
@@ -1905,6 +1998,38 @@ def confirm_preview(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/shots/{shot_id}/video")
 def project_shot_video(pid: str, shot_id: str, body: ShotVideoIn) -> dict[str, Any]:
     return _run(proj.generate_shot_video, pid, shot_id, body.mode)
+
+
+@app.post("/api/projects/{pid}/model-compress")
+def project_model_compress(pid: str) -> dict[str, Any]:
+    from pipeline import gltf_compress
+
+    try:
+        return gltf_compress.compress_project_model(pid)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "三维模型没有压缩完成。")) from exc
+
+
+@app.get("/api/projects/{pid}/reelcue")
+def project_reelcue(pid: str) -> dict[str, Any]:
+    from pipeline import reelcue
+
+    return reelcue.analysis(pid)
+
+
+@app.post("/api/projects/{pid}/reelcue/auto")
+def project_reelcue_auto(pid: str) -> dict[str, Any]:
+    from pipeline import reelcue
+
+    try:
+        return reelcue.auto_cue(pid)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "自动配乐音效没有完成。")) from exc
+
+
+@app.post("/api/projects/{pid}/shots/{shot_id}/cinetic")
+def project_shot_cinetic(pid: str, shot_id: str, body: ShotVideoIn) -> dict[str, Any]:
+    return _run(proj.generate_shot_cinetic, pid, shot_id, body.mode)
 
 
 @app.post("/api/projects/{pid}/generate")

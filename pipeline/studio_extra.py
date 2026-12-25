@@ -712,14 +712,15 @@ def dub_multilang(pid: str, languages: list[str]) -> dict[str, Any]:
     langs = [str(item).strip() for item in languages if str(item).strip()]
     if not langs:
         raise RuntimeError("请先选择要配音的语言")
-    from pipeline.voice import TTS_LANGS
+    from pipeline.voice import tts_langs
 
+    available = tts_langs()
     for lang in langs:
         if lang not in translated or not (folder / str(translated[lang].get("file") or "")).exists():
             raise RuntimeError(f"{LANG_NAMES.get(lang, lang)} 的翻译字幕还没有生成，先在多语言字幕里翻译。")
-        if lang not in TTS_LANGS:
+        if lang not in available:
             raise RuntimeError(
-                f"本机配音暂不支持 {LANG_NAMES.get(lang, lang)} 语音合成（当前只支持中文和英文）。该语言的翻译字幕已可用。"
+                f"本机配音暂不支持 {LANG_NAMES.get(lang, lang)} 语音合成（当前支持：{'、'.join(sorted(available))}）。该语言的翻译字幕已可用。"
             )
     try:
         from pipeline.workspace import combo_options
