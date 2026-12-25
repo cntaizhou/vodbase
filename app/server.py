@@ -140,6 +140,8 @@ class SettingsIn(BaseModel):
     default_aspect: str | None = None
     default_platforms: list[str] | None = None
     trash_retention_days: int | None = None
+    preferred_text_models: dict[str, str] | None = None
+    onboarding_done: bool | None = None
 
 
 class BackupIn(BaseModel):
@@ -595,7 +597,11 @@ def settings_public(data: dict[str, Any]) -> dict[str, Any]:
 
 @app.get("/api/settings")
 def settings() -> dict[str, Any]:
-    return settings_public(load_settings())
+    from models.store import usable_stats
+
+    data = settings_public(load_settings())
+    data.update(usable_stats())
+    return data
 
 
 @app.post("/api/settings")
@@ -629,6 +635,12 @@ def update_settings(body: SettingsIn) -> dict[str, Any]:
         if days < 0 or days > 3650:
             raise HTTPException(400, "回收站保留天数要在 0 到 3650 之间。")
         data["trash_retention_days"] = days
+    if "preferred_text_models" in data:
+        pref = data.get("preferred_text_models") or {}
+        data["preferred_text_models"] = {
+            "preview": str(pref.get("preview") or "").strip(),
+            "final": str(pref.get("final") or "").strip(),
+        }
     saved = save_settings(data)
     output_root().mkdir(parents=True, exist_ok=True)
     try:
@@ -875,6 +887,16 @@ def project_multilang(pid: str, body: MultilangIn) -> dict[str, Any]:
         raise HTTPException(400, user_message(exc, "多语言字幕没有译出。")) from exc
 
 
+@app.post("/api/projects/{pid}/multilang-onscreen")
+def project_multilang_onscreen(pid: str, body: MultilangIn) -> dict[str, Any]:
+    try:
+        return ws.translate_onscreen_texts(pid, body.languages)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "画面文字没有重排成功。")) from exc
+
+
 @app.post("/api/projects/{pid}/multilang-dub")
 def project_multilang_dub(pid: str, body: MultilangIn) -> dict[str, Any]:
     try:
@@ -998,6 +1020,12 @@ def system_status() -> dict[str, Any]:
         gpu_in_use = None
     if "未检测到" in gpu_detail:
         gpu_in_use = None
+    try:
+        from models.store import usable_stats
+
+        model_stats = usable_stats()
+    except Exception:  # noqa: BLE001
+        model_stats = {"usable_providers": 0, "usable_models": 0, "usable_text_models": 0}
     return {
         "disk": disk_status(),
         "cost_limit": cost_limit_value(),
@@ -1006,6 +1034,7 @@ def system_status() -> dict[str, Any]:
         "gpu_in_use": gpu_in_use,
         "gpu_detail": gpu_detail,
         "phase": "主工作台与分工作台",
+        **model_stats,
     }
 
 

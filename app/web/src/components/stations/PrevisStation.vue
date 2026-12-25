@@ -24,7 +24,7 @@
       <div v-for="shot in previs.shots" :key="shot.id" class="cue-row">
         <strong>{{ shot.id }} · {{ t("sb.seconds", { n: shot.duration }) }}</strong>
         <div v-if="shot.frame_url || shot.frame" class="row" style="margin: 8px 0">
-          <img :src="shot.frame_url || shot.frame" :alt="shot.id + ' 白模预演'" style="max-width: 240px; border-radius: 8px; background: #f4f1ea" />
+          <img :src="shot.frame_url || shot.frame" :alt="shot.id + ' — ' + t('previs.frame')" style="max-width: 240px; border-radius: 8px; background: #f4f1ea" />
           <span class="muted">{{ shot.frame_url ? t("previs.frame") : shot.frame }}</span>
         </div>
         <p>{{ shot.visual }}</p>
@@ -34,7 +34,7 @@
       <div v-if="previs.blender_frames?.length" style="margin-top: 10px">
         <strong>{{ t("previs.blenderFrames") }}</strong>
         <div class="row" style="margin-top: 6px">
-          <img v-for="url in previs.blender_frames" :key="url" :src="url" alt="三维白模预演" style="max-width: 200px; border-radius: 8px" />
+          <img v-for="url in previs.blender_frames" :key="url" :src="url" :alt="t('previs.blenderFrames')" style="max-width: 200px; border-radius: 8px" />
         </div>
       </div>
     </section>

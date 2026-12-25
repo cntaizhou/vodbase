@@ -8,7 +8,6 @@
         </div>
         <div class="row">
           <router-link class="btn secondary" to="/">{{ t("studio.home") }}</router-link>
-          <router-link class="btn secondary" :to="'/project/' + projectId" :title="t('studio.legacyHint')">{{ t("studio.legacy") }}</router-link>
         </div>
       </div>
       <StepBar :steps="steps" @open="openStation" />

@@ -23,7 +23,7 @@
         class="style-card"
         :class="{ picked: currentStyle?.id === item.id }"
       >
-        <img v-if="item.preview_url" :src="item.preview_url" :alt="item.name + ' 色板预览'" class="style-preview" />
+        <img v-if="item.preview_url" :src="item.preview_url" :alt="item.name + ' — ' + t('art.preview')" class="style-preview" />
         <div v-else class="style-preview style-preview-text">{{ item.name }}</div>
         <div class="row" style="justify-content: space-between">
           <strong>{{ item.name }}</strong>
@@ -75,15 +75,15 @@
         </div>
       </div>
       <label>{{ t("art.tags") }}</label>
-      <input v-model="custom.tags" placeholder="手绘，温暖" />
+      <input v-model="custom.tags" :placeholder="t('art.tagsPh')" />
       <label>{{ t("art.material") }}</label>
       <textarea v-model="custom.material_light" rows="2"></textarea>
       <label>{{ t("art.promptLabel") }}</label>
-      <textarea v-model="custom.prompt_template" rows="2" placeholder="例如：…风格，{subject}，纸张颗粒，柔光…"></textarea>
+      <textarea v-model="custom.prompt_template" rows="2" :placeholder="t('art.promptPh')"></textarea>
       <label>{{ t("art.motion") }}</label>
-      <input v-model="custom.motion" placeholder="例如：缓慢横移 2 秒" />
+      <input v-model="custom.motion" :placeholder="t('art.motionPh')" />
       <label>{{ t("art.negative") }}</label>
-      <input v-model="custom.negative" placeholder="例如：文字、水印、画面倾斜" />
+      <input v-model="custom.negative" :placeholder="t('art.negativePh')" />
       <label>{{ t("art.preview") }}</label>
       <input type="file" accept="image/*" @change="onPreviewFile" />
       <div class="row" style="margin-top: 8px">

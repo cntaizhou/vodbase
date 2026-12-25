@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import Workbench from "./views/Workbench.vue";
 import CreateView from "./views/CreateView.vue";
-import ProjectView from "./views/ProjectView.vue";
 import ModelsView from "./views/ModelsView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import CutView from "./views/CutView.vue";
@@ -20,7 +19,7 @@ export const router = createRouter({
     { path: "/create", component: CreateView },
     { path: "/templates", component: TemplatesView },
     { path: "/project/:id/studio/:station?", component: StudioView },
-    { path: "/project/:id", component: ProjectView },
+    { path: "/project/:id", redirect: (to) => `/project/${String(to.params.id)}/studio/home` },
     { path: "/models", component: ModelsView },
     { path: "/settings", component: SettingsView },
     { path: "/cut", component: CutView },

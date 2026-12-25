@@ -86,6 +86,24 @@
           {{ item.name }} ({{ item.code }}) · {{ t("voice.count", { n: item.count }) }} · {{ item.file }} · {{ item.updated_at }}
         </div>
       </div>
+      <h3>{{ t("voice.onscreenTitle") }}</h3>
+      <p class="muted">{{ t("voice.onscreenHint") }}</p>
+      <div class="row">
+        <button class="secondary" type="button" :disabled="relayoutBusy || !picked.length" @click="relayoutOnscreen">
+          {{ relayoutBusy ? t("common.loading") : t("voice.onscreenBtn") }}
+        </button>
+        <span v-if="!picked.length" class="muted">{{ t("voice.onscreenPick") }}</span>
+      </div>
+      <p v-if="relayoutNote" class="muted">{{ relayoutNote }}</p>
+      <div v-for="item in onscreenLangs" :key="'os-' + item.code" style="margin-top: 8px">
+        <strong>{{ item.name }} ({{ item.code }}) · {{ item.updated_at }}</strong>
+        <div class="row" style="flex-wrap: wrap; gap: 10px; margin-top: 6px">
+          <figure v-for="page in item.pages" :key="item.code + page.shot_id" style="margin: 0; max-width: 200px">
+            <img :src="'/media/' + page.file" :alt="page.shot_id" style="max-width: 100%; border-radius: 8px; border: 1px solid #e4dfd4" />
+            <figcaption class="muted">{{ page.shot_id }} · {{ page.text }}</figcaption>
+          </figure>
+        </div>
+      </div>
       <h3>{{ t("voice.dubVersions") }}</h3>
       <p class="muted">{{ t("voice.dubVersionHint") }}</p>
       <p class="muted">{{ t("voice.foreignLockHint") }}</p>
@@ -153,6 +171,32 @@ const langNote = ref("");
 const dubbing = ref(false);
 const dubNote = ref("");
 const dubPicked = ref<string[]>([]);
+const relayoutBusy = ref(false);
+const relayoutNote = ref("");
+const onscreenLangs = computed<{ code: string; name: string; updated_at: string; pages: { shot_id: string; text: string; file: string; source?: string }[] }[]>(() => {
+  const data = (ws.payload.value.multilang_onscreen || {}) as Record<string, any>;
+  return Object.entries(data).map(([code, info]) => ({
+    code,
+    name: String(info?.name || code),
+    updated_at: String(info?.updated_at || ""),
+    pages: Array.isArray(info?.pages) ? info.pages : [],
+  }));
+});
+
+async function relayoutOnscreen() {
+  relayoutBusy.value = true;
+  relayoutNote.value = "";
+  try {
+    await ws.relayoutMultilangText(picked.value);
+    const errs = (ws.payload.value.multilang_onscreen_errors || {}) as Record<string, string>;
+    const failed = Object.entries(errs).map(([code, message]) => `${code}: ${message}`);
+    relayoutNote.value = failed.length ? t("voice.onscreenPartial", { errors: failed.join("；") }) : t("voice.onscreenDone");
+  } catch (err) {
+    relayoutNote.value = err instanceof Error ? err.message : t("voice.onscreenFailed");
+  } finally {
+    relayoutBusy.value = false;
+  }
+}
 
 const dubbedLangs = computed<{ code: string; name: string; cues: number; file: string; updated_at: string }[]>(() => {
   const data = (ws.payload.value.multilang_dub || {}) as Record<string, any>;

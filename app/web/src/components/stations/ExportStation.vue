@@ -32,7 +32,7 @@
         {{ t("exp.promoAuth") }}
       </label>
       <label>{{ t("exp.note") }}</label>
-      <input v-model="job.note" placeholder="可不填" />
+      <input v-model="job.note" :placeholder="t('exp.optional')" />
       <h3>{{ t("exp.rightsTitle") }}</h3>
       <p class="muted">{{ t("exp.rightsHint") }}</p>
       <div class="row">
@@ -162,12 +162,12 @@
       </div>
       <h3>{{ t("exp.options") }}</h3>
       <div class="row">
-        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="15" style="width: auto" /> 15 秒</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="30" style="width: auto" /> 30 秒</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="16:9" style="width: auto" /> 横 16:9</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="9:16" style="width: auto" /> 竖 9:16</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="1:1" style="width: auto" /> 方 1:1</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adUseBrand" type="checkbox" style="width: auto" /> 复用已确认品牌元素</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="15" style="width: auto" /> {{ t("exp.secOption") }}</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="30" style="width: auto" /> {{ t("exp.sec30Option") }}</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="16:9" style="width: auto" /> {{ t("exp.landscape") }}</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="9:16" style="width: auto" /> {{ t("exp.vertical") }}</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="1:1" style="width: auto" /> {{ t("exp.square") }}</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adUseBrand" type="checkbox" style="width: auto" /> {{ t("exp.reuseBrand") }}</label>
       </div>
       <div class="row" style="margin-top: 8px">
         <button class="secondary" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed || !adDurations.length || !adAspects.length" @click="doExportAdVersions">导出广告版本</button>
@@ -243,7 +243,7 @@
         <label>{{ t("exp.coverText") }}</label>
         <input v-model="ws.coverTitle.value" />
         <button class="secondary" @click="ws.pickCover" :disabled="ws.busy.value">{{ t("exp.pickCover") }}</button>
-        <img v-if="ws.files.value.cover" :src="ws.files.value.cover" alt="封面" style="max-width: 240px; margin-top: 10px" />
+        <img v-if="ws.files.value.cover" :src="ws.files.value.cover" :alt="t('exp.cover')" style="max-width: 240px; margin-top: 10px" />
         <h3>{{ t("exp.deliverables") }}</h3>
         <p class="muted">{{ t("exp.deliverablesHint") }}</p>
         <div class="row">

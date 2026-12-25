@@ -779,7 +779,7 @@ def run_check() -> dict[str, Any]:
             str(dropped[0].get("visual") or ""),
         )
     )
-    view_src = (ROOT / "app" / "web" / "src" / "views" / "ProjectView.vue").read_text(encoding="utf-8")
+    view_src = (ROOT / "app" / "web" / "src" / "workspace" / "useProjectWorkspace.ts").read_text(encoding="utf-8")
     results.append(
         _ok(
             "第一次待确认剧本不能写成回改后重新确认",

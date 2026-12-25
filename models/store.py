@@ -374,11 +374,30 @@ def public_config() -> dict[str, Any]:
     models = effective_models()
     for item in models:
         item["group"] = capability_group(item.get("capabilities") or [])
+    usable_providers = {p["id"] for p in providers if p.get("enabled") and p.get("has_key") and not p.get("deleted")}
+    usable_models = [
+        item
+        for item in models
+        if item.get("enabled", True) and item.get("provider") in usable_providers
+    ]
+    usable_text = [item for item in usable_models if "文本推理" in (item.get("capabilities") or [])]
     return {
         "providers": providers,
         "models": models,
         "capability_groups": list(CAPABILITY_GROUPS),
+        "usable_providers": sorted(usable_providers),
+        "usable_models": len(usable_models),
+        "usable_text_models": len(usable_text),
         "note": "模型和服务商的修改只保存在本机 config/models.local.json。界面只显示密钥掩码。",
+    }
+
+
+def usable_stats() -> dict[str, int]:
+    cfg = public_config()
+    return {
+        "usable_providers": len(cfg.get("usable_providers") or []),
+        "usable_models": int(cfg.get("usable_models") or 0),
+        "usable_text_models": int(cfg.get("usable_text_models") or 0),
     }
 
 
@@ -411,6 +430,8 @@ def load_settings() -> dict[str, Any]:
         "default_platforms": list(DEFAULT_PLATFORMS),
         "trash_retention_days": 30,
         "cost_limit": None,
+        "preferred_text_models": {"preview": "", "final": ""},
+        "onboarding_done": False,
     }
     if SETTINGS.exists():
         default.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
@@ -474,6 +495,19 @@ def pick_models(capability: str, tier: str) -> list[dict[str, Any]]:
     models = [m for m in models if enabled(m)]
     preferred_tier = [m for m in models if tier in (m.get("tiers") or []) or "待核对" in (m.get("tiers") or [])]
     pool = preferred_tier or models
+
+    # 首次设置引导里选定的文本模型优先用于对应档位；仍须启用、有密钥且能力匹配。
+    if capability == "文本推理":
+        try:
+            pref = load_settings().get("preferred_text_models") or {}
+        except Exception:  # noqa: BLE001
+            pref = {}
+        wanted = str(pref.get("preview" if tier == "试看档" else "final") or "").strip()
+        if wanted:
+            preferred = [m for m in models if m.get("id") == wanted]
+            if preferred:
+                rest = [m for m in pool if m.get("id") != wanted]
+                pool = preferred + rest
 
     def rank(m: dict[str, Any]) -> tuple[int, int, int]:
         provider_rank = 0 if m["provider"] == "unicom" else (1 if m["provider"] in {"volcengine", "deepseek", "vidu"} else 2)

@@ -21,6 +21,9 @@
         <span v-if="status" class="status-pill">
           {{ t("top.costLimit") }} {{ status.cost_limit === null || status.cost_limit === undefined ? t("top.costUnset") : status.cost_limit + " " + t("top.yuan") }}
         </span>
+        <span v-if="status" class="status-pill" :class="(status.usable_models || 0) > 0 ? 'ok' : 'wait'">
+          {{ (status.usable_models || 0) > 0 ? t("top.models", { n: status.usable_models || 0 }) : t("top.noModels") }}
+        </span>
       </div>
       <nav class="row">
         <router-link to="/">{{ t("nav.workbench") }}</router-link>
@@ -79,6 +82,8 @@ type Status = {
   local_url?: string;
   gpu_in_use?: boolean | null;
   gpu_detail?: string;
+  usable_models?: number;
+  usable_text_models?: number;
 };
 type NotificationItem = {
   id: number;

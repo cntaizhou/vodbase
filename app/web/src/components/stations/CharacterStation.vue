@@ -17,7 +17,7 @@
     <div v-if="showcaseFrames.length" style="margin-top: 10px">
       <div class="muted">{{ t("char.showcaseTitle", { engine: ws.workspace.value?.three_showcase?.engine || "Blender" }) }}</div>
       <div class="row" style="margin-top: 6px">
-        <img v-for="url in showcaseFrames" :key="url" :src="url" alt="3D 展示视图" style="max-width: 200px; border-radius: 8px; background: #f4f1ea" />
+        <img v-for="url in showcaseFrames" :key="url" :src="url" :alt="t('char.look')" style="max-width: 200px; border-radius: 8px; background: #f4f1ea" />
       </div>
       <p v-if="ws.workspace.value?.three_showcase?.note" class="muted">{{ ws.workspace.value?.three_showcase?.note }}</p>
     </div>
@@ -28,18 +28,18 @@
     </div>
     <div v-if="ws.files.value.character_look" style="margin-top: 10px">
       <div class="muted">{{ t("char.look") }}</div>
-      <img :src="ws.files.value.character_look" alt="角色定妆" style="max-width: 240px; background: #f4f1ea" />
+      <img :src="ws.files.value.character_look" :alt="t('char.look')" style="max-width: 240px; background: #f4f1ea" />
     </div>
     <div v-if="ws.files.value.character_head && !ws.payload.value.character?.head_confirmed" style="margin-top: 10px">
       <div class="muted">{{ t("char.confirmHeadHint") }}</div>
-      <img :src="ws.files.value.character_head" alt="头部渲染" style="max-width: 240px; background: #f4f1ea" />
+      <img :src="ws.files.value.character_head" :alt="t('char.confirmHead')" style="max-width: 240px; background: #f4f1ea" />
       <div class="row" style="margin-top: 8px">
         <button @click="ws.confirmHead" :disabled="ws.busy.value">{{ t("char.confirmHead") }}</button>
       </div>
     </div>
     <div v-if="ws.payload.value.character?.head_confirmed && ws.files.value.character_body && !ws.payload.value.character?.body_confirmed" style="margin-top: 10px">
       <div class="muted">{{ t("char.confirmBodyHint") }}</div>
-      <img :src="ws.files.value.character_body" alt="全身渲染" style="max-width: 240px; background: #f4f1ea" />
+      <img :src="ws.files.value.character_body" :alt="t('char.confirmBody')" style="max-width: 240px; background: #f4f1ea" />
       <div class="row" style="margin-top: 8px">
         <button @click="ws.confirmBody" :disabled="ws.busy.value">{{ t("char.confirmBody") }}</button>
       </div>

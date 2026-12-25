@@ -1,8 +1,13 @@
 <template>
   <main class="page">
+    <FirstRunGuide v-if="showGuide" @done="onGuideDone" />
     <AgentChat @updated="onChatProject" />
     <section class="card">
       <div class="banner">{{ envText }}</div>
+      <div v-if="noModels" class="banner row" style="justify-content: space-between; flex-wrap: wrap">
+        <span>{{ t("guide.noModelBanner") }}</span>
+        <button class="secondary" type="button" @click="showGuide = true">{{ t("guide.openGuide") }}</button>
+      </div>
       <h1>{{ t("workbench.title") }}</h1>
       <p class="muted">{{ t("workbench.lead") }}</p>
       <div class="row" style="margin-bottom: 14px">
@@ -51,7 +56,7 @@
             <strong>{{ item.name }}</strong>
             <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }}</div>
           </div>
-          <router-link class="btn secondary" :to="continuePath(item)">继续</router-link>
+          <router-link class="btn secondary" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
         </div>
       </section>
     </div>
@@ -185,6 +190,7 @@ import { useRouter } from "vue-router";
 import { createColumnHelper, getCoreRowModel, getSortedRowModel, useVueTable, type SortingState } from "@tanstack/vue-table";
 import { api } from "../api/client";
 import AgentChat from "../components/AgentChat.vue";
+import FirstRunGuide from "../components/FirstRunGuide.vue";
 import { childName, kindName, t } from "../i18n";
 
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
@@ -213,6 +219,8 @@ const flows = ref<FlowItem[]>([]);
 const trash = ref<TrashItem[]>([]);
 const clientGroups = ref<{ client: string; count: number }[]>([]);
 const envText = ref(t("workbench.envChecking"));
+const showGuide = ref(false);
+const noModels = ref(false);
 const search = ref("");
 const kindFilter = ref("");
 const statusFilter = ref("");
@@ -375,5 +383,17 @@ onMounted(async () => {
   envText.value = env.ready
     ? t("workbench.envReady", { gpu: env.gpu })
     : t("workbench.envWait", { node: env.node, python: env.python, ffmpeg: env.ffmpeg });
+  try {
+    const settings = await api<{ usable_models?: number; onboarding_done?: boolean }>("/api/settings");
+    noModels.value = !(settings.usable_models || 0);
+    if (noModels.value && !settings.onboarding_done) showGuide.value = true;
+  } catch {
+    /* 模型状态读不出来时不挡工作台 */
+  }
 });
+
+function onGuideDone() {
+  showGuide.value = false;
+  noModels.value = false;
+}
 </script>

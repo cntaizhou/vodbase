@@ -114,6 +114,206 @@ def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
     return saved
 
 
+def _wrap_text(draw: Any, text: str, font: Any, max_width: int) -> list[str]:
+    lines: list[str] = []
+    for paragraph in str(text or "").splitlines() or [""]:
+        current = ""
+        for ch in paragraph:
+            trial = current + ch
+            try:
+                width = draw.textlength(trial, font=font)
+            except Exception:  # noqa: BLE001
+                width = len(trial) * 20
+            if width > max_width and current:
+                lines.append(current)
+                current = ch
+            else:
+                current = trial
+        if current or not paragraph:
+            lines.append(current)
+    return lines or [""]
+
+
+def _onscreen_language_font(lang: str, size: int, bold: bool = False) -> Any:
+    from PIL import ImageFont
+
+    from pipeline import fonts as font_lib
+
+    purpose = "body" if lang in {"ja", "ko", "zh"} else "latin"
+    try:
+        path = font_lib.font_path(purpose, bold=bold, text="测试" if purpose == "body" else "Text")
+    except Exception:  # noqa: BLE001
+        path = font_lib.font_path("body", bold=bold)
+    try:
+        return ImageFont.truetype(str(path), size)
+    except Exception:  # noqa: BLE001
+        return ImageFont.load_default()
+
+
+def _render_localized_page(
+    src: Path | None,
+    text: str,
+    dest: Path,
+    lang: str,
+    kind: str,
+    aspect: str = "16:9",
+    title: bool = False,
+) -> None:
+    """用本机 Pillow 把译文重排到原有页面或素纸底上，不调用外部服务。"""
+    from PIL import Image, ImageDraw
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if src and src.is_file():
+        image = Image.open(src).convert("RGBA")
+    else:
+        if kind == "graphic":
+            width, height = (1080, 1440)
+        elif str(aspect).replace("：", ":") in {"9:16", "3:4"}:
+            width, height = (1080, 1920)
+        elif str(aspect).replace("：", ":") == "1:1":
+            width, height = (1080, 1080)
+        else:
+            width, height = (1600, 900)
+        image = Image.new("RGBA", (width, height), (244, 241, 234, 255))
+    width, height = image.size
+    base_size = max(24, int(min(width, height) * (0.075 if title else 0.052)))
+    font = _onscreen_language_font(lang, base_size, bold=title)
+    padding = max(24, int(min(width, height) * 0.07))
+    max_width = max(80, width - padding * 2)
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    lines = _wrap_text(draw, text, font, max_width)
+    line_height = int(base_size * 1.35)
+    while lines and len(lines) * line_height > int(height * 0.5) and base_size > 14:
+        base_size = max(14, int(base_size * 0.88))
+        font = _onscreen_language_font(lang, base_size, bold=title)
+        lines = _wrap_text(draw, text, font, max_width)
+        line_height = int(base_size * 1.35)
+    block_height = len(lines) * line_height
+    has_src = bool(src and src.is_file())
+    if has_src:
+        top = height - block_height - padding * 2 - int(height * 0.08)
+        top = max(padding, top)
+        draw.rectangle([(0, top - padding // 2), (width, height)], fill=(12, 18, 16, 170))
+        color = (247, 243, 234, 255)
+    else:
+        top = max(padding, (height - block_height) // 2)
+        color = (31, 77, 58, 255)
+    y = top
+    for line in lines:
+        try:
+            line_width = draw.textlength(line, font=font)
+        except Exception:  # noqa: BLE001
+            line_width = len(line) * base_size
+        x = max(padding, int((width - line_width) / 2))
+        draw.text((x, y), line, font=font, fill=color)
+        y += line_height
+    Image.alpha_composite(image, overlay).convert("RGB").save(dest)
+
+
+def translate_onscreen_texts(pid: str, languages: list[str]) -> dict[str, Any]:
+    """海报/连环画/分镜画面文字多语言重排：翻译页面文字并生成换语言后的本机预览页。"""
+    row = proj._payload(pid)
+    payload = row.get("payload") or {}
+    shots = [item for item in (payload.get("storyboard") or []) if isinstance(item, dict)]
+    if not shots:
+        raise RuntimeError("还没有分镜或页面文字，不能重排。先写出分镜。")
+    langs = [str(item).strip() for item in languages if str(item).strip()]
+    if not langs:
+        raise RuntimeError("请先选择要翻译成的语言")
+    unknown = [item for item in langs if item not in LANG_NAMES]
+    if unknown:
+        raise RuntimeError("暂不支持这些语言：" + "、".join(unknown))
+    folder = proj._dir(pid)
+    kind = str(row.get("kind") or "promo")
+    writer_kind = kind if kind in {"promo", "drama", "graphic", "social"} else "promo"
+    from models.store import output_rel, output_root
+
+    out_root = output_root() / "local" / pid / "multilang"
+    saved = dict(payload.get("multilang_onscreen") or {})
+    errors: dict[str, str] = dict(payload.get("multilang_onscreen_errors") or {})
+    done: list[str] = []
+    source_items: list[dict[str, str]] = []
+    for index, shot in enumerate(shots, start=1):
+        shot_id = str(shot.get("id") or f"S{index:02d}")
+        text = str(shot.get("screen_title") or shot.get("subtitle") or shot.get("visible_text") or "").strip()
+        if not text:
+            text = str(shot.get("visual") or "").strip()
+        source_items.append({"shot_id": shot_id, "source": text})
+    for lang in langs:
+        try:
+            prompt = (
+                f"把下面画面文字逐条翻译成{LANG_NAMES[lang]}（语言代码 {lang}），用于海报/连环画/分镜文字重排。"
+                "只输出一个 JSON 字符串数组，条数和顺序必须完全一致，不要解释，不要漏条，不要合并条，每条尽量简短。\n"
+                + json.dumps([item["source"] for item in source_items], ensure_ascii=False)
+            )
+            result = call_writer(
+                writer_kind,
+                "成片档",
+                f"画面文字翻译-{lang}",
+                prompt,
+                pid,
+                use_method=False,
+                system="你是千幕画面文字翻译。只输出 JSON 字符串数组，不要解释，不要改变条数和顺序。",
+            )
+            match = re.search(r"\[[\s\S]*\]", result["text"])
+            translated: list[str] = []
+            if match:
+                try:
+                    parsed = json.loads(match.group(0))
+                    if isinstance(parsed, list):
+                        translated = [str(item) for item in parsed]
+                except json.JSONDecodeError:
+                    translated = []
+            if len(translated) != len(source_items):
+                raise RuntimeError(f"{LANG_NAMES[lang]} 翻译条数和页面文字不一致，没有写入，请再试一次。")
+            pages = []
+            lang_dir = out_root / lang
+            for index, (item, text) in enumerate(zip(source_items, translated)):
+                still = None
+                for name in ("still.png", "still.jpg", "still.webp"):
+                    candidate = folder / "shots" / item["shot_id"] / name
+                    if candidate.is_file():
+                        still = candidate
+                        break
+                dest = lang_dir / f"page-{item['shot_id']}.png"
+                _render_localized_page(
+                    still,
+                    text,
+                    dest,
+                    lang,
+                    kind,
+                    aspect=str(payload.get("aspect") or "16:9"),
+                    title=index == 0 and kind == "graphic",
+                )
+                pages.append(
+                    {
+                        "shot_id": item["shot_id"],
+                        "source": item["source"],
+                        "text": text,
+                        "file": output_rel(dest),
+                    }
+                )
+            saved[lang] = {"name": LANG_NAMES[lang], "pages": pages, "updated_at": now()}
+            errors.pop(lang, None)
+            done.append(lang)
+        except Exception as exc:  # noqa: BLE001
+            errors[lang] = user_message(exc, f"{LANG_NAMES.get(lang, lang)} 画面文字重排没有完成")[:200]
+    if not done and langs:
+        payload["multilang_onscreen"] = saved
+        payload["multilang_onscreen_errors"] = errors
+        proj._persist(row, payload, row.get("step") or "export", row.get("status") or "画面文字重排失败")
+        raise RuntimeError("；".join(f"{LANG_NAMES.get(k, k)}：{v}" for k, v in errors.items()) or "画面文字没有重排成功")
+    payload["multilang_onscreen"] = saved
+    payload["multilang_onscreen_errors"] = errors
+    proj._persist(row, payload, row.get("step") or "export", row.get("status") or "已重排画面文字")
+    log_op(project_id=pid, action="画面文字多语言重排", reason="语言：" + "、".join(LANG_NAMES[x] for x in langs), target="配音字幕台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "画面文字多语言重排", "语言：" + "、".join(langs), "配音字幕台")
+    return saved
+
+
 def update_timeline(pid: str, shots: list[dict[str, Any]], cues: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     row = proj._payload(pid)
     payload = row.get("payload") or {}

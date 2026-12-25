@@ -52,8 +52,8 @@
           <div>
             <strong>{{ line.label }}</strong>
             <span class="muted"> · {{ line.kind }} · {{ line.status }}<span v-if="line.status === '排队中' && line.queue_position">{{ t("overview.queuePos", { n: line.queue_position }) }}</span></span>
-            <span v-if="line.status === '进行中'" class="spinner" style="margin-left: 6px" aria-label="进行中"></span>
-            <span v-else-if="line.status === '排队中'" class="spinner-dots" style="margin-left: 6px" aria-label="排队中"><span></span><span></span><span></span></span>
+            <span v-if="line.status === '进行中'" class="spinner" style="margin-left: 6px" :aria-label="t('overview.running')"></span>
+            <span v-else-if="line.status === '排队中'" class="spinner-dots" style="margin-left: 6px" :aria-label="t('overview.queued')"><span></span><span></span><span></span></span>
             <div class="muted">{{ line.message || line.error || "" }}<span v-if="line.error"> · {{ line.error }}</span></div>
           </div>
           <div class="row">

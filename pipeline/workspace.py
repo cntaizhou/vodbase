@@ -737,6 +737,14 @@ def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
     return workspace_view(pid, "voice")
 
 
+def translate_onscreen_texts(pid: str, languages: list[str]) -> dict[str, Any]:
+    from pipeline.studio_extra import translate_onscreen_texts as _translate_onscreen
+
+    saved = _translate_onscreen(pid, languages)
+    write_handoff_index(pid)
+    return workspace_view(pid, "voice")
+
+
 def preview_multilang_voice(pid: str, languages: list[str]) -> dict[str, Any]:
     from pipeline.studio_extra import preview_multilang_voice as _preview
 

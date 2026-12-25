@@ -193,7 +193,7 @@ async function applyNew() {
       write: true,
     }),
   });
-  router.push("/project/" + created.id);
+  router.push(`/project/${created.id}/studio/home`);
 }
 
 async function applyShot() {
@@ -202,7 +202,7 @@ async function applyShot() {
     method: "POST",
     body: JSON.stringify({ template_id: current.value.id, shot_id: shotId.value, language: promptLang.value }),
   });
-  router.push("/project/" + projectId.value);
+  router.push(`/project/${projectId.value}/studio/home`);
 }
 
 async function saveMine() {

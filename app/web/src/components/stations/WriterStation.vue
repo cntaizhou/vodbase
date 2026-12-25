@@ -3,7 +3,7 @@
     <section class="card" v-if="units?.enabled && units.items.length">
       <h2>{{ t("writer.unitsTitle", { type: units.unit_type || t("writer.unitDefault") }) }}</h2>
       <p class="muted">
-        先完成当前一{{ units.unit_type || "段" }}，确认后再进入下一{{ units.unit_type || "段" }}。已确认的保留结果，后面失败可以从失败处继续。
+        {{ t("writer.unitHint", { type: units.unit_type || t("writer.unitDefault") }) }}
         <span v-if="units.mode === 'compose'">{{ units.whole_source || t("writer.composeHint") }}</span>
         <span v-else>{{ t("writer.episodeHint", { type: units.unit_type || t("writer.unitDefault") }) }}</span>
       </p>

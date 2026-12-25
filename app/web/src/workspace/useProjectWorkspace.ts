@@ -507,6 +507,16 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     });
   }
 
+  async function relayoutMultilangText(languages: string[]) {
+    const data = await api<{ workspace: WorkspaceView }>(`/api/projects/${projectId.value}/multilang-onscreen`, {
+      method: "POST",
+      body: JSON.stringify({ languages }),
+    });
+    workspace.value = data.workspace;
+    project.value = data.workspace.project;
+    return data;
+  }
+
   async function dubMultilang(languages: string[]) {
     const result = await api<{ multilang_dub: Record<string, unknown>; errors?: Record<string, string> }>(
       `/api/projects/${projectId.value}/multilang-dub`,
@@ -831,6 +841,7 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     canvasAssist,
     canvasAssistApply,
     dubMultilang,
+    relayoutMultilangText,
     saveAudioAsset,
     deleteAudioAsset,
     saveSfxCues,
