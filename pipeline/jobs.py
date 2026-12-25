@@ -50,6 +50,20 @@ def _job(payload: dict[str, Any]) -> dict[str, Any]:
     return job
 
 
+def client_groups() -> list[dict[str, Any]]:
+    """广告公司补充：作品按客户或项目分组，客户素材不串用。"""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in proj.all_projects():
+        if item.get("archived"):
+            continue
+        client = str(item.get("client") or "").strip() or "未指定客户"
+        groups.setdefault(client, []).append(item)
+    result = []
+    for client, items in sorted(groups.items(), key=lambda pair: (pair[0] == "未指定客户", pair[0])):
+        result.append({"client": client, "count": len(items), "items": items})
+    return result
+
+
 def job_info(pid: str) -> dict[str, Any]:
     view = proj.project_view(pid)
     payload = view.get("payload") or {}

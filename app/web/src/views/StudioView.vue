@@ -54,6 +54,7 @@ import AssetsStation from "../components/stations/AssetsStation.vue";
 import CanvasStation from "../components/stations/CanvasStation.vue";
 import CapabilitiesStation from "../components/stations/CapabilitiesStation.vue";
 import CharacterStation from "../components/stations/CharacterStation.vue";
+import CodeAnimationStation from "../components/stations/CodeAnimationStation.vue";
 import DirectorStation from "../components/stations/DirectorStation.vue";
 import ExportStation from "../components/stations/ExportStation.vue";
 import GenerateStation from "../components/stations/GenerateStation.vue";
@@ -88,6 +89,7 @@ const stationComponents: Record<string, unknown> = {
   director: DirectorStation,
   canvas: CanvasStation,
   generate: GenerateStation,
+  code: CodeAnimationStation,
   voice: VoiceStation,
   timeline: TimelineStation,
   export: ExportStation,
@@ -107,6 +109,7 @@ const stationHints: Record<string, string> = {
   director: "在这里定导演、布光、美学预设。防翻车纪律全程开启。",
   canvas: "节点是能力和镜头，连线是引用关系。保存后和分镜同源。",
   generate: "确认预览后才正式生成。看图校对不能关闭。",
+  code: "代码动画引擎：Motion Canvas、Three.js、Manim 和 WebGPU 着色器，可独立使用或与工序组合，统一走草稿抽帧检查、无头渲染和 ffmpeg 导出。",
   voice: "先试听再锁定音色，再正式配音和校对字幕。",
   timeline: "按镜头看画面、配音和字幕轨，粗剪和看成片都在这里。",
   export: "确认成片后才导出。剪映草稿是可选项，不代替成片交付。",

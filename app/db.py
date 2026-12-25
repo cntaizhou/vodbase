@@ -100,6 +100,17 @@ def init_db() -> None:
             detail TEXT,
             created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account TEXT NOT NULL,
+            project_id TEXT,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            body TEXT,
+            target TEXT,
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS trash (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
@@ -367,6 +378,60 @@ def list_vision_reviews(project_id: str, limit: int = 80) -> list[dict[str, Any]
             item["detail"] = {}
         out.append(item)
     return out
+
+
+def add_notification(
+    *,
+    kind: str,
+    title: str,
+    body: str = "",
+    target: str = "",
+    project_id: str = "",
+    account: str = "",
+) -> dict[str, Any]:
+    conn = connect()
+    cur = conn.execute(
+        """
+        INSERT INTO notifications(account, project_id, kind, title, body, target, is_read, created_at)
+        VALUES(?, ?, ?, ?, ?, ?, 0, ?)
+        """,
+        (account or current_account(), project_id, kind, title[:120], body[:400], target[:80], now()),
+    )
+    new_id = cur.lastrowid
+    conn.commit()
+    row = conn.execute("SELECT * FROM notifications WHERE id=?", (new_id,)).fetchone()
+    conn.close()
+    return dict(row) if row else {}
+
+
+def list_notifications(account: str | None = None, limit: int = 40) -> list[dict[str, Any]]:
+    wanted = account or current_account()
+    conn = connect()
+    rows = conn.execute(
+        "SELECT * FROM notifications WHERE account=? ORDER BY id DESC LIMIT ?",
+        (wanted, limit),
+    ).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def mark_notification_read(notification_id: int | None = None, account: str | None = None) -> None:
+    wanted = account or current_account()
+    conn = connect()
+    if notification_id is None:
+        conn.execute("UPDATE notifications SET is_read=1 WHERE account=?", (wanted,))
+    else:
+        conn.execute("UPDATE notifications SET is_read=1 WHERE id=? AND account=?", (notification_id, wanted))
+    conn.commit()
+    conn.close()
+
+
+def delete_notification(notification_id: int, account: str | None = None) -> None:
+    wanted = account or current_account()
+    conn = connect()
+    conn.execute("DELETE FROM notifications WHERE id=? AND account=?", (notification_id, wanted))
+    conn.commit()
+    conn.close()
 
 
 def move_project_to_trash(pid: str) -> dict[str, Any]:

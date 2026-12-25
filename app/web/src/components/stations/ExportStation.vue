@@ -123,6 +123,65 @@
         （页面 {{ ws.payload.value.print_pdf.page_mm?.join(" × ") }} mm，{{ ws.payload.value.print_pdf.note }}）
       </p>
     </section>
+    <section class="card" v-if="ws.project.value?.kind === 'promo'">
+      <h2>广告多时长多画幅版本</h2>
+      <p class="muted">同一条已确认广告可以一次导出 15 秒和 30 秒，以及横、竖、方画幅。导出前按比例检查竖屏安全区（只写比例，不写具体平台像素）。成片时长不够的版本会跳过并说明，不编造或循环填充。</p>
+      <h3>复用已确认的品牌元素</h3>
+      <p class="muted">品牌标识、片尾和行动号召来自资产库，并要在这里确认后才复用；只用于宣传广告。</p>
+      <div class="row">
+        <div style="flex: 1; min-width: 180px">
+          <label>品牌标识（资产库）</label>
+          <select v-model="brandKit.logo_asset_id">
+            <option value="">不使用</option>
+            <option v-for="item in assetOptions" :key="'lg-' + item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 180px">
+          <label>品牌片尾图（资产库，可选）</label>
+          <select v-model="brandKit.endcard_asset_id">
+            <option value="">不使用</option>
+            <option v-for="item in assetOptions" :key="'ec-' + item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div style="flex: 1; min-width: 200px">
+          <label>行动号召（CTA）</label>
+          <input v-model="brandKit.cta_text" placeholder="例如：现在就来尝一杯" />
+        </div>
+        <div style="flex: 1; min-width: 200px">
+          <label>底部说明（可选）</label>
+          <input v-model="brandKit.footer_text" placeholder="例如：品牌标识与片尾已确认" />
+        </div>
+      </div>
+      <label class="row" style="margin-top: 6px">
+        <input v-model="brandKit.confirmed" type="checkbox" style="width: auto" />
+        已确认复用这些品牌标识、片尾和行动号召
+      </label>
+      <div class="row" style="margin-top: 6px">
+        <button class="secondary" type="button" :disabled="jobBusy" @click="saveBrandKit">保存品牌复用设置</button>
+      </div>
+      <h3>导出选项</h3>
+      <div class="row">
+        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="15" style="width: auto" /> 15 秒</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="30" style="width: auto" /> 30 秒</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="16:9" style="width: auto" /> 横 16:9</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="9:16" style="width: auto" /> 竖 9:16</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="1:1" style="width: auto" /> 方 1:1</label>
+        <label class="row" style="margin: 0; width: auto"><input v-model="adUseBrand" type="checkbox" style="width: auto" /> 复用已确认品牌元素</label>
+      </div>
+      <div class="row" style="margin-top: 8px">
+        <button class="secondary" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed || !adDurations.length || !adAspects.length" @click="doExportAdVersions">导出广告版本</button>
+        <span v-if="!ws.payload.value.film_confirmed" class="muted">确认成片后才能导出。</span>
+      </div>
+      <p v-if="adNote" class="muted">{{ adNote }}</p>
+      <div v-for="item in adVersions" :key="item.file" class="muted">
+        {{ item.duration }} 秒 · {{ item.aspect }} · {{ item.width }}×{{ item.height }} · {{ item.file }}
+        <span v-if="item.safe_zone"> · 竖屏安全区检查通过（{{ item.safe_zone.safe_box_ratio }}）</span>
+        <span v-if="item.brand_applied"> · 已复用品牌元素</span>
+      </div>
+      <div v-for="item in adSkipped" :key="'skip-' + item.duration" class="muted">跳过 {{ item.duration }} 秒：{{ item.reason }}</div>
+    </section>
     <section class="card">
       <h2>粗报价</h2>
       <p class="muted">{{ quote?.note || "读取中…" }}</p>
@@ -280,6 +339,60 @@ const quote = ref<{
 } | null>(null);
 const watermarks = ref<WatermarkItem[]>([]);
 const tablesNote = ref("");
+const assetOptions = ref<{ id: string; name: string; kind: string }[]>([]);
+const brandKit = reactive({ logo_asset_id: "", endcard_asset_id: "", cta_text: "", footer_text: "", confirmed: false });
+const adDurations = ref<number[]>([15, 30]);
+const adAspects = ref<string[]>(["16:9", "9:16", "1:1"]);
+const adUseBrand = ref(true);
+const adNote = ref("");
+const adVersions = computed(() => ((ws.payload.value.ad_versions?.items || []) as Record<string, any>[]));
+const adSkipped = computed(() => ((ws.payload.value.ad_versions?.skipped || []) as Record<string, any>[]));
+
+function syncBrandKit() {
+  const kit = (ws.payload.value.ad_brand || {}) as Record<string, any>;
+  brandKit.logo_asset_id = String(kit.logo_asset_id || "");
+  brandKit.endcard_asset_id = String(kit.endcard_asset_id || "");
+  brandKit.cta_text = String(kit.cta_text || "");
+  brandKit.footer_text = String(kit.footer_text || "");
+  brandKit.confirmed = Boolean(kit.confirmed);
+}
+
+async function saveBrandKit() {
+  jobBusy.value = true;
+  adNote.value = "";
+  try {
+    await ws.saveAdBrand({ ...brandKit });
+    adNote.value = "品牌复用设置已保存。";
+    await ws.loadWorkspace("export");
+  } catch (err) {
+    adNote.value = err instanceof Error ? err.message : "品牌复用设置没有保存";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doExportAdVersions() {
+  jobBusy.value = true;
+  adNote.value = "";
+  try {
+    const result = (await ws.exportAdVersions(adDurations.value, adAspects.value, adUseBrand.value)) as { items?: unknown[]; skipped?: unknown[]; safe_zone_note?: string };
+    adNote.value = `已导出 ${(result.items || []).length} 个广告版本。${result.safe_zone_note || ""}`;
+    await ws.loadWorkspace("export");
+  } catch (err) {
+    adNote.value = err instanceof Error ? err.message : "广告版本没有导出";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function loadAssetOptions() {
+  try {
+    const data = await api<{ items: { id: string; name: string; kind: string; readonly?: boolean; file?: string }[] }>("/api/asset-library");
+    assetOptions.value = (data.items || []).filter((item) => !item.readonly && ["logo", "scene", "prop", "character"].includes(item.kind) && item.file);
+  } catch {
+    assetOptions.value = [];
+  }
+}
 const tablesFiles = ref<{ name: string; file: string; url: string }[]>([]);
 const printWidth = ref<number | string>("");
 const printHeight = ref<number | string>("");
@@ -566,7 +679,13 @@ watch(
     void loadQuote();
     syncPrintSpec();
     syncTables();
+    syncBrandKit();
   },
+);
+watch(
+  () => ws.payload.value.ad_brand,
+  () => syncBrandKit(),
+  { immediate: true, deep: true },
 );
 watch(
   () => ws.payload.value.print_spec,
@@ -588,6 +707,6 @@ onMounted(async () => {
   }
   platformPicked.value = [...(ws.payload.value.platform_wanted || [])];
   if (!platformPicked.value.length) platformPicked.value = [...platforms.value];
-  await Promise.all([loadJob(), loadQuote(), loadWatermarks()]);
+  await Promise.all([loadJob(), loadQuote(), loadWatermarks(), loadAssetOptions()]);
 });
 </script>

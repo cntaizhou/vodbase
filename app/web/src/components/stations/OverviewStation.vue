@@ -4,7 +4,10 @@
       <div class="banner">
         <div>现在在：{{ ws.stepText.value }}</div>
         <div>系统：{{ ws.project.value?.status }}</div>
-        <div>你现在只需要：{{ ws.userNeed.value }}</div>
+        <div>
+          你现在只需要：
+          <Tip :text="ws.nextText.value"><span>{{ ws.userNeed.value }}</span></Tip>
+        </div>
         <div>下一步：{{ ws.nextText.value }}</div>
       </div>
       <p v-if="ws.error.value" class="muted">{{ ws.error.value }}</p>
@@ -30,8 +33,8 @@
       <h2>粗报价</h2>
       <p class="muted">{{ quote?.note || "读取中…" }}</p>
       <div v-if="quote">
-        <p>目标时长：{{ quote.duration }} 秒；已写分镜：{{ quote.shot_count }} 个（合计 {{ quote.planned_seconds }} 秒）。</p>
-        <p>已调用模型 {{ quote.calls }} 次；按已核对单价估算 {{ quote.known_yuan }} 元；价格待核对只记次数 {{ quote.unknown_calls }} 次。</p>
+        <p>目标时长：<NumberFlow :value="Number(quote.duration) || 0" /> 秒；已写分镜：<NumberFlow :value="Number(quote.shot_count) || 0" /> 个（合计 <NumberFlow :value="Number(quote.planned_seconds) || 0" :format="{ maximumFractionDigits: 1 }" /> 秒）。</p>
+        <p>已调用模型 <NumberFlow :value="Number(quote.calls) || 0" /> 次；按已核对单价估算 <NumberFlow :value="Number(quote.known_yuan) || 0" :format="{ maximumFractionDigits: 2 }" /> 元；价格待核对只记次数 <NumberFlow :value="Number(quote.unknown_calls) || 0" /> 次。</p>
         <p class="muted">阶段：{{ quote.stage }}</p>
       </div>
       <div class="row">
@@ -49,10 +52,12 @@
           <div>
             <strong>{{ line.label }}</strong>
             <span class="muted"> · {{ line.kind }} · {{ line.status }}<span v-if="line.status === '排队中' && line.queue_position">（显卡排队第 {{ line.queue_position }} 位）</span></span>
+            <span v-if="line.status === '进行中'" class="spinner" style="margin-left: 6px" aria-label="进行中"></span>
+            <span v-else-if="line.status === '排队中'" class="spinner-dots" style="margin-left: 6px" aria-label="排队中"><span></span><span></span><span></span></span>
             <div class="muted">{{ line.message || line.error || "" }}<span v-if="line.error"> · {{ line.error }}</span></div>
           </div>
           <div class="row">
-            <span class="muted">{{ line.progress }}%</span>
+            <span class="muted"><NumberFlow :value="Number(line.progress) || 0" />%</span>
             <button
               v-if="line.status === '排队中' || line.status === '进行中'"
               class="secondary"
@@ -77,8 +82,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import NumberFlow from "@number-flow/vue";
 import { api } from "../../api/client";
 import { useWorkspace } from "../../workspace/context";
+import Tip from "../Tip.vue";
 
 defineEmits<{ open: [station: string] }>();
 const ws = useWorkspace();

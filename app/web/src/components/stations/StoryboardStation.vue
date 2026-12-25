@@ -85,19 +85,21 @@
           </div>
         </aside>
       </div>
-      <div v-if="ws.payload.value.storyboard?.length" class="thumb-strip">
-        <button
-          v-for="shot in ws.payload.value.storyboard"
-          :key="shot.id"
-          type="button"
-          class="thumb"
-          :class="{ active: shot.id === ws.selectedShot.value }"
-          @click="ws.selectedShot.value = shot.id"
-        >
-          <img v-if="thumbs[shot.id]" :src="thumbs[shot.id]" :alt="shot.id" />
-          <span>{{ shot.id }}</span>
-          <span class="muted">{{ ws.shotStatus(shot.id) }}</span>
-        </button>
+      <div v-if="ws.payload.value.storyboard?.length" class="embla thumb-strip" ref="emblaRef">
+        <div class="embla__container">
+          <button
+            v-for="shot in ws.payload.value.storyboard"
+            :key="shot.id"
+            type="button"
+            class="thumb embla__slide"
+            :class="{ active: shot.id === ws.selectedShot.value }"
+            @click="ws.selectedShot.value = shot.id"
+          >
+            <img v-if="thumbs[shot.id]" :src="thumbs[shot.id]" :alt="shot.id" />
+            <span>{{ shot.id }}</span>
+            <span class="muted">{{ ws.shotStatus(shot.id) }}</span>
+          </button>
+        </div>
       </div>
     </section>
   </div>
@@ -106,11 +108,13 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
+import useEmblaCarousel from "embla-carousel-vue";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
 const route = useRoute();
+const [emblaRef] = useEmblaCarousel({ dragFree: true, containScroll: "trimSnaps" });
 const cooperationNote = ref("");
 const liveBusy = ref(false);
 const liveNote = ref("");

@@ -660,6 +660,49 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     return api<{ id: string; name: string }>(`/api/projects/${projectId.value}/next-season`, { method: "POST" });
   }
 
+  async function applyArtStyle(styleId: string) {
+    const data = await api<{ art_style: Record<string, unknown>; workspace: WorkspaceView }>(`/api/projects/${projectId.value}/art-style`, {
+      method: "POST",
+      body: JSON.stringify({ style_id: styleId }),
+    });
+    workspace.value = data.workspace;
+    project.value = data.workspace.project;
+    return data;
+  }
+
+  async function saveCodeAnim(engine: string, params: Record<string, unknown>, shotId = "") {
+    return api(`/api/projects/${projectId.value}/code-animation/spec`, {
+      method: "POST",
+      body: JSON.stringify({ engine, params, shot_id: shotId }),
+    });
+  }
+
+  async function runCodeAnim(engine: string, mode = "draft") {
+    return api(`/api/projects/${projectId.value}/code-animation/run`, {
+      method: "POST",
+      body: JSON.stringify({ engine, mode }),
+    });
+  }
+
+  async function planUnitRoutes() {
+    return api(`/api/projects/${projectId.value}/units/routes`, { method: "POST" });
+  }
+
+  async function saveAdBrand(body: Record<string, unknown>) {
+    await api(`/api/projects/${projectId.value}/ad-brand`, { method: "POST", body: JSON.stringify(body) });
+    await load(true);
+  }
+
+  async function exportAdVersions(durations: number[], aspects: string[], useBrand: boolean) {
+    const data = await api<Record<string, unknown>>(`/api/projects/${projectId.value}/ad-versions`, {
+      method: "POST",
+      body: JSON.stringify({ durations, aspects, use_brand: useBrand }),
+    });
+    await load(true);
+    await loadWorkspace("export");
+    return data;
+  }
+
   onMounted(async () => {
     const settings = await api<{ watermark_text: string }>("/api/settings");
     watermark.value = settings.watermark_text || "";
@@ -810,6 +853,12 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     uploadShotLive,
     setFilmVersion,
     createNextSeason,
+    applyArtStyle,
+    saveCodeAnim,
+    runCodeAnim,
+    planUnitRoutes,
+    saveAdBrand,
+    exportAdVersions,
   };
 }
 

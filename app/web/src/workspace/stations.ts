@@ -8,6 +8,7 @@ export type StationId =
   | "director"
   | "canvas"
   | "generate"
+  | "code"
   | "voice"
   | "timeline"
   | "export"
@@ -24,7 +25,8 @@ export const STATIONS: StationItem[] = [
   { id: "storyboard", code: "W4", name: "分镜台", next: "director" },
   { id: "director", code: "W5", name: "导演拍摄台", next: "generate" },
   { id: "canvas", code: "W6", name: "画布台", next: "generate" },
-  { id: "generate", code: "W7", name: "画面生成台", next: "voice" },
+  { id: "generate", code: "W7", name: "画面生成台", next: "code" },
+  { id: "code", code: "W13", name: "代码动画台", next: "voice" },
   { id: "voice", code: "W8", name: "配音字幕台", next: "timeline" },
   { id: "timeline", code: "W9", name: "剪辑时间线台", next: "export" },
   { id: "export", code: "W10", name: "导出台", next: "" },

@@ -48,6 +48,7 @@
       <button style="margin-top: 10px" @click="apply" :disabled="ws.busy.value">为这一镜写导演预设</button>
       <p v-if="note" class="muted">{{ note }}</p>
     </section>
+    <ArtStyleLibrary v-if="styleKinds.includes(String(ws.project.value?.kind || ''))" />
   </div>
 </template>
 
@@ -55,8 +56,10 @@
 import { computed, ref, watch } from "vue";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
+import ArtStyleLibrary from "./ArtStyleLibrary.vue";
 
 const ws = useWorkspace();
+const styleKinds = ["anime", "graphic", "promo", "social"];
 const shotId = ref("");
 const note = ref("");
 const shots = computed(() => (ws.payload.value.storyboard || []) as Record<string, any>[]);

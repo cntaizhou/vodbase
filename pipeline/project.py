@@ -411,6 +411,12 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     visible = lock_visible_text(payload.get("director_lock"))
     if visible:
         plan_prompt += f"\n全片风格只写看得见的结果：{visible}。不要写器材型号、焦段数字和光圈值。"
+    art_style = payload.get("art_style") or {}
+    if art_style.get("prompt_template"):
+        plan_prompt += (
+            f"\n已选画风预设「{art_style.get('name')}」({art_style.get('medium_label') or art_style.get('medium')})："
+            f"{str(art_style.get('prompt_template'))[:400]}。{str(art_style.get('material_light') or '')[:200]}"
+        )
     plan = call_writer(kind, "试看档", "策划草稿", plan_prompt, pid)
     payload["plan"] = plan["text"]
     payload["plan_model"] = {"provider": plan["provider"], "model": plan["model"], "tier": plan["tier"], "fallback_note": plan.get("fallback_note")}
@@ -769,6 +775,12 @@ def build_storyboard(pid: str) -> dict[str, Any]:
         prompt += f"全片风格锁定，看得见的结果：{visible}。"
     if payload.get("style_prompt"):
         prompt += f"风格模板只作风格参考：{str(payload['style_prompt'])[:500]}"
+    art_style = payload.get("art_style") or {}
+    if art_style.get("prompt_template"):
+        prompt += (
+            f"\n画风预设只作风格参考：{art_style.get('name')}（{art_style.get('medium_label') or art_style.get('medium')}）。"
+            f"模板：{str(art_style.get('prompt_template'))[:300]}。动态建议：{str(art_style.get('motion') or '')[:120]}。"
+        )
     try:
         result = call_writer(kind, "成片档", "正式分镜", prompt, pid)
         parsed = None
@@ -826,6 +838,25 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     payload["storyboard"] = [
         {**shot, "visual": complete_shot_visual(shot, payload)} for shot in (payload.get("storyboard") or [])
     ]
+    if art_style.get("prompt_template"):
+        from pipeline.art_styles import render_prompt
+
+        styled = []
+        for shot in payload["storyboard"]:
+            item = dict(shot)
+            subject = str(item.get("visual") or "")
+            text = render_prompt(art_style, subject)
+            base = str(item.get("still_prompt_extra") or "").strip()
+            item["still_prompt_base"] = base
+            item["style_name"] = str(art_style.get("name") or "")
+            item["style_prompt"] = text
+            item["style_motion"] = str(art_style.get("motion") or "")
+            item["still_prompt_extra"] = (
+                f"{base} 画风预设「{art_style.get('name')}」：{text}。负面：{art_style.get('negative') or '无'}。"
+                "画面不要出现任何文字、汉字、字母、数字、商标、logo、水印或字幕。"
+            ).strip()
+            styled.append(item)
+        payload["storyboard"] = styled
     _write(folder / "分镜.json", json.dumps(payload["storyboard"], ensure_ascii=False, indent=2))
     md = ["# 分镜", ""]
     for shot in payload["storyboard"]:
@@ -839,7 +870,16 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     _write(folder / "分镜.md", "\n".join(md))
     write_visual_bible(folder, payload, str(row.get("kind") or "promo"))
     _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
-    return _persist(row, payload, "preview", "待试看")
+    saved = _persist(row, payload, "preview", "待试看")
+    if payload.get("units"):
+        try:
+            from pipeline.units import plan_unit_routes
+
+            plan_unit_routes(pid)
+            return project_view(pid)
+        except Exception:  # noqa: BLE001
+            pass
+    return saved
 
 
 def _aligned_shots(payload: dict[str, Any], name: str = "", kind: str = "promo") -> list[dict[str, Any]]:
@@ -2431,6 +2471,36 @@ def _load_vision_files(pid: str) -> dict[str, Any] | None:
     return None
 
 
+def _waiting_info(payload: dict[str, Any]) -> tuple[str, str]:
+    """返回 (在等什么, 继续时回到哪个分台)。"""
+    job = payload.get("job") or {}
+    if not str(payload.get("script") or "").strip() and not payload.get("film_file"):
+        if not payload.get("existing_media"):
+            return ("", "writer")
+    if not payload.get("script_confirmed") and not payload.get("existing_media"):
+        if str(payload.get("script") or "").strip():
+            return ("确认剧本", "writer")
+        return ("开始与策划", "writer")
+    from pipeline.character3d import character_waiting
+
+    waiting = character_waiting(payload)
+    if waiting == "head":
+        return ("确认头部渲染图", "character")
+    if waiting == "body":
+        return ("确认全身渲染图", "character")
+    if payload.get("preview_file") and not payload.get("preview_confirmed"):
+        return ("确认预览", "storyboard")
+    if payload.get("needs_recut") or payload.get("needs_reproofread"):
+        return ("重新粗剪并再校对字幕", "timeline")
+    if payload.get("subtitles_ready") and not payload.get("proofread_done"):
+        return ("确认字幕校对", "voice")
+    if payload.get("film_file") and not payload.get("film_confirmed"):
+        return ("确认成片", "timeline")
+    if str(job.get("delivery_status") or "") == "待客户确认":
+        return ("待客户确认", "export")
+    return ("", "home")
+
+
 def all_projects(account: str | None = None) -> list[dict[str, Any]]:
     rows = []
     wanted = account if account is not None else current_account()
@@ -2439,10 +2509,13 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
         if not row:
             continue
         name = str(row.get("name") or "")
+        payload = row.get("payload") or {}
         if not _usable_name(name):
-            name = _name_from_payload(row["id"], row.get("payload") or {}, name)
+            name = _name_from_payload(row["id"], payload, name)
             row["name"] = name
-            save_project({**row, "payload": json.dumps(row["payload"], ensure_ascii=False)})
+            save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
+        job = payload.get("job") or {}
+        waiting_for, continue_station = _waiting_info(payload)
         rows.append(
             {
                 "id": row["id"],
@@ -2454,8 +2527,12 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],
                 "account": row.get("account") or "local",
-                "archived": bool((row.get("payload") or {}).get("archived")),
-                "delivery_status": str(((row.get("payload") or {}).get("job") or {}).get("delivery_status") or "制作中"),
+                "archived": bool(payload.get("archived")),
+                "delivery_status": str(job.get("delivery_status") or "制作中"),
+                "client": str(job.get("client") or ""),
+                "deadline": str(job.get("deadline") or ""),
+                "waiting_for": waiting_for,
+                "continue_station": continue_station,
             }
         )
     return rows

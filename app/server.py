@@ -25,6 +25,10 @@ from pipeline.agent import handle_message, load_chat, stop_project
 from pipeline.capabilities import scan_capabilities
 from pipeline.command import CommandAuthError, CommandDenied, command_say, command_status
 from pipeline.runtime import claim_run, release_run
+from pipeline import ad_versions as ad_lib
+from pipeline import art_styles as art_lib
+from pipeline import asset_library as lib_lib
+from pipeline import code_animation as code_lib
 from pipeline import jobs as job_lib
 from pipeline import watermarks as wm_lib
 from pipeline import workspace as ws
@@ -222,6 +226,58 @@ class VoiceIn(BaseModel):
     name: str = ""
     prompt_text: str = ""
     data: str = ""
+
+
+class AssetIn(BaseModel):
+    category: str = "material"
+    kind: str = ""
+    name: str = ""
+    value: str = ""
+    client: str = ""
+    project_id: str = ""
+    project_source: str = ""
+    tags: list[str] = []
+    note: str = ""
+    filename: str = ""
+    data: str = ""
+
+
+class AdBrandIn(BaseModel):
+    confirmed: bool | None = None
+    logo_asset_id: str | None = None
+    endcard_asset_id: str | None = None
+    cta_text: str | None = None
+    footer_text: str | None = None
+
+
+class AdVersionsIn(BaseModel):
+    durations: list[int] = [15, 30]
+    aspects: list[str] = ["16:9", "9:16", "1:1"]
+    use_brand: bool = True
+
+
+class CodeAnimIn(BaseModel):
+    engine: str = ""
+    params: dict[str, Any] = {}
+    shot_id: str = ""
+    mode: str = "draft"
+
+
+class ArtStyleIn(BaseModel):
+    id: str = ""
+    name: str = ""
+    medium: str = "handdrawn"
+    tags: list[str] = []
+    palette: dict[str, str] = {}
+    material_light: str = ""
+    prompt_template: str = ""
+    motion: str = ""
+    negative: str = ""
+    preview_data: str = ""
+
+
+class ArtStyleApplyIn(BaseModel):
+    style_id: str = ""
 
 
 class FlowIn(BaseModel):
@@ -1012,6 +1068,197 @@ async def project_shot_live_media(pid: str, shot_id: str, file: UploadFile = Fil
     finally:
         if temp.exists():
             temp.unlink()
+
+
+@app.get("/api/asset-library")
+def asset_library_list(category: str = "", kind: str = "", client: str = "", q: str = "") -> dict[str, Any]:
+    return {
+        "items": lib_lib.list_assets(category=category, kind=kind, client=client, q=q),
+        "categories": {key: value for key, value in lib_lib.CATEGORIES.items()},
+    }
+
+
+@app.post("/api/asset-library")
+def asset_library_add(body: AssetIn) -> dict[str, Any]:
+    try:
+        return lib_lib.add_asset(body.model_dump())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "资产没有保存。")) from exc
+
+
+@app.delete("/api/asset-library/{asset_id}")
+def asset_library_delete(asset_id: str) -> dict[str, Any]:
+    try:
+        return {"items": lib_lib.delete_asset(asset_id)}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "资产没有删除。")) from exc
+
+
+@app.get("/api/projects/{pid}/asset-sources")
+def asset_sources(pid: str) -> dict[str, Any]:
+    try:
+        return {"items": lib_lib.project_sources(pid)}
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.get("/api/notifications")
+def notifications_list(limit: int = 40) -> dict[str, Any]:
+    from app.db import list_notifications
+
+    items = list_notifications(limit=limit)
+    return {"items": items, "unread": sum(1 for item in items if not item.get("is_read"))}
+
+
+@app.post("/api/notifications/read-all")
+def notifications_read_all() -> dict[str, Any]:
+    from app.db import mark_notification_read
+
+    mark_notification_read(None)
+    return {"ok": True}
+
+
+@app.post("/api/notifications/{nid}/read")
+def notification_read(nid: int) -> dict[str, Any]:
+    from app.db import mark_notification_read
+
+    mark_notification_read(nid)
+    return {"ok": True}
+
+
+@app.delete("/api/notifications/{nid}")
+def notification_delete(nid: int) -> dict[str, Any]:
+    from app.db import delete_notification
+
+    delete_notification(nid)
+    return {"ok": True}
+
+
+@app.get("/api/clients")
+def clients() -> dict[str, Any]:
+    return {"groups": job_lib.client_groups()}
+
+
+@app.get("/api/projects/{pid}/ad-brand")
+def project_ad_brand(pid: str) -> dict[str, Any]:
+    try:
+        return ad_lib.brand_kit_info(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/ad-brand")
+def project_ad_brand_save(pid: str, body: AdBrandIn) -> dict[str, Any]:
+    try:
+        return ad_lib.save_brand_kit(pid, {k: v for k, v in body.model_dump().items() if v is not None})
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "品牌复用设置没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/ad-versions")
+def project_ad_versions(pid: str, body: AdVersionsIn) -> dict[str, Any]:
+    try:
+        return ad_lib.export_ad_versions(pid, body.durations, body.aspects, body.use_brand)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "广告版本没有导出。")) from exc
+
+
+@app.get("/api/code-animation/catalog")
+def code_animation_catalog() -> dict[str, Any]:
+    return {
+        "engines": code_lib.catalog(),
+        "shared_pipeline": ["草稿抽帧检查", "无头渲染", "ffmpeg 导出 MP4"],
+        "note": "只取 animation-skills 的 MIT / Apache-2.0 四套功能，不硬拷外部源码；排除 remotion 和 gsap-motion。",
+    }
+
+
+@app.get("/api/projects/{pid}/code-animation")
+def project_code_animation(pid: str) -> dict[str, Any]:
+    try:
+        return code_lib.workspace_payload(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/code-animation/spec")
+def project_code_animation_spec(pid: str, body: CodeAnimIn) -> dict[str, Any]:
+    try:
+        return code_lib.save_spec(pid, body.engine, body.params, body.shot_id)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "代码动画方案没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/code-animation/run")
+def project_code_animation_run(pid: str, body: CodeAnimIn) -> dict[str, Any]:
+    try:
+        return code_lib.run_skeleton(pid, body.engine, body.mode)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "代码动画管线没有运行。")) from exc
+
+
+@app.get("/api/art-styles")
+def art_styles_list(medium: str = "", tag: str = "", q: str = "") -> dict[str, Any]:
+    return art_lib.list_styles(medium=medium, tag=tag, q=q)
+
+
+@app.get("/api/art-styles/{style_id}")
+def art_style_detail(style_id: str) -> dict[str, Any]:
+    try:
+        return art_lib.get_style(style_id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(404, user_message(exc, "找不到这个画风预设")) from exc
+
+
+@app.post("/api/art-styles")
+def art_style_save(body: ArtStyleIn) -> dict[str, Any]:
+    from app.runtime_ctx import current_account
+
+    try:
+        return art_lib.save_custom(body.model_dump(), current_account())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "画风预设没有保存。")) from exc
+
+
+@app.delete("/api/art-styles/{style_id}")
+def art_style_delete(style_id: str) -> dict[str, Any]:
+    from app.runtime_ctx import current_account
+
+    try:
+        art_lib.delete_custom(style_id, current_account())
+        return {"ok": True}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "画风预设没有删除。")) from exc
+
+
+@app.post("/api/projects/{pid}/art-style")
+def project_apply_art_style(pid: str, body: ArtStyleApplyIn) -> dict[str, Any]:
+    try:
+        result = art_lib.apply_style(pid, body.style_id)
+        return {"art_style": result.get("art_style"), "workspace": ws.workspace_view(pid, "assets")}
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "画风预设没有套用到作品。")) from exc
+
+
+@app.post("/api/projects/{pid}/units/routes")
+def project_unit_routes(pid: str) -> dict[str, Any]:
+    from pipeline.units import plan_unit_routes
+
+    try:
+        return plan_unit_routes(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "分段镜头路线没有排好。")) from exc
 
 
 @app.post("/api/projects/{pid}/tables/export")

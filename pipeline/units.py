@@ -290,6 +290,63 @@ def _append(pid: str, action: str, reason: str, station: str = "") -> None:
     _append_schedule(pid, action, reason, station)
 
 
+def plan_unit_routes(pid: str) -> dict[str, Any]:
+    """按方案第六部分第 5 节：每一场、每一集也按镜头自动选择画面路线。"""
+    from pipeline.dispatch import assign_route
+
+    row = proj.project_view(pid)
+    payload = row.get("payload") or {}
+    work_kind = str(row.get("kind") or "promo")
+    units = payload.get("units") or []
+    if not units:
+        ensure_units(pid)
+        row = proj.project_view(pid)
+        payload = row.get("payload") or {}
+        units = payload.get("units") or []
+    route_project = {
+        "kind": work_kind,
+        "style": payload.get("style"),
+        "idea": payload.get("idea"),
+        "combo_options": payload.get("combo_options") or {},
+    }
+    result: list[dict[str, Any]] = []
+    current_index = int(payload.get("unit_index") or 0)
+    for item in units:
+        state = item.get("state") or {}
+        script = str(state.get("script") or item.get("script") or "")
+        if not script.strip() and int(item.get("index") or 0) == current_index:
+            script = str(payload.get("script") or "")
+        shots = [dict(shot) for shot in (state.get("storyboard") or [])]
+        if not shots and script.strip():
+            shots = proj._default_shots({"script": script, "idea": payload.get("idea") or ""}, work_kind)
+        planned = []
+        for index, shot in enumerate(shots, start=1):
+            shot_id = str(shot.get("id") or f"S{index:02d}")
+            decided = assign_route({**shot, "id": shot_id}, route_project)
+            planned.append(
+                {
+                    "shot_id": shot_id,
+                    "visual": str(decided.get("visual") or ""),
+                    "shot_type": str(decided.get("shot_type") or ""),
+                    "route": decided.get("route") or "",
+                    "route_reason": decided.get("route_reason") or "",
+                    "backup_route": decided.get("backup_route") or "",
+                }
+            )
+        result.append({"unit_id": item.get("id"), "label": item.get("label"), "status": item.get("status") or "未写", "shots": planned})
+    payload = dict(proj.project_view(pid).get("payload") or {})
+    payload["unit_routes"] = result
+    current_row = proj._payload(pid)
+    proj._persist(current_row, payload, current_row.get("step") or "preview", current_row.get("status") or "已排镜头路线")
+    log_op(project_id=pid, action="按分段排镜头路线", reason=f"{len(result)} 段，共 {sum(len(x['shots']) for x in result)} 个镜头", target="画面生成台")
+    return {"units": result}
+
+
+def unit_routes(pid: str) -> list[dict[str, Any]]:
+    payload = proj.project_view(pid).get("payload") or {}
+    return payload.get("unit_routes") or []
+
+
 def units_view(pid: str) -> dict[str, Any]:
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
@@ -337,6 +394,7 @@ def units_view(pid: str) -> dict[str, Any]:
         "whole_composed": bool(payload.get("whole_composed")),
         "whole_source": str(payload.get("whole_source") or ""),
         "items": rows,
+        "routes": payload.get("unit_routes") or [],
     }
 
 

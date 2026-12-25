@@ -35,6 +35,14 @@
           <input v-model.number="unitCount" type="number" min="1" max="60" style="width: 80px" />
         </label>
         <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">保存段数</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.planUnitRoutes()">按分段排镜头路线</button>
+      </div>
+      <div v-if="unitRoutes.length" style="margin-top: 8px">
+        <div v-for="unit in unitRoutes" :key="'ur-' + unit.unit_id" class="muted">
+          {{ unit.label }}：{{ unit.shots.length }} 个镜头，路线
+          <span v-if="!unit.shots.length">待写稿后自动选择</span>
+          <span v-else>{{ Array.from(new Set(unit.shots.map((s: any) => s.route))).join("、") }}</span>
+        </div>
       </div>
     </section>
     <section class="card">
@@ -129,7 +137,7 @@
         <div class="row" style="margin-top: 10px">
           <button class="secondary" @click="ws.saveScript">保存修改</button>
           <button class="secondary" @click="ws.revert">退回上一版</button>
-          <button @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">确认剧本</button>
+          <button class="confirm-pop" @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">确认剧本</button>
         </div>
       </div>
 
@@ -156,6 +164,7 @@ defineEmits<{ open: [station: string] }>();
 
 const ws = useWorkspace();
 const units = computed(() => ws.workspace.value?.units);
+const unitRoutes = computed(() => ((ws.workspace.value?.units as any)?.routes || []) as any[]);
 const unitCount = ref(1);
 watch(
   () => [units.value?.count, units.value?.unit_type],

@@ -27,11 +27,14 @@
         <div v-for="item in ws.workspace.value?.reserved || []" :key="item.id" class="muted">{{ item.name }} · {{ item.status }} · {{ item.note }}</div>
       </details>
     </section>
+    <ArtStyleLibrary v-if="styleKinds.includes(String(ws.project.value?.kind || ''))" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useWorkspace } from "../../workspace/context";
+import ArtStyleLibrary from "./ArtStyleLibrary.vue";
 
 const ws = useWorkspace();
+const styleKinds = ["anime", "graphic", "promo", "social"];
 </script>

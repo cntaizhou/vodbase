@@ -38,6 +38,7 @@
       <h2>视觉设定</h2>
       <pre class="plain">{{ ws.payload.value.visual_bible || "还没有写出视觉设定。" }}</pre>
     </section>
+    <ArtStyleLibrary />
     <section class="card">
       <h2>风格模板库</h2>
       <p class="muted">风格模板仍用原来的模板库。套用后确认点不变。</p>
@@ -51,6 +52,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import TemplatesView from "../../views/TemplatesView.vue";
 import { useWorkspace } from "../../workspace/context";
+import ArtStyleLibrary from "./ArtStyleLibrary.vue";
 
 type AssetDraft = { id: string; name: string; kind: string; desc: string; prompt: string; continuity: string };
 

@@ -134,14 +134,53 @@ def submit(pid: str, task: str, runner: Callable[[Callable[[int, str], None]], s
         try:
             message = fn(progress)
             _set(target_id, status="已完成", progress=100, message=message or "已完成", finished_at=now())
+            notify(target_id, "success", message or "已完成")
         except Exception as exc:  # noqa: BLE001
             _set(target_id, status="失败", error=str(exc)[:300], message=str(exc)[:120], finished_at=now())
+            notify(target_id, "error", str(exc)[:160] or "任务失败")
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
     with LOCK:
         line = dict(LINES[line_id])
     return _public(line)
+
+
+def notify(line_id: str, kind: str, message: str) -> None:
+    """长任务完成或失败时写一条通知，离开页面后回来还能看到。"""
+    try:
+        from app.db import add_notification
+        from pipeline import project as proj
+
+        with LOCK:
+            line = dict(LINES.get(line_id) or {})
+        if not line:
+            return
+        pid = str(line.get("project_id") or "")
+        label = str(line.get("label") or "后台任务")
+        title = ""
+        try:
+            view = proj.project_view(pid)
+            title = str(view.get("name") or pid)
+        except Exception:  # noqa: BLE001
+            title = pid
+        station_map = {
+            "previs": "previs",
+            "multilang": "voice",
+            "multilang-dub": "voice",
+            "three-showcase": "character",
+            "character-looks": "character",
+        }
+        add_notification(
+            kind=kind,
+            title=("已完成：" if kind == "success" else "失败：") + label,
+            body=f"作品「{title}」{label}：{message}",
+            target="/project/" + pid + "/studio/" + station_map.get(str(line.get("task") or ""), "home"),
+            project_id=pid,
+            account=str(line.get("account") or ""),
+        )
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def cancel(line_id: str) -> dict[str, Any]:
