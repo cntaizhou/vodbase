@@ -9,6 +9,7 @@ import TemplatesView from "./views/TemplatesView.vue";
 import StudioView from "./views/StudioView.vue";
 import MultilangView from "./views/MultilangView.vue";
 import AssetLibraryView from "./views/AssetLibraryView.vue";
+import UsageView from "./views/UsageView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -23,5 +24,6 @@ export const router = createRouter({
     { path: "/cut", component: CutView },
     { path: "/multilang", component: MultilangView },
     { path: "/assets-library", component: AssetLibraryView },
+    { path: "/usage", component: UsageView },
   ],
 });

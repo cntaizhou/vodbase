@@ -897,7 +897,32 @@ def system_status() -> dict[str, Any]:
         env_info = check_env()
     except Exception:  # noqa: BLE001
         env_info = {}
-    return {"disk": disk_status(), "cost_limit": cost_limit_value(), "env": env_info, "phase": "主工作台与分工作台"}
+    gpu = str(env_info.get("gpu") or "")
+    gpu_detail = str(env_info.get("gpu_detail") or "")
+    if "正在用" in gpu:
+        gpu_in_use: bool | None = True
+    elif "没有在用" in gpu:
+        gpu_in_use = False
+    else:
+        gpu_in_use = None
+    if "未检测到" in gpu_detail:
+        gpu_in_use = None
+    return {
+        "disk": disk_status(),
+        "cost_limit": cost_limit_value(),
+        "env": env_info,
+        "local_url": f"http://{HOST}:{PORT}",
+        "gpu_in_use": gpu_in_use,
+        "gpu_detail": gpu_detail,
+        "phase": "主工作台与分工作台",
+    }
+
+
+@app.get("/api/usage")
+def usage_view(project_id: str = "") -> dict[str, Any]:
+    from pipeline.usage import usage_summary
+
+    return usage_summary(project_id.strip() or None)
 
 
 @app.get("/api/projects/{pid}/previs")

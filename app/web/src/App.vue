@@ -6,8 +6,14 @@
         <div class="muted">{{ t("phase") }}</div>
       </div>
       <div class="row">
+        <span v-if="status" class="status-pill" :title="status.local_url || ''">
+          本机地址 {{ status.local_url || "127.0.0.1" }}
+        </span>
         <span v-if="status" class="status-pill" :class="status.env?.ready ? 'ok' : 'wait'">
           环境{{ status.env?.ready ? "就绪" : "待补齐" }}
+        </span>
+        <span v-if="status" class="status-pill" :class="gpuPillClass" :title="status.gpu_detail || ''">
+          {{ gpuText }}
         </span>
         <span v-if="status" class="status-pill">
           磁盘剩余 <NumberFlow :value="status.disk?.free_mb ?? 0" :format="{ maximumFractionDigits: 0 }" /> MB
@@ -19,6 +25,7 @@
       <nav class="row">
         <router-link to="/">{{ t("nav.workbench") }}</router-link>
         <router-link to="/assets-library">资产库</router-link>
+        <router-link to="/usage">用量与费用</router-link>
         <router-link to="/templates">{{ t("nav.templates") }}</router-link>
         <router-link to="/models">{{ t("nav.models") }}</router-link>
         <router-link to="/settings">{{ t("nav.settings") }}</router-link>
@@ -55,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Toaster, toast } from "vue-sonner";
 import "vue-sonner/style.css";
@@ -64,9 +71,12 @@ import { api } from "./api/client";
 import { isEnglish, setLanguage, t } from "./i18n";
 
 type Status = {
-  env?: { ready?: boolean };
+  env?: { ready?: boolean; gpu?: string; gpu_detail?: string };
   disk?: { free_mb?: number };
   cost_limit?: number | null;
+  local_url?: string;
+  gpu_in_use?: boolean | null;
+  gpu_detail?: string;
 };
 type NotificationItem = {
   id: number;
@@ -85,6 +95,13 @@ const notifications = ref<NotificationItem[]>([]);
 const unread = ref(0);
 const panelOpen = ref(false);
 const seen = ref<number>(0);
+const gpuText = computed(() => {
+  if (!status.value) return "";
+  if (status.value.gpu_in_use === true) return "显卡正在用";
+  if (status.value.gpu_in_use === false) return "显卡没有在用";
+  return "未检测到显卡";
+});
+const gpuPillClass = computed(() => (status.value?.gpu_in_use === true ? "ok" : ""));
 let timer: number | undefined;
 let notifyTimer: number | undefined;
 

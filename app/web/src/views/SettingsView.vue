@@ -40,6 +40,13 @@
       <p class="muted">{{ message }}</p>
     </section>
     <section class="card">
+      <h2>用量与费用</h2>
+      <p class="muted">按项目查看调用次数、成功与失败、耗时和费用估算。价格待核对的模型只记次数；界面不显示完整密钥。</p>
+      <div class="row" style="margin-top: 8px">
+        <router-link class="btn secondary" to="/usage">查看用量与费用</router-link>
+      </div>
+    </section>
+    <section class="card">
       <h2>环境检查</h2>
       <p class="muted">本机检查 Node、Python、FFmpeg、Git 和显卡。不会读取或写入密钥。</p>
       <div class="row" style="margin-top: 8px">

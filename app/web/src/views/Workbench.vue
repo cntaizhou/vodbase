@@ -23,6 +23,7 @@
         <button class="secondary" @click="goKind('social')">{{ t("workbench.social") }}</button>
         <button class="secondary" @click="router.push('/templates')">{{ t("workbench.templates") }}</button>
         <button class="secondary" @click="router.push('/assets-library')">资产库</button>
+        <button class="secondary" @click="router.push('/usage')">用量与费用</button>
         <button class="secondary" @click="router.push('/cut')">{{ t("workbench.cut") }}</button>
         <button class="secondary" @click="router.push('/multilang')">{{ t("workbench.multilang") }}</button>
       </div>
