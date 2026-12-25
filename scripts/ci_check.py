@@ -113,6 +113,14 @@ def main() -> int:
     check("AI 生视频模块与三家服务商适配存在", all(t in video_src for t in ("unicom", "volcengine", "vidu", "generate_shot_video_clip")))
     check("单镜头可强制指定生视频路线", "force_route" in dispatch_src and "force_route" in project_src and "generate_shot_video" in project_src)
 
+    auth_src = read("app/auth.py")
+    login_src = read("app/web/src/views/LoginView.vue")
+    router_src = read("app/web/src/router.ts")
+    check("本机登录与会话模块存在", all(t in auth_src for t in ("pbkdf2_hmac", "init_auth", "create_first_admin", "lookup_session")))
+    check("接口登录中间件与账号路由已注册", "auth_middleware" in server_src and "/api/auth/me" in server_src and "/api/accounts" in server_src)
+    check("前端登录页与路由守卫存在", login_src.count("<template>") == 1 and "/login" in router_src and "authKnown" in router_src)
+    check("管理员专属接口有权限校验", "def _require_admin" in server_src and server_src.count("_require_admin(request)") >= 10)
+
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
         path = ROOT / rel

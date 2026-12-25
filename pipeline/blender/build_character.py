@@ -2526,9 +2526,18 @@ def main() -> None:
         apply_pose_for_check(1)
     blend_path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), compress=True)
+    glb_path = blend_path.with_suffix(".glb")
+    glb_error = ""
+    try:
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.export_scene.gltf(filepath=str(glb_path), export_format="GLB", use_selection=False)
+    except Exception as exc:  # noqa: BLE001
+        glb_error = str(exc)[:160]
     result = {
         "ok": True,
         "blend": str(blend_path),
+        "glb": str(glb_path) if glb_path.is_file() else "",
+        "glb_error": glb_error,
         "bones": len(arm.data.bones),
         "meshes": len([obj for obj in bpy.data.objects if obj.type == "MESH"]),
         "actions": len(bpy.data.actions),

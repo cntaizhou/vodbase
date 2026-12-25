@@ -1,8 +1,15 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+let authKnown: boolean | null = null;
+
+export function setAuthKnown(value: boolean | null) {
+  authKnown = value;
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: "/login", component: () => import("./views/LoginView.vue") },
     { path: "/", component: () => import("./views/Workbench.vue") },
     { path: "/create", component: () => import("./views/CreateView.vue") },
     { path: "/templates", component: () => import("./views/TemplatesView.vue") },
@@ -17,4 +24,23 @@ export const router = createRouter({
     { path: "/ops", component: () => import("./views/OpsView.vue") },
     { path: "/notifications", component: () => import("./views/NotificationsView.vue") },
   ],
+});
+
+router.beforeEach(async (to) => {
+  if (authKnown === null) {
+    try {
+      const res = await fetch("/api/auth/me");
+      const data = await res.json();
+      authKnown = Boolean(data.authenticated);
+    } catch {
+      authKnown = false;
+    }
+  }
+  if (to.path === "/login") {
+    return authKnown ? "/" : true;
+  }
+  if (!authKnown) {
+    return { path: "/login", query: to.fullPath && to.fullPath !== "/" ? { next: to.fullPath } : {} };
+  }
+  return true;
 });

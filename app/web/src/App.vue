@@ -1,6 +1,6 @@
 <template>
   <div class="app-shell">
-    <header class="topbar-shell">
+    <header class="topbar-shell" v-if="!onLogin">
       <div class="topbar-inner">
         <router-link to="/" class="brand-wrap">
           <span class="brand-seal">千</span>
@@ -15,15 +15,17 @@
           <router-link to="/usage" active-class="active">{{ t("nav.usage") }}</router-link>
           <router-link to="/ops" active-class="active">{{ t("nav.ops") }}</router-link>
           <router-link to="/templates" active-class="active">{{ t("nav.templates") }}</router-link>
-          <router-link to="/models" active-class="active">{{ t("nav.models") }}</router-link>
-          <router-link to="/settings#postiz">{{ t("nav.publish") }}</router-link>
+          <router-link v-if="isAdmin" to="/models" active-class="active">{{ t("nav.models") }}</router-link>
+          <router-link v-if="isAdmin" to="/settings#postiz">{{ t("nav.publish") }}</router-link>
           <router-link to="/settings" active-class="active">{{ t("nav.settings") }}</router-link>
         </nav>
         <div class="top-actions">
+          <t-tag v-if="me" variant="light" theme="default" class="status-pill" :title="me.username">{{ me.username }} · {{ roleLabel }}</t-tag>
           <t-button variant="outline" class="bell" @click="panelOpen = !panelOpen">
             {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>
           </t-button>
           <t-button variant="outline" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</t-button>
+          <t-button v-if="me" variant="outline" @click="logout">{{ t("auth.logout") }}</t-button>
         </div>
       </div>
       <div class="status-bar">
@@ -75,7 +77,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import NumberFlow from "@number-flow/vue";
 import { api } from "./api/client";
 import { isEnglish, setLanguage, t } from "./i18n";
@@ -102,7 +104,13 @@ type NotificationItem = {
   created_at: string;
 };
 
+type Me = { id: string; username: string; role: string };
 const router = useRouter();
+const route = useRoute();
+const onLogin = computed(() => route.path === "/login");
+const me = ref<Me | null>(null);
+const isAdmin = computed(() => me.value?.role === "admin");
+const roleLabel = computed(() => (isAdmin.value ? t("auth.roleAdmin") : t("auth.roleUser")));
 const status = ref<Status | null>(null);
 const notifications = ref<NotificationItem[]>([]);
 const unread = ref(0);
@@ -163,8 +171,30 @@ async function toggleLang() {
   await api("/api/settings", { method: "POST", body: JSON.stringify({ language: next }) });
 }
 
+async function logout() {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch {
+    /* 退出登录失败时仍然回到登录页 */
+  }
+  window.location.assign("/login");
+}
+
 onMounted(async () => {
-  const data = await api<{ language?: string }>("/api/settings");
+  let authData: { authenticated?: boolean; account?: Me } = {};
+  try {
+    authData = await api<{ authenticated?: boolean; account?: Me }>("/api/auth/me");
+  } catch {
+    return;
+  }
+  if (!authData.authenticated) return;
+  me.value = authData.account || null;
+  let data: { language?: string } = {};
+  try {
+    data = await api<{ language?: string }>("/api/settings");
+  } catch {
+    /* 设置读取失败不挡页面 */
+  }
   setLanguage(data.language || "zh-CN");
   await Promise.all([loadStatus(), loadNotifications(false)]);
   timer = window.setInterval(() => {

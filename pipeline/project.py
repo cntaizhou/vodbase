@@ -2492,6 +2492,11 @@ def project_view(pid: str) -> dict[str, Any]:
     body_rel = character.get("body_front") or ""
     if body_rel and (folder / body_rel).exists():
         data["files"]["character_body"] = f"{media}/{body_rel}?t={stamp}"
+    model_rel = str(character.get("model_file") or "")
+    if not model_rel and (folder / "角色" / "角色.glb").is_file():
+        model_rel = "角色/角色.glb"
+    if model_rel and (folder / model_rel).exists():
+        data["files"]["character_model"] = f"{media}/{model_rel}?t={stamp}"
     data["character_renders"] = []
     for rel in character.get("renders") or []:
         if rel and (folder / rel).exists():

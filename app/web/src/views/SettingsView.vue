@@ -8,17 +8,18 @@
     </div>
     <nav class="anchor-nav" :aria-label="t('settings.nav')">
       <a href="#basic">{{ t("settings.basicTitle") }}</a>
-      <a href="#postiz">{{ t("postiz.settingsTitle") }}</a>
+      <a v-if="isAdmin" href="#accounts">{{ t("auth.accountsTitle") }}</a>
+      <a v-if="isAdmin" href="#postiz">{{ t("postiz.settingsTitle") }}</a>
       <a href="#env">{{ t("settings.envTitle") }}</a>
-      <a href="#backup">{{ t("settings.backupTitle") }}</a>
+      <a v-if="isAdmin" href="#backup">{{ t("settings.backupTitle") }}</a>
       <a href="#fonts">{{ t("settings.fontsTitle") }}</a>
       <a href="#wm">{{ t("settings.wmTitle") }}</a>
       <a href="#agent">{{ t("settings.agentTitle") }}</a>
-      <a href="#service">{{ t("settings.serviceTitle") }}</a>
-      <a href="#disk">{{ t("settings.diskTitle") }}</a>
+      <a v-if="isAdmin" href="#service">{{ t("settings.serviceTitle") }}</a>
+      <a v-if="isAdmin" href="#disk">{{ t("settings.diskTitle") }}</a>
       <a href="#habits">{{ t("settings.habitsTitle") }}</a>
     </nav>
-    <section class="card" id="postiz">
+    <section class="card" id="postiz" v-if="isAdmin">
       <h2>{{ t("postiz.settingsTitle") }}</h2>
       <p class="muted">{{ t("postiz.settingsHint") }}</p>
       <div v-if="postizStatus" class="banner">
@@ -115,6 +116,55 @@
       </div>
       <p class="muted">{{ message }}</p>
     </section>
+    <section class="card" id="accounts" v-if="isAdmin">
+      <h2>{{ t("auth.accountsTitle") }}</h2>
+      <p class="muted">{{ t("auth.accountsHint") }}</p>
+      <div class="row" style="margin-bottom: 8px; align-items: flex-end">
+        <div>
+          <label>{{ t("auth.username") }}</label>
+          <t-input v-model="newAccount.username" :placeholder="t('auth.usernamePh')" style="width: 170px" />
+        </div>
+        <div>
+          <label>{{ t("auth.password") }}</label>
+          <t-input v-model="newAccount.password" type="password" :placeholder="t('auth.passwordPh')" style="width: 170px" />
+        </div>
+        <div>
+          <label>{{ t("auth.role") }}</label>
+          <t-select v-model="newAccount.role" style="width: 140px">
+            <t-option value="user">{{ t("auth.roleUser") }}</t-option>
+            <t-option value="admin">{{ t("auth.roleAdmin") }}</t-option>
+          </t-select>
+        </div>
+        <t-button :disabled="accountBusy || !newAccount.username.trim() || newAccount.password.length < 4" @click="addAccount">{{ t("auth.accountsAdd") }}</t-button>
+      </div>
+      <p v-if="accountMessage" class="muted">{{ accountMessage }}</p>
+      <p v-if="!accounts.length" class="muted">{{ t("auth.accountsEmpty") }}</p>
+      <div v-for="item in accounts" :key="'acc-' + item.id" class="list-row">
+        <div class="list-row-main">
+          <strong>{{ item.username }} <span class="status-pill" :class="item.disabled ? '' : 'ok'">{{ item.role === "admin" ? t("auth.roleAdmin") : t("auth.roleUser") }}</span></strong>
+          <span class="muted">{{ t("auth.status") }}: {{ item.disabled ? t("auth.disabled") : t("auth.enabled") }} · {{ t("auth.createdAt") }}: {{ item.created_at }}</span>
+        </div>
+        <div class="list-row-actions">
+          <t-button variant="outline" size="small" :disabled="accountBusy" @click="openReset(item)">{{ t("auth.resetPwd") }}</t-button>
+          <t-button variant="outline" size="small" :disabled="accountBusy" @click="toggleAccount(item)">{{ item.disabled ? t("auth.enable") : t("auth.disable") }}</t-button>
+        </div>
+      </div>
+    </section>
+    <section class="card" id="mypassword">
+      <h2>{{ t("auth.changeTitle") }}</h2>
+      <div class="row" style="align-items: flex-end">
+        <div>
+          <label>{{ t("auth.oldPassword") }}</label>
+          <t-input v-model="pwdForm.old" type="password" style="width: 200px" />
+        </div>
+        <div>
+          <label>{{ t("auth.newPassword") }}</label>
+          <t-input v-model="pwdForm.new" type="password" :placeholder="t('auth.passwordPh')" style="width: 200px" />
+        </div>
+        <t-button :disabled="pwdBusy || !pwdForm.old || pwdForm.new.length < 4" @click="changePassword">{{ t("auth.changeBtn") }}</t-button>
+      </div>
+      <p v-if="pwdMessage" class="muted">{{ pwdMessage }}</p>
+    </section>
     <section class="card" id="usage">
       <h2>{{ t("settings.usageTitle") }}</h2>
       <p class="muted">{{ t("settings.usageHint") }}</p>
@@ -150,7 +200,7 @@
         <p>{{ t("settings.envGpu") }}: {{ envResult.gpu }}<span v-if="envResult.gpu_detail"> · {{ envResult.gpu_detail }}</span></p>
       </div>
     </section>
-    <section class="card" id="backup">
+    <section class="card" id="backup" v-if="isAdmin">
       <h2>{{ t("settings.backupTitle") }}</h2>
       <p class="muted">{{ t("settings.backupHint") }}</p>
       <div class="row" style="margin-top: 8px">
@@ -231,7 +281,7 @@
       </div>
       <p class="muted">{{ keyMessage }}</p>
     </section>
-    <section class="card" id="service">
+    <section class="card" id="service" v-if="isAdmin">
       <h2>{{ t("settings.serviceTitle") }}</h2>
       <p class="muted">{{ t("settings.serviceHint") }}</p>
       <div class="row" style="margin-top: 8px">
@@ -240,7 +290,7 @@
       </div>
       <p class="muted">{{ serviceMessage }}</p>
     </section>
-    <section class="card" id="disk">
+    <section class="card" id="disk" v-if="isAdmin">
       <h2>{{ t("settings.diskTitle") }}</h2>
       <p>{{ t("settings.diskFree", { n: diskFree }) }}</p>
       <p class="muted">{{ diskSuggest }}</p>
@@ -262,11 +312,21 @@
         </div>
       </div>
     </section>
+      <t-dialog
+      v-model:visible="resetOpen"
+      :header="t('auth.resetPwdTitle', { name: resetTarget?.username || '' })"
+      :confirm-btn="{ content: t('common.save'), theme: 'primary' }"
+      :cancel-btn="{ content: t('common.cancel'), theme: 'default', variant: 'outline' }"
+      @confirm="submitReset"
+    >
+      <label>{{ t("auth.newPassword") }}</label>
+      <t-input v-model="resetInput" type="password" :placeholder="t('auth.resetPwdPh')" />
+    </t-dialog>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api/client";
 import { setLanguage, t } from "../i18n";
@@ -314,6 +374,18 @@ const diskSuggest = ref("");
 const cleanupMessage = ref("");
 const serviceBusy = ref(false);
 const serviceMessage = ref("");
+const isAdmin = ref(false);
+type AccountItem = { id: string; username: string; role: string; disabled: boolean; created_at: string };
+const accounts = ref<AccountItem[]>([]);
+const accountBusy = ref(false);
+const accountMessage = ref("");
+const newAccount = reactive({ username: "", password: "", role: "user" });
+const pwdForm = reactive({ old: "", new: "" });
+const pwdBusy = ref(false);
+const pwdMessage = ref("");
+const resetTarget = ref<AccountItem | null>(null);
+const resetOpen = ref(false);
+const resetInput = ref("");
 const postizStatus = ref<{
   installed?: boolean;
   running?: boolean;
@@ -540,11 +612,13 @@ async function removeWatermark(id: string) {
 }
 
 onMounted(async () => {
+  await loadMe();
   await loadSettings();
   await loadWatermarks();
-  await loadBackups();
   await loadFonts();
-  await loadPostiz();
+  if (isAdmin.value) {
+    await Promise.all([loadBackups(), loadPostiz(), loadAccounts()]);
+  }
   habits.value = await api("/api/habits");
   void scrollToHash();
 });
@@ -570,6 +644,100 @@ async function saveHabit(item: { id: number; note: string }) {
 async function removeHabit(id: number) {
   await api("/api/habits/" + id, { method: "DELETE" });
   habits.value = await api("/api/habits");
+}
+
+async function loadMe() {
+  try {
+    const data = await api<{ authenticated?: boolean; account?: { role?: string } }>("/api/auth/me");
+    isAdmin.value = data.account?.role === "admin";
+  } catch {
+    isAdmin.value = false;
+  }
+}
+
+async function loadAccounts() {
+  if (!isAdmin.value) return;
+  try {
+    const data = await api<{ items: AccountItem[] }>("/api/accounts");
+    accounts.value = data.items || [];
+  } catch {
+    accounts.value = [];
+  }
+}
+
+async function addAccount() {
+  accountBusy.value = true;
+  accountMessage.value = "";
+  try {
+    const data = await api<{ items: AccountItem[] }>("/api/accounts", {
+      method: "POST",
+      body: JSON.stringify(newAccount),
+    });
+    accounts.value = data.items || [];
+    newAccount.username = "";
+    newAccount.password = "";
+    accountMessage.value = t("auth.accountCreated");
+  } catch (err) {
+    accountMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    accountBusy.value = false;
+  }
+}
+
+async function toggleAccount(item: AccountItem) {
+  accountBusy.value = true;
+  accountMessage.value = "";
+  try {
+    const data = await api<{ items: AccountItem[] }>(`/api/accounts/${encodeURIComponent(item.id)}/disable`, {
+      method: "POST",
+      body: JSON.stringify({ disabled: !item.disabled }),
+    });
+    accounts.value = data.items || [];
+    accountMessage.value = t("auth.accountUpdated");
+  } catch (err) {
+    accountMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    accountBusy.value = false;
+  }
+}
+
+function openReset(item: AccountItem) {
+  resetTarget.value = item;
+  resetInput.value = "";
+  resetOpen.value = true;
+}
+
+async function submitReset() {
+  if (!resetTarget.value || resetInput.value.length < 4) return;
+  try {
+    await api(`/api/accounts/${encodeURIComponent(resetTarget.value.id)}/password`, {
+      method: "POST",
+      body: JSON.stringify({ password: resetInput.value }),
+    });
+    accountMessage.value = t("auth.passwordReset");
+    resetOpen.value = false;
+    await loadAccounts();
+  } catch (err) {
+    accountMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  }
+}
+
+async function changePassword() {
+  pwdBusy.value = true;
+  pwdMessage.value = "";
+  try {
+    await api("/api/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ old_password: pwdForm.old, new_password: pwdForm.new }),
+    });
+    pwdForm.old = "";
+    pwdForm.new = "";
+    pwdMessage.value = t("auth.changed");
+  } catch (err) {
+    pwdMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    pwdBusy.value = false;
+  }
 }
 
 async function save() {

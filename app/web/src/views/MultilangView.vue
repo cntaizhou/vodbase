@@ -15,7 +15,10 @@
           <strong>{{ item.name }}</strong>
           <div class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.updated_at }}</div>
         </div>
-        <router-link class="btn" :to="'/project/' + item.id + '/studio/voice'">{{ t("multi.open") }}</router-link>
+        <div class="row">
+          <router-link class="btn" :to="'/project/' + item.id + '/studio/export?focus=lang'">{{ t("multi.open") }}</router-link>
+          <router-link class="btn secondary" :to="'/project/' + item.id + '/studio/voice'">{{ t("station.voice") }}</router-link>
+        </div>
       </div>
     </section>
   </main>

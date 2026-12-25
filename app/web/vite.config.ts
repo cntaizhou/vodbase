@@ -13,12 +13,15 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes("node_modules/tdesign-vue-next") || id.includes("node_modules/tdesign-icons-vue-next")) {
             return "vendor-tdesign";
+          }
+          if (id.includes("node_modules/@google/model-viewer") || id.includes("node_modules/three/")) {
+            return "vendor-model3d";
           }
           if (id.includes("node_modules/@vue-flow") || id.includes("node_modules/@tanstack") || id.includes("node_modules/embla-carousel")) {
             return "vendor-flow";

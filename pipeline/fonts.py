@@ -104,6 +104,7 @@ LOCAL_FAMILIES: list[dict[str, Any]] = [
         "license": "可商用（本机安装使用，字体文件不随千幕软件再分发）",
         "source": "https://www.alibabafonts.com/#/font",
         "match": ("puhuiti", "alibabapuhui"),
+        "css_family": "Alibaba PuHuiTi 2.0",
         "note": "本机已安装时界面和导出可以改用；不放进 assets/fonts/，不提交 Git，不随安装包分发。",
     },
     {
@@ -112,6 +113,7 @@ LOCAL_FAMILIES: list[dict[str, Any]] = [
         "license": "可商用（本机安装使用，字体文件不随千幕软件再分发）",
         "source": "https://hyperos.mi.com/font/",
         "match": ("misans", "misansvf"),
+        "css_family": "MiSans",
         "note": "本机已安装时界面和导出可以改用；不放进 assets/fonts/，不提交 Git，不随安装包分发。",
     },
     {
@@ -120,6 +122,7 @@ LOCAL_FAMILIES: list[dict[str, Any]] = [
         "license": "可商用（本机安装使用，字体文件不随千幕软件再分发）",
         "source": "https://www.coloros.com/brand/font",
         "match": ("opposans",),
+        "css_family": "OPPO Sans",
         "note": "本机已安装时界面和导出可以改用；不放进 assets/fonts/，不提交 Git，不随安装包分发。",
     },
 ]
@@ -192,6 +195,44 @@ def local_font_path(family_id: str) -> Path | None:
     return None
 
 
+LOCAL_BY_ID = {item["id"]: item for item in LOCAL_FAMILIES}
+LOCAL_PURPOSE_ORDER: dict[str, tuple[str, ...]] = {
+    "body": ("misans", "alibaba-puhuiti", "oppo-sans"),
+    "caption": ("misans", "alibaba-puhuiti", "oppo-sans"),
+    "subtitle": ("misans", "alibaba-puhuiti", "oppo-sans"),
+    "ui": ("misans", "alibaba-puhuiti", "oppo-sans"),
+    "default": ("misans", "alibaba-puhuiti", "oppo-sans"),
+    "watermark": ("misans", "alibaba-puhuiti", "oppo-sans"),
+    "title": ("alibaba-puhuiti", "misans", "oppo-sans"),
+    "video_title": ("alibaba-puhuiti", "oppo-sans", "misans"),
+    "ad_title": ("alibaba-puhuiti", "oppo-sans", "misans"),
+    "text_motion": ("alibaba-puhuiti", "oppo-sans", "misans"),
+    "poster_display_title": ("alibaba-puhuiti", "oppo-sans", "misans"),
+    "poster_title": ("alibaba-puhuiti", "oppo-sans", "misans"),
+}
+
+
+def local_family_for(purpose: str = "body", text: str = "", kind: str = "") -> str:
+    """本机已装三套字体时按用途优先用本机字体；纯英文数字仍用自带 Inter。"""
+    if text and not has_cjk(text) and has_latin(text):
+        return ""
+    resolved = purpose_for(kind, purpose)
+    for family_id in LOCAL_PURPOSE_ORDER.get(resolved, ("misans", "alibaba-puhuiti", "oppo-sans")):
+        if local_font_path(family_id):
+            return family_id
+    return ""
+
+
+def local_css_family_for(path: Path | None) -> str:
+    if not path:
+        return ""
+    name = re.sub(r"[\s_\-]", "", Path(path).name.lower())
+    for spec in LOCAL_FAMILIES:
+        if any(key in name for key in spec["match"]):
+            return str(spec.get("css_family") or "")
+    return ""
+
+
 def _font_path(family_id: str, bold: bool = False) -> Path | None:
     item = BY_ID.get(family_id)
     if not item:
@@ -249,6 +290,11 @@ def family_for(purpose: str = "body", text: str = "", kind: str = "") -> str:
 
 
 def font_path(purpose: str = "body", bold: bool = False, text: str = "", kind: str = "") -> Path:
+    local_id = local_family_for(purpose, text=text, kind=kind)
+    if local_id:
+        local_file = local_font_path(local_id)
+        if local_file:
+            return local_file
     family_id = family_for(purpose, text=text, kind=kind)
     path = _font_path(family_id, bold=bold)
     if path:
@@ -261,7 +307,10 @@ def font_path(purpose: str = "body", bold: bool = False, text: str = "", kind: s
     raise FileNotFoundError("缺少自带字体，请检查 assets/fonts/")
 
 
-def font_family_css(purpose: str = "body") -> str:
+def font_family_css(purpose: str = "body", text: str = "", kind: str = "") -> str:
+    local_id = local_family_for(purpose, text=text, kind=kind)
+    if local_id and LOCAL_BY_ID.get(local_id):
+        return str(LOCAL_BY_ID[local_id].get("css_family") or "")
     family_id = family_for(purpose)
     return str(BY_ID[family_id]["css_family"])
 
@@ -291,10 +340,12 @@ def register_payload() -> dict[str, Any]:
                 "notice_text": notice_path.read_text(encoding="utf-8", errors="ignore") if notice_path.is_file() else "",
             }
         )
+    active_local = {purpose: local_family_for(purpose) for purpose in ("body", "video_title", "poster_display_title", "caption")}
     return {
         "items": items,
         "local_only": list(LOCAL_ONLY_NAMES),
         "local_only_status": local_font_status(),
+        "active_local": {key: (LOCAL_BY_ID.get(value) or {}).get("name", "") if value else "" for key, value in active_local.items()},
         "note": "自带 6 套字体均为 SIL Open Font License 1.1，可商用、可随软件分发，字体本身不能单独出售；每套附带自己的版权声明和许可证全文。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，不放进项目；检测到本机已安装时可以在界面和导出中使用。",
     }
 

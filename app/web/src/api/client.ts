@@ -12,6 +12,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+      window.location.assign("/login");
+    }
     const detail = data && (data.detail || data.message);
     const text = Array.isArray(detail) ? t("error.incomplete") : translateError(String(detail || ""));
     throw new Error(text || t("error.requestFailed"));

@@ -88,6 +88,25 @@
       </div>
     </section>
 
+    <section class="card" id="lang">
+      <h2>{{ t("exp.langTitle") }}</h2>
+      <p class="muted">{{ t("exp.langHint") }}</p>
+      <p v-if="!ws.payload.value.subtitles_ready" class="muted">{{ t("exp.langNeedSubtitles") }}</p>
+      <div class="row" style="margin-bottom: 8px">
+        <label v-for="(name, code) in langOptions" :key="'lg-' + code" class="field-check">
+          <input type="checkbox" style="width: auto" :checked="langPicked.includes(String(code))" @change="toggleLang(String(code))" />
+          <span>{{ name }}（{{ code }}）</span>
+        </label>
+      </div>
+      <div class="row">
+        <t-button :disabled="langBusy || !langPicked.length || !ws.payload.value.subtitles_ready" @click="translateLangs">{{ langBusy ? t("common.loading") : t("exp.langBtn") }}</t-button>
+        <router-link class="btn secondary" :to="`/project/${ws.projectId.value}/studio/voice`">{{ t("exp.langOpenVoice") }}</router-link>
+      </div>
+      <p v-if="langNote" class="muted">{{ langNote }}</p>
+      <p v-if="savedLangList.length" class="muted">{{ t("exp.langSaved", { list: savedLangList.join("、") }) }}</p>
+      <p v-else class="muted">{{ t("exp.langNone") }}</p>
+    </section>
+
     <section class="card">
       <h2>{{ t("exp.promoClipsTitle") }}</h2>
       <p class="muted">{{ t("exp.promoClipsHint") }}</p>
@@ -395,6 +414,11 @@ const promoStartShot = ref("");
 const promoEndShot = ref("");
 const promoBusy = ref(false);
 const promoNote = ref("");
+const langOptions = ref<Record<string, string>>({});
+const langPicked = ref<string[]>([]);
+const langBusy = ref(false);
+const langNote = ref("");
+const savedLangList = computed(() => Object.values((ws.payload.value.multilang || {}) as Record<string, any>).map((item: any) => `${item?.name || item?.code || ""}(${item?.code || ""})`));
 const assetOptions = ref<{ id: string; name: string; kind: string }[]>([]);
 const brandKit = reactive({ logo_asset_id: "", endcard_asset_id: "", cta_text: "", footer_text: "", confirmed: false });
 const adDurations = ref<number[]>([15, 30]);
@@ -728,6 +752,24 @@ async function doExportPlatforms() {
   }
 }
 
+function toggleLang(code: string) {
+  langPicked.value = langPicked.value.includes(code) ? langPicked.value.filter((item) => item !== code) : [...langPicked.value, code];
+}
+
+async function translateLangs() {
+  langBusy.value = true;
+  langNote.value = "";
+  try {
+    await ws.translateSubtitles(langPicked.value);
+    langNote.value = t("exp.langDone");
+    await ws.loadWorkspace("export");
+  } catch (err) {
+    langNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    langBusy.value = false;
+  }
+}
+
 async function loadPromo() {
   try {
     const data = await api<typeof promo.value>(`/api/projects/${ws.projectId.value}/promo-clips`);
@@ -791,13 +833,17 @@ watch(
 
 onMounted(async () => {
   try {
-    const options = await api<{ platforms: string[] }>("/api/workspace/options");
+    const options = await api<{ platforms: string[]; languages?: Record<string, string> }>("/api/workspace/options");
     if (options.platforms?.length) platforms.value = options.platforms;
+    if (options.languages) langOptions.value = options.languages;
   } catch {
     /* 使用默认规格 */
   }
   platformPicked.value = [...(ws.payload.value.platform_wanted || [])];
   if (!platformPicked.value.length) platformPicked.value = [...platforms.value];
   await Promise.all([loadJob(), loadQuote(), loadWatermarks(), loadAssetOptions(), loadPromo()]);
+  if (String(route.query.focus || "") === "lang") {
+    setTimeout(() => document.getElementById("lang")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  }
 });
 </script>

@@ -303,7 +303,7 @@ def burn_captions(src: Path, dest: Path, srt: Path, style_name: str = "") -> Non
         font = font_lib.font_path(caption_purpose, bold=False, kind="drama" if caption_purpose == "literary_subtitle" else "")
     except FileNotFoundError:
         font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
-    font_family_name = font_lib.BY_ID[font_lib.family_for(caption_purpose)].get("css_family") or "Source Han Sans CN"
+    font_family_name = font_lib.local_css_family_for(font) or font_lib.BY_ID[font_lib.family_for(caption_purpose)].get("css_family") or "Source Han Sans CN"
     if "Source Han Sans" in font_family_name:
         font_family_name = "Source Han Sans CN"
     width, height = _video_wh(src)

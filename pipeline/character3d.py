@@ -480,6 +480,7 @@ def prepare_characters(pid: str, payload: dict[str, Any], kind: str, look_path: 
                 "mode": "3d",
                 "look_info": look_info,
                 "blend_file": _rel(pid, blend_path),
+                "model_file": _rel(pid, char_dir / "角色.glb") if (char_dir / "角色.glb").is_file() else "",
                 "head_ready": True,
                 "head_confirmed": bool(info.get("head_confirmed")),
                 "body_ready": False,
@@ -546,6 +547,7 @@ def confirm_head(pid: str, payload: dict[str, Any]) -> dict[str, Any]:
                 "body_confirmed": False,
                 "body_front": "角色/全身-正面.png",
                 "renders": renders,
+                "model_file": _rel(pid, char_dir / "角色.glb") if (char_dir / "角色.glb").is_file() else info.get("model_file") or "",
                 "rig_check": rig,
                 "build": {
                     "bones": built.get("bones"),

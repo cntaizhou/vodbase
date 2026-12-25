@@ -6,17 +6,18 @@ from typing import Any
 
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app import auth
 from app.agent_keys import ensure_account_key, public_key_info, regenerate_account_key
 from app.db import delete_habit, init_db, list_habits, list_ops, save_habit
 from app.disk import cleanup_temp, disk_status, guard_3d_generation
 from app.envcheck import check_env
 from app.errors import user_message
 from app.paths import FONTS, OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
-from app.runtime_ctx import current_account
+from app.runtime_ctx import bind_call, current_account, reset_call
 from app.toolpath import ensure_tool_path
 from models.client import check_unicom_text, check_unicom_video, list_unicom_models
 from models.store import load_settings, public_config, save_local, load_local, save_settings, write_example
@@ -43,6 +44,74 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class AuthIn(BaseModel):
+    username: str = ""
+    password: str = ""
+
+
+class PasswordIn(BaseModel):
+    old_password: str = ""
+    new_password: str = ""
+
+
+class AccountIn(BaseModel):
+    username: str = ""
+    password: str = ""
+    role: str = "user"
+
+
+class ResetPasswordIn(BaseModel):
+    password: str = ""
+
+
+class DisableIn(BaseModel):
+    disabled: bool = True
+
+
+PUBLIC_API_PATHS = {
+    "/api/health",
+    "/api/auth/me",
+    "/api/auth/setup",
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/api/agent/message",
+    "/api/agent/status",
+}
+
+
+def _request_account(request: Request) -> dict[str, Any] | None:
+    return getattr(request.state, "account", None)
+
+
+def _require_admin(request: Request) -> None:
+    account = _request_account(request)
+    if not account or account.get("role") != "admin":
+        raise HTTPException(403, "需要管理员权限。")
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    path = request.url.path
+    method = request.method.upper()
+    if method == "OPTIONS" or path in PUBLIC_API_PATHS or path.startswith("/api/auth/"):
+        return await call_next(request)
+    is_api = path.startswith("/api/")
+    is_media = path.startswith("/media/")
+    if not is_api and not is_media:
+        return await call_next(request)
+    token = request.cookies.get("qianmu_session", "")
+    account = auth.lookup_session(token) if token else None
+    if not account:
+        detail = "未登录或会话已过期，请先登录。" if auth.accounts_exist() else "首次使用，请先创建管理员账号。"
+        return JSONResponse({"detail": detail}, status_code=401)
+    request.state.account = account
+    tokens = bind_call(account["id"], "网页")
+    try:
+        return await call_next(request)
+    finally:
+        reset_call(tokens)
 
 
 class ProjectIn(BaseModel):
@@ -462,6 +531,7 @@ def startup() -> None:
     ensure_tool_path()
     ensure_dirs()
     init_db()
+    auth.init_auth()
     write_example()
     scan_capabilities(force=True)
     ensure_account_key("local")
@@ -511,13 +581,116 @@ def types() -> dict[str, Any]:
     }
 
 
+def _account_payload(account: dict[str, Any]) -> dict[str, Any]:
+    return {"id": account.get("id"), "username": account.get("username"), "role": account.get("role"), "disabled": bool(account.get("disabled"))}
+
+
+def _set_session_cookie(response: Any, token: str) -> None:
+    response.set_cookie("qianmu_session", token, max_age=auth.SESSION_DAYS * 86400, httponly=True, samesite="lax")
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request) -> dict[str, Any]:
+    token = request.cookies.get("qianmu_session", "")
+    account = auth.lookup_session(token) if token else None
+    if account:
+        return {"authenticated": True, "setup": auth.accounts_exist(), "account": _account_payload(account)}
+    return {"authenticated": False, "setup": auth.accounts_exist(), "account": None}
+
+
+@app.post("/api/auth/setup")
+def auth_setup(body: AuthIn) -> JSONResponse:
+    try:
+        account = auth.create_first_admin(body.username, body.password)
+        token, account = auth.create_session(account["id"])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    res = JSONResponse({"authenticated": True, "setup": True, "account": _account_payload(account)})
+    _set_session_cookie(res, token)
+    return res
+
+
+@app.post("/api/auth/login")
+def auth_login(body: AuthIn) -> JSONResponse:
+    account = auth.authenticate(body.username, body.password)
+    if not account:
+        raise HTTPException(400, "账号或密码不对。")
+    try:
+        token, account = auth.create_session(account["id"])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    payload = {"authenticated": True, "setup": True, "account": _account_payload(account)}
+    res = JSONResponse(payload)
+    _set_session_cookie(res, token)
+    return res
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request) -> JSONResponse:
+    token = request.cookies.get("qianmu_session", "")
+    auth.delete_session(token)
+    res = JSONResponse({"authenticated": False})
+    res.delete_cookie("qianmu_session")
+    return res
+
+
+@app.post("/api/auth/password")
+def auth_password(body: PasswordIn, request: Request) -> dict[str, Any]:
+    account = _request_account(request)
+    if not account:
+        raise HTTPException(401, "未登录。")
+    try:
+        auth.change_password(account["id"], body.old_password, body.new_password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True}
+
+
+@app.get("/api/accounts")
+def accounts_list(request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    return {"items": auth.list_accounts()}
+
+
+@app.post("/api/accounts")
+def accounts_create(body: AccountIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    try:
+        item = auth.create_account(body.username, body.password, role=body.role)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"item": item, "items": auth.list_accounts()}
+
+
+@app.post("/api/accounts/{account_id}/disable")
+def accounts_disable(account_id: str, body: DisableIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    try:
+        item = auth.set_disabled(account_id, body.disabled)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"item": item, "items": auth.list_accounts()}
+
+
+@app.post("/api/accounts/{account_id}/password")
+def accounts_password(account_id: str, body: ResetPasswordIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    try:
+        auth.reset_password(account_id, body.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True}
+
+
 @app.get("/api/models")
-def models() -> dict[str, Any]:
+def models(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     return public_config()
 
 
 @app.post("/api/models/key")
-def save_key(body: KeyIn) -> dict[str, Any]:
+def save_key(body: KeyIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import add_provider_key
 
     try:
@@ -527,7 +700,8 @@ def save_key(body: KeyIn) -> dict[str, Any]:
 
 
 @app.post("/api/models/providers/{provider_id}")
-def update_provider(provider_id: str, body: ProviderIn) -> dict[str, Any]:
+def update_provider(provider_id: str, body: ProviderIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import save_provider
 
     try:
@@ -537,7 +711,8 @@ def update_provider(provider_id: str, body: ProviderIn) -> dict[str, Any]:
 
 
 @app.delete("/api/models/providers/{provider_id}")
-def remove_provider(provider_id: str) -> dict[str, Any]:
+def remove_provider(provider_id: str, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import delete_provider
 
     try:
@@ -547,7 +722,8 @@ def remove_provider(provider_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/models/providers/{provider_id}/keys")
-def add_provider_key_route(provider_id: str, body: KeyIn) -> dict[str, Any]:
+def add_provider_key_route(provider_id: str, body: KeyIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import add_provider_key
 
     try:
@@ -557,7 +733,8 @@ def add_provider_key_route(provider_id: str, body: KeyIn) -> dict[str, Any]:
 
 
 @app.delete("/api/models/providers/{provider_id}/keys/{index}")
-def delete_provider_key_route(provider_id: str, index: int) -> dict[str, Any]:
+def delete_provider_key_route(provider_id: str, index: int, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import remove_provider_key
 
     try:
@@ -567,7 +744,8 @@ def delete_provider_key_route(provider_id: str, index: int) -> dict[str, Any]:
 
 
 @app.post("/api/models/custom")
-def create_model_route(body: ModelIn) -> dict[str, Any]:
+def create_model_route(body: ModelIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import add_model
 
     try:
@@ -577,7 +755,8 @@ def create_model_route(body: ModelIn) -> dict[str, Any]:
 
 
 @app.post("/api/models/providers/{provider_id}/test")
-def test_provider_route(provider_id: str, generate: bool = False) -> dict[str, Any]:
+def test_provider_route(provider_id: str, request: Request, generate: bool = False) -> dict[str, Any]:
+    _require_admin(request)
     from models.client import test_provider
 
     try:
@@ -595,7 +774,8 @@ def motion_prompts(q: str = "", limit: int = 12) -> dict[str, Any]:
 
 
 @app.post("/api/models/{model_id:path}")
-def update_model_route(model_id: str, body: ModelIn) -> dict[str, Any]:
+def update_model_route(model_id: str, body: ModelIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import save_model
 
     try:
@@ -605,7 +785,8 @@ def update_model_route(model_id: str, body: ModelIn) -> dict[str, Any]:
 
 
 @app.delete("/api/models/{model_id:path}")
-def delete_model_route(model_id: str) -> dict[str, Any]:
+def delete_model_route(model_id: str, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from models.store import delete_model
 
     try:
@@ -615,21 +796,24 @@ def delete_model_route(model_id: str) -> dict[str, Any]:
 
 
 @app.get("/api/postiz/status")
-def postiz_status() -> dict[str, Any]:
+def postiz_status(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import postiz as postiz_lib
 
     return {"status": postiz_lib.status(), "config": postiz_lib.public_config(), "install": postiz_lib.install_state()}
 
 
 @app.post("/api/postiz/install")
-def postiz_install() -> dict[str, Any]:
+def postiz_install(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import postiz as postiz_lib
 
     return postiz_lib.start_install_async()
 
 
 @app.post("/api/postiz/start")
-def postiz_start() -> dict[str, Any]:
+def postiz_start(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import postiz as postiz_lib
 
     try:
@@ -639,7 +823,8 @@ def postiz_start() -> dict[str, Any]:
 
 
 @app.post("/api/postiz/stop")
-def postiz_stop() -> dict[str, Any]:
+def postiz_stop(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import postiz as postiz_lib
 
     try:
@@ -649,7 +834,8 @@ def postiz_stop() -> dict[str, Any]:
 
 
 @app.post("/api/postiz/config")
-def postiz_config(body: PostizConfigIn) -> dict[str, Any]:
+def postiz_config(body: PostizConfigIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import postiz as postiz_lib
 
     try:
@@ -660,7 +846,8 @@ def postiz_config(body: PostizConfigIn) -> dict[str, Any]:
 
 
 @app.post("/api/postiz/test")
-def postiz_test() -> dict[str, Any]:
+def postiz_test(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import postiz as postiz_lib
 
     return postiz_lib.test_connection()
@@ -689,7 +876,8 @@ def project_publish(pid: str, body: PostizPublishIn) -> dict[str, Any]:
 
 
 @app.post("/api/unicom/check")
-def unicom_check() -> dict[str, Any]:
+def unicom_check(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     listed = list_unicom_models()
     text = check_unicom_text()
     video = check_unicom_video()
@@ -769,7 +957,8 @@ def update_settings(body: SettingsIn) -> dict[str, Any]:
 
 
 @app.get("/api/backups")
-def backups_list() -> dict[str, Any]:
+def backups_list(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import backup as backup_lib
 
     return {
@@ -780,14 +969,16 @@ def backups_list() -> dict[str, Any]:
 
 
 @app.post("/api/backups")
-def backups_create(body: BackupIn) -> dict[str, Any]:
+def backups_create(body: BackupIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import backup as backup_lib
 
     return backup_lib.create_backup(note=body.note, restart=True, delay=1.5)
 
 
 @app.post("/api/backups/{name}/restore")
-def backups_restore(name: str) -> dict[str, Any]:
+def backups_restore(name: str, request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import backup as backup_lib
 
     try:
@@ -2014,12 +2205,14 @@ def regenerate_agent_key() -> dict[str, Any]:
 
 
 @app.post("/api/settings/cleanup-temp")
-def cleanup_temp_files() -> dict[str, Any]:
+def cleanup_temp_files(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     return cleanup_temp()
 
 
 @app.post("/api/settings/stop-service")
-def stop_local_service() -> dict[str, Any]:
+def stop_local_service(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import backup as backup_lib
 
     backup_lib._spawn_helper("stop", [], delay=1.2)
@@ -2027,7 +2220,8 @@ def stop_local_service() -> dict[str, Any]:
 
 
 @app.post("/api/settings/restart-service")
-def restart_local_service() -> dict[str, Any]:
+def restart_local_service(request: Request) -> dict[str, Any]:
+    _require_admin(request)
     from pipeline import backup as backup_lib
 
     backup_lib._spawn_helper("restart", [], delay=1.2)

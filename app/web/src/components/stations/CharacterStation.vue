@@ -44,6 +44,18 @@
         <t-button theme="primary" variant="base" @click="ws.confirmBody" :disabled="ws.busy.value">{{ t("char.confirmBody") }}</t-button>
       </div>
     </div>
+    <div v-if="ws.files.value.character_model" style="margin-top: 12px">
+      <div class="muted">{{ t("char.preview3d") }}</div>
+      <p class="muted" style="font-size: 12px">{{ t("char.preview3dHint") }}</p>
+      <model-viewer
+        :src="ws.files.value.character_model"
+        camera-controls
+        auto-rotate
+        shadow-intensity="0.6"
+        :alt="t('char.preview3d')"
+        style="width: 100%; height: 360px; background: #f4f1ea; border-radius: 12px; display: block"
+      ></model-viewer>
+    </div>
     <div v-if="ws.characterRenders.value.length" class="row" style="margin-top: 10px; flex-wrap: wrap">
       <div v-for="item in ws.characterRenders.value" :key="item.url" style="margin: 6px">
         <div class="muted">{{ item.name }}</div>
@@ -56,6 +68,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import "@google/model-viewer";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
