@@ -1467,7 +1467,8 @@
     "postiz.historyTitle": "已交给 Postiz 的记录",
     "postiz.historyEmpty": "还没有海外发布记录。",
     "postiz.dateLine": "时间",
-    "postiz.exportLink": "海外发布（Postiz）"
+    "postiz.exportLink": "海外发布（Postiz）",
+    "nav.publish": "海外发布"
   },
   "en": {
     "brand": "Qianmu",
@@ -2937,6 +2938,7 @@
     "postiz.historyTitle": "Submitted to Postiz",
     "postiz.historyEmpty": "No overseas publishing records yet.",
     "postiz.dateLine": "Time",
-    "postiz.exportLink": "Overseas publishing (Postiz)"
+    "postiz.exportLink": "Overseas publishing (Postiz)",
+    "nav.publish": "Publishing"
   }
 }

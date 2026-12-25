@@ -32,6 +32,7 @@
         <router-link to="/ops">{{ t("nav.ops") }}</router-link>
         <router-link to="/templates">{{ t("nav.templates") }}</router-link>
         <router-link to="/models">{{ t("nav.models") }}</router-link>
+        <router-link to="/settings#postiz">{{ t("nav.publish") }}</router-link>
         <router-link to="/settings">{{ t("nav.settings") }}</router-link>
         <button class="secondary bell" type="button" @click="panelOpen = !panelOpen">
           {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>

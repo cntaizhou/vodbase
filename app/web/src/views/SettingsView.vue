@@ -1,5 +1,41 @@
 <template>
   <main class="page">
+    <section class="card" id="postiz">
+      <h2>{{ t("postiz.settingsTitle") }}</h2>
+      <p class="muted">{{ t("postiz.settingsHint") }}</p>
+      <div v-if="postizStatus" class="banner">
+        <div>
+          {{ t("postiz.serviceLine", {
+            installed: postizStatus.installed ? t("postiz.yes") : t("postiz.no"),
+            running: postizStatus.running ? t("postiz.yes") : t("postiz.no"),
+            reachable: postizStatus.reachable ? t("postiz.yes") : t("postiz.no"),
+            url: postizStatus.url || postizConfig?.base_url || "http://127.0.0.1:4007",
+          }) }}
+        </div>
+        <div class="muted">{{ t("postiz.dataLine", { dir: postizStatus.data_dir || "runtime/postiz" }) }}</div>
+        <div class="muted">{{ postizStatus.postgres }} · {{ postizStatus.redis }} · {{ postizStatus.temporal }}</div>
+        <div class="muted">{{ t("postiz.licenseLine", { license: postizStatus.license || "AGPL-3.0" }) }} · {{ postizStatus.repo }}</div>
+        <div v-if="postizInstall?.state && postizInstall.state !== 'idle'" class="muted">
+          {{ t("postiz.installState", { state: postizInstall.state }) }}<span v-if="postizInstall.error"> · {{ postizInstall.error }}</span>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 8px; flex-wrap: wrap">
+        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('install')">{{ t("postiz.installBtn") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('start')">{{ t("postiz.startBtn") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('stop')">{{ t("postiz.stopBtn") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="loadPostiz">{{ t("common.refresh") }}</button>
+      </div>
+      <p class="muted">{{ postizMessage }}</p>
+      <label style="margin-top: 10px">{{ t("postiz.baseUrl") }}</label>
+      <input v-model="postizBaseUrl" placeholder="http://127.0.0.1:4007" style="max-width: 320px" />
+      <label style="margin-top: 8px">{{ t("postiz.apiKey") }}</label>
+      <div class="row">
+        <input v-model="postizKey" type="password" autocomplete="off" :placeholder="postizConfig?.api_key_masked ? t('postiz.keyKeep', { mask: postizConfig.api_key_masked }) : t('postiz.keyPh')" style="max-width: 320px" />
+        <button class="secondary" type="button" :disabled="postizBusy" @click="savePostizConfig">{{ t("common.save") }}</button>
+        <button class="secondary" type="button" :disabled="postizBusy" @click="testPostiz">{{ t("postiz.testBtn") }}</button>
+      </div>
+      <p class="muted">{{ t("postiz.keyNote") }}</p>
+    </section>
     <section class="card">
       <h1>{{ t("settings.title") }}</h1>
       <label>{{ t("settings.language") }}</label>
@@ -96,42 +132,6 @@
       </div>
     </section>
     <section class="card">
-      <h2>{{ t("postiz.settingsTitle") }}</h2>
-      <p class="muted">{{ t("postiz.settingsHint") }}</p>
-      <div v-if="postizStatus" class="banner">
-        <div>
-          {{ t("postiz.serviceLine", {
-            installed: postizStatus.installed ? t("postiz.yes") : t("postiz.no"),
-            running: postizStatus.running ? t("postiz.yes") : t("postiz.no"),
-            reachable: postizStatus.reachable ? t("postiz.yes") : t("postiz.no"),
-            url: postizStatus.url || postizConfig?.base_url || "http://127.0.0.1:4007",
-          }) }}
-        </div>
-        <div class="muted">{{ t("postiz.dataLine", { dir: postizStatus.data_dir || "runtime/postiz" }) }}</div>
-        <div class="muted">{{ postizStatus.postgres }} · {{ postizStatus.redis }} · {{ postizStatus.temporal }}</div>
-        <div class="muted">{{ t("postiz.licenseLine", { license: postizStatus.license || "AGPL-3.0" }) }} · {{ postizStatus.repo }}</div>
-        <div v-if="postizInstall?.state && postizInstall.state !== 'idle'" class="muted">
-          {{ t("postiz.installState", { state: postizInstall.state }) }}<span v-if="postizInstall.error"> · {{ postizInstall.error }}</span>
-        </div>
-      </div>
-      <div class="row" style="margin-top: 8px; flex-wrap: wrap">
-        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('install')">{{ t("postiz.installBtn") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('start')">{{ t("postiz.startBtn") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="postizAction('stop')">{{ t("postiz.stopBtn") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="loadPostiz">{{ t("common.refresh") }}</button>
-      </div>
-      <p class="muted">{{ postizMessage }}</p>
-      <label style="margin-top: 10px">{{ t("postiz.baseUrl") }}</label>
-      <input v-model="postizBaseUrl" placeholder="http://127.0.0.1:4007" style="max-width: 320px" />
-      <label style="margin-top: 8px">{{ t("postiz.apiKey") }}</label>
-      <div class="row">
-        <input v-model="postizKey" type="password" autocomplete="off" :placeholder="postizConfig?.api_key_masked ? t('postiz.keyKeep', { mask: postizConfig.api_key_masked }) : t('postiz.keyPh')" style="max-width: 320px" />
-        <button class="secondary" type="button" :disabled="postizBusy" @click="savePostizConfig">{{ t("common.save") }}</button>
-        <button class="secondary" type="button" :disabled="postizBusy" @click="testPostiz">{{ t("postiz.testBtn") }}</button>
-      </div>
-      <p class="muted">{{ t("postiz.keyNote") }}</p>
-    </section>
-    <section class="card">
       <h2>{{ t("settings.fontsTitle") }}</h2>
       <p class="muted">{{ t("settings.fontsHint") }}</p>
       <div v-for="item in fontItems" :key="item.id" style="margin: 6px 0">
@@ -218,10 +218,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { api } from "../api/client";
 import { setLanguage, t } from "../i18n";
 
+const route = useRoute();
 const language = ref("zh-CN");
 const costLimit = ref("");
 const message = ref("");
@@ -488,7 +490,21 @@ onMounted(async () => {
   await loadFonts();
   await loadPostiz();
   habits.value = await api("/api/habits");
+  void scrollToHash();
 });
+
+async function scrollToHash() {
+  if (String(route.hash || "") !== "#postiz") return;
+  await nextTick();
+  document.getElementById("postiz")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+watch(
+  () => route.hash,
+  () => {
+    void scrollToHash();
+  },
+);
 
 async function saveHabit(item: { id: number; note: string }) {
   await api("/api/habits/" + item.id, { method: "POST", body: JSON.stringify({ note: item.note || "" }) });
