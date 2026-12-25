@@ -8,6 +8,8 @@
 
 双击 `start.bat`。浏览器打开 `http://127.0.0.1:8765`。
 
+首次打开会进入登录页，先创建管理员账号；本机已经创建过管理员：账号 `admin`，初始密码 `qianmu123`，建议登录后在「设置 → 修改我的密码」里改掉。密码用 PBKDF2 加盐哈希存在 `data/qianmu.sqlite`，未登录时制作接口会返回 401。管理员在设置页「账号管理」可添加普通用户、停用账号和重置密码；普通用户不显示模型管理、海外发布设置与备份。需求中的 Casdoor 服务尚未安装，本机先用这套账号体系过渡；审阅人只读与公网访问仍待补。
+
 停止：运行 `stop.bat`。
 
 前端使用 Vue + TypeScript，源码在 `app/web/`。后台是本机 Python 网页服务。
@@ -146,6 +148,8 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | Frame Atlas（画风预设结构参考） | — | 未复制任何代码、图片或原文案 | 只借鉴「媒介-色板-材质光影-提示词模板-动态建议-负面」的结构，全部为千幕原创 |
 | TDesign（tdesign-vue-next、tdesign-icons-vue-next） | https://github.com/Tencent/tdesign-vue-next | MIT | 腾讯开源 Vue 3 组件库与图标，全站按钮、输入、下拉、标签、步骤条、弹窗和消息提示统一使用；主题色板映射到千幕米白深绿 |
 | vue-sonner / @tanstack/vue-table / embla-carousel-vue / @floating-ui/vue / @number-flow/vue | npm | MIT | 前端组件与微交互依赖 |
+| creative-director-skill | https://github.com/smixs/creative-director-skill | CC BY 4.0（保留署名 Serge Shima） | 广告洞察与概念技能副本在 `skills/creative-director`；尚未接入策划自动流程 |
+| logo-design-skill | https://github.com/kaankiziltug/logo-design-skill | MIT | 品牌标识技能副本在 `skills/logo-design`（未带入真实标识库素材）；尚未接入自动流程 |
 | Postiz | https://github.com/gitroomhq/postiz-app | AGPL-3.0 | 本机自托管海外发布（发帖与排期）。官方 Docker 镜像运行，不嵌入千幕前端；PostgreSQL、Redis、Temporal 数据都在 `runtime/postiz/`，没有改成 SQLite；Windows 本机实跑情况见开发日志 |
 
 六套自带字体放在 `assets/fonts/` 对应子目录，每套旁边附自己的 `NOTICE.txt` 和非密钥许可证全文（`LICENSE.txt` / `LICENSE` / `OFL.txt`）。系统按用途自动选用，导出前授权说明写 SIL Open Font License 1.1。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，也不放进 `assets/fonts/` 或提交 Git。
