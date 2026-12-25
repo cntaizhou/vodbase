@@ -7,12 +7,89 @@
         <option value="zh-CN">{{ t("lang.zh") }}</option>
         <option value="en">{{ t("lang.en") }}</option>
       </select>
+      <label style="margin-top: 12px">输出目录（默认开发目录下的 outputs/）</label>
+      <input v-model="outputDir" placeholder="outputs/" />
+      <p class="muted">输出目录必须在开发目录内，例如 outputs/ 或 outputs/新目录。实际位置：{{ outputDirResolved || "outputs/" }}</p>
+      <label style="margin-top: 12px">默认画幅</label>
+      <select v-model="defaultAspect">
+        <option v-for="item in allowedAspects" :key="item" :value="item">{{ item }}</option>
+      </select>
+      <div style="margin-top: 12px">
+        <div>平台规格默认预设（到导出台时可以再用）</div>
+        <div class="row" style="flex-wrap: wrap; gap: 12px">
+          <label v-for="item in allowedAspects" :key="item" class="row" style="margin: 0; width: auto">
+            <input
+              type="checkbox"
+              style="width: auto"
+              :value="item"
+              :checked="defaultPlatforms.includes(item)"
+              @change="togglePlatform(item)"
+            />
+            <span>{{ item }}</span>
+          </label>
+        </div>
+      </div>
+      <label style="margin-top: 12px">回收站保留时长（天，0 表示不自动清理）</label>
+      <input v-model.number="trashRetentionDays" type="number" min="0" max="3650" style="max-width: 140px" />
+      <p class="muted">超过保留时长的回收站作品会在打开回收站或保存设置时自动清理。当前回收站 {{ trashCount }} 部。</p>
       <label style="margin-top: 12px">项目费用上限（元，可不填）</label>
       <input v-model="costLimit" placeholder="不填表示不设上限" />
       <div class="row" style="margin-top: 12px">
         <button @click="save">保存</button>
       </div>
       <p class="muted">{{ message }}</p>
+    </section>
+    <section class="card">
+      <h2>环境检查</h2>
+      <p class="muted">本机检查 Node、Python、FFmpeg、Git 和显卡。不会读取或写入密钥。</p>
+      <div class="row" style="margin-top: 8px">
+        <button class="secondary" type="button" :disabled="checkingEnv" @click="runEnvCheck">
+          {{ checkingEnv ? "正在检查…" : "检查本机环境" }}
+        </button>
+      </div>
+      <div v-if="envResult" style="margin-top: 10px">
+        <p>
+          总体：<strong>{{ envResult.ready ? "环境可用" : "缺少运行环境，请按下面补齐" }}</strong>
+        </p>
+        <p>Node：{{ envResult.node }}</p>
+        <p>Python：{{ envResult.python }}</p>
+        <p>FFmpeg：{{ envResult.ffmpeg }}</p>
+        <p>Git：{{ envResult.git }}</p>
+        <p>显卡：{{ envResult.gpu }}<span v-if="envResult.gpu_detail"> · {{ envResult.gpu_detail }}</span></p>
+      </div>
+    </section>
+    <section class="card">
+      <h2>本机备份与恢复</h2>
+      <p class="muted">
+        一键备份作品、数据库、水印、库文件、模板和非密钥设置，放在开发目录的 backups/。备份或恢复前会先关闭本机相关服务，完成后自动重启服务；页面可能需要稍等刷新。密钥文件不读取、不写入，也不放进备份。
+      </p>
+      <div class="row" style="margin-top: 8px">
+        <input v-model="backupNote" placeholder="备份备注，可不填" style="max-width: 260px" />
+        <button class="secondary" type="button" :disabled="backupBusy" @click="createBackup">一键备份</button>
+        <button class="secondary" type="button" @click="loadBackups">刷新备份列表</button>
+      </div>
+      <p class="muted">{{ backupMessage }}</p>
+      <div v-if="!backups.length" class="muted">backups/ 里还没有备份。</div>
+      <div v-for="item in backups" :key="item.name" class="row" style="justify-content: space-between; gap: 12px; margin: 6px 0">
+        <span>
+          <strong>{{ item.name }}</strong>
+          <span class="muted"> · {{ Math.max(1, Math.round(item.bytes / 1024 / 1024)) }} MB</span>
+          <span v-if="item.kind === 'pre-restore'" class="muted"> · 恢复前自动留存</span>
+          <span v-if="item.note" class="muted"> · {{ item.note }}</span>
+          <span v-if="item.created_at" class="muted"> · {{ item.created_at }}</span>
+        </span>
+        <button class="secondary" type="button" :disabled="backupBusy" @click="restoreBackup(item.name)">从这份恢复</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>自带字体</h2>
+      <p class="muted">系统按用途自动选用，不需要在每部作品里挑选字体。自带字体均为 SIL Open Font License 1.1；阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发。</p>
+      <div v-for="item in fontItems" :key="item.id" style="margin: 6px 0">
+        <strong>{{ item.name }}</strong>
+        <span class="muted"> · {{ item.uses }} · {{ item.license }}</span>
+        <span v-if="!item.installed" class="muted"> · 缺少字体文件</span>
+        <a :href="fontUrl(item)" target="_blank" rel="noreferrer" class="muted" style="margin-left: 8px">许可证与声明</a>
+      </div>
     </section>
     <section class="card">
       <h2>水印管理</h2>
@@ -89,6 +166,30 @@ import { setLanguage, t } from "../i18n";
 const language = ref("zh-CN");
 const costLimit = ref("");
 const message = ref("");
+const outputDir = ref("outputs/");
+const outputDirResolved = ref("outputs/");
+const defaultAspect = ref("16:9");
+const defaultPlatforms = ref<string[]>(["16:9", "9:16", "1:1", "4:3", "3:4"]);
+const allowedAspects = ref<string[]>(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]);
+const trashRetentionDays = ref(30);
+const trashCount = ref(0);
+const checkingEnv = ref(false);
+const envResult = ref<{
+  ready?: boolean;
+  node?: string;
+  python?: string;
+  ffmpeg?: string;
+  git?: string;
+  gpu?: string;
+  gpu_detail?: string;
+} | null>(null);
+const backups = ref<{ name: string; bytes: number; created_at?: string; note?: string; kind?: string }[]>([]);
+const backupNote = ref("");
+const backupBusy = ref(false);
+const backupMessage = ref("");
+const fontItems = ref<
+  { id: string; name: string; uses: string; license: string; installed: boolean; license_exists: boolean; license_file: string; license_text: string; notice_text: string }[]
+>([]);
 const habits = ref<{ id: number; pattern: string; count: number; note: string }[]>([]);
 const agentAccount = ref("");
 const agentMasked = ref("");
@@ -108,6 +209,13 @@ type SettingsData = {
   language?: string;
   watermark_text?: string;
   cost_limit?: number | null;
+  output_dir?: string;
+  output_dir_resolved?: string;
+  default_aspect?: string;
+  default_platforms?: string[];
+  allowed_aspects?: string[];
+  trash_retention_days?: number;
+  trash_count?: number;
   agent_key?: { account?: string; key_masked?: string };
   disk?: { free_mb?: number; suggest?: string };
 };
@@ -117,10 +225,93 @@ async function loadSettings() {
   language.value = data.language === "en" || data.language === "en-US" ? "en" : "zh-CN";
   setLanguage(language.value);
   costLimit.value = data.cost_limit == null ? "" : String(data.cost_limit);
+  outputDir.value = data.output_dir || "outputs";
+  outputDirResolved.value = data.output_dir_resolved || "outputs/";
+  allowedAspects.value = data.allowed_aspects || allowedAspects.value;
+  defaultAspect.value = data.default_aspect || "16:9";
+  defaultPlatforms.value = data.default_platforms?.length ? data.default_platforms : ["16:9", "9:16", "1:1", "4:3", "3:4"];
+  trashRetentionDays.value = data.trash_retention_days ?? 30;
+  trashCount.value = data.trash_count || 0;
   agentAccount.value = data.agent_key?.account || "local";
   agentMasked.value = data.agent_key?.key_masked || "";
   diskFree.value = data.disk?.free_mb || 0;
   diskSuggest.value = data.disk?.suggest || "";
+}
+
+function togglePlatform(item: string) {
+  if (defaultPlatforms.value.includes(item)) {
+    defaultPlatforms.value = defaultPlatforms.value.filter((value) => value !== item);
+  } else {
+    defaultPlatforms.value = [...defaultPlatforms.value, item];
+  }
+}
+
+async function runEnvCheck() {
+  checkingEnv.value = true;
+  try {
+    envResult.value = await api("/api/env");
+  } catch (err) {
+    envResult.value = null;
+    message.value = err instanceof Error ? err.message : "环境检查没有完成";
+  } finally {
+    checkingEnv.value = false;
+  }
+}
+
+async function loadBackups() {
+  try {
+    const data = await api<{ items: typeof backups.value }>("/api/backups");
+    backups.value = data.items || [];
+  } catch (err) {
+    backupMessage.value = err instanceof Error ? err.message : "备份列表没有读出来";
+  }
+}
+
+async function loadFonts() {
+  try {
+    const data = await api<{ items: typeof fontItems.value }>("/api/fonts");
+    fontItems.value = data.items || [];
+  } catch {
+    fontItems.value = [];
+  }
+}
+
+function fontUrl(item: { id: string; license_file: string; license_exists: boolean; license_text: string; notice_text: string }) {
+  const text = `版权声明：\n${item.notice_text || "见许可证全文"}\n\n许可证全文：\n${item.license_text || "缺少许可证全文，请检查 assets/fonts/"}`
+  return URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
+}
+
+async function createBackup() {
+  backupBusy.value = true;
+  backupMessage.value = "正在安排一键备份：会先关闭本机服务，打包完成后自动重启，请稍等片刻刷新页面。";
+  try {
+    const data = await api<{ scheduled?: boolean; note?: string }>("/api/backups", {
+      method: "POST",
+      body: JSON.stringify({ note: backupNote.value }),
+    });
+    backupMessage.value = data.note || "已开始一键备份。";
+    backupNote.value = "";
+  } catch (err) {
+    backupMessage.value = err instanceof Error ? err.message : "备份没有开始";
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
+async function restoreBackup(name: string) {
+  if (!window.confirm(`确认从「${name}」恢复吗？当前作品、数据库、水印和库文件会被这份备份替换，恢复前会自动留一份当前状态。`)) return;
+  backupBusy.value = true;
+  backupMessage.value = "正在安排恢复：会先关闭本机服务，恢复后自动重启，请稍等片刻刷新页面。";
+  try {
+    const data = await api<{ scheduled?: boolean; note?: string }>(`/api/backups/${encodeURIComponent(name)}/restore`, {
+      method: "POST",
+    });
+    backupMessage.value = data.note || "已开始从备份恢复。";
+  } catch (err) {
+    backupMessage.value = err instanceof Error ? err.message : "恢复没有开始";
+  } finally {
+    backupBusy.value = false;
+  }
 }
 
 async function loadWatermarks() {
@@ -214,6 +405,8 @@ async function removeWatermark(id: string) {
 onMounted(async () => {
   await loadSettings();
   await loadWatermarks();
+  await loadBackups();
+  await loadFonts();
   habits.value = await api("/api/habits");
 });
 
@@ -229,15 +422,26 @@ async function removeHabit(id: number) {
 
 async function save() {
   const limit = costLimit.value.trim();
-  await api("/api/settings", {
-    method: "POST",
-    body: JSON.stringify({
-      language: language.value,
-      cost_limit: limit === "" ? null : Number(limit),
-    }),
-  });
-  setLanguage(language.value);
-  message.value = "已保存。费用上限按当前账号生效。水印在下面的水印管理里选定。";
+  try {
+    const saved = await api<SettingsData>("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({
+        language: language.value,
+        cost_limit: limit === "" ? null : Number(limit),
+        output_dir: outputDir.value,
+        default_aspect: defaultAspect.value,
+        default_platforms: defaultPlatforms.value,
+        trash_retention_days: Number(trashRetentionDays.value || 0),
+      }),
+    });
+    outputDirResolved.value = saved.output_dir_resolved || outputDirResolved.value;
+    outputDir.value = saved.output_dir || outputDir.value;
+    trashCount.value = saved.trash_count || 0;
+    setLanguage(language.value);
+    message.value = "已保存。输出目录、默认画幅和平台规格、回收站保留时长已生效。水印在下面的水印管理里选定。";
+  } catch (err) {
+    message.value = err instanceof Error ? err.message : "设置没有保存";
+  }
 }
 
 async function regenKey() {

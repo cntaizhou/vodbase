@@ -1202,7 +1202,37 @@ def start_custom(pid: str, body: dict[str, Any] | None = None) -> dict[str, Any]
     return workspace_view(pid)
 
 
+def purge_expired_trash() -> list[str]:
+    """按设置里的回收站保留时长清理过期作品。0 表示不自动清理。"""
+    from datetime import datetime, timedelta
+
+    from models.store import load_settings
+
+    try:
+        days = int(load_settings().get("trash_retention_days") or 0)
+    except (TypeError, ValueError):
+        days = 30
+    if days <= 0:
+        return []
+    cutoff = datetime.now() - timedelta(days=days)
+    purged: list[str] = []
+    for row in list_trash():
+        raw = str(row.get("deleted_at") or "").strip()
+        try:
+            deleted = datetime.strptime(raw[:19], "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+        if deleted < cutoff:
+            try:
+                trash_purge(str(row.get("id")))
+                purged.append(str(row.get("id")))
+            except Exception:  # noqa: BLE001
+                continue
+    return purged
+
+
 def trash_list() -> list[dict[str, Any]]:
+    purge_expired_trash()
     return list_trash()
 
 
@@ -1233,7 +1263,9 @@ def trash_purge(pid: str) -> dict[str, Any]:
         import shutil
 
         shutil.rmtree(folder, ignore_errors=True)
-    out = OUTPUTS / "local" / pid
+    from models.store import output_root
+
+    out = output_root() / "local" / pid
     if out.exists():
         import shutil
 
@@ -1327,7 +1359,7 @@ def workspace_options() -> dict[str, Any]:
         "languages": LANG_NAMES,
         "platforms": list(PLATFORM_SIZES.keys()),
         "blender": bool(blender_executable()),
-        "subtitle_styles": ["默认", "大号", "小号", "顶部"],
+        "subtitle_styles": ["默认", "大号", "小号", "顶部", "文艺", "旁白"],
         "picture_routes": [
             {"id": "auto", "name": "按系统规则自动"},
             {"id": "hyperframes", "name": "先出静帧再包装（HyperFrames）"},

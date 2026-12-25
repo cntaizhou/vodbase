@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 from app.paths import EXAMPLE_MODELS, LOCAL_MODELS, SETTINGS, ensure_dirs
@@ -105,6 +106,9 @@ def provider_base(provider_id: str) -> str:
     return cfg.get("base_url") or spec["base_url"]
 
 
+DEFAULT_PLATFORMS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+
+
 def load_settings() -> dict[str, Any]:
     ensure_dirs()
     default = {
@@ -112,11 +116,45 @@ def load_settings() -> dict[str, Any]:
         "watermark_text": "",
         "watermark_image": "",
         "output_dir": "outputs",
+        "default_aspect": "16:9",
+        "default_platforms": list(DEFAULT_PLATFORMS),
+        "trash_retention_days": 30,
         "cost_limit": None,
     }
     if SETTINGS.exists():
         default.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
     return default
+
+
+def output_root() -> Any:
+    """输出目录。默认开发目录下的 outputs/；自定义目录必须在开发目录内，避免写到开发目录以外。"""
+    from app.paths import OUTPUTS, ROOT
+
+    raw = str(load_settings().get("output_dir") or "outputs").strip().replace("\\", "/")
+    if not raw:
+        raw = "outputs"
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = ROOT / candidate
+    try:
+        resolved = candidate.resolve()
+        root_resolved = ROOT.resolve()
+        if resolved != root_resolved and root_resolved not in resolved.parents:
+            resolved = OUTPUTS
+    except Exception:  # noqa: BLE001
+        resolved = OUTPUTS
+    resolved.mkdir(parents=True, exist_ok=True)
+    return resolved
+
+
+def output_rel(path: Path) -> str:
+    """把输出文件路径写成相对开发目录的路径，供 /media 读取。"""
+    from app.paths import ROOT
+
+    try:
+        return str(path.resolve().relative_to(ROOT.resolve())).replace("\\", "/")
+    except Exception:  # noqa: BLE001
+        return str(path).replace("\\", "/")
 
 
 def save_settings(data: dict[str, Any]) -> dict[str, Any]:

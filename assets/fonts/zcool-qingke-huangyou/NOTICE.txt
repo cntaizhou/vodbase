@@ -1,0 +1,7 @@
+﻿站酷庆科黄油体 ZCOOL QingKe HuangYou，Regular（只有一个字重）。
+
+Copyright 2018 The ZCOOL QingKe HuangYou Project Authors。
+版权与许可证见同目录 OFL.txt。
+许可证：SIL Open Font License 1.1。
+官方地址：https://github.com/googlefonts/zcool-qingke-huangyou
+用途：海报展示标题。

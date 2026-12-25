@@ -247,11 +247,16 @@ def export_platforms(pid: str, platforms: list[str] | None = None) -> dict[str, 
 
         wanted = combo_options(pid).get("platform_exports") or []
     if not wanted:
-        wanted = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+        from models.store import load_settings
+
+        presets = [str(item) for item in (load_settings().get("default_platforms") or []) if str(item) in PLATFORM_SIZES]
+        wanted = presets or ["16:9", "9:16", "1:1", "4:3", "3:4"]
     bad = [item for item in wanted if item not in PLATFORM_SIZES]
     if bad:
         raise RuntimeError("不支持的规格：" + "、".join(bad))
-    out_dir = OUTPUTS / "local" / pid / "platform"
+    from models.store import output_rel, output_root
+
+    out_dir = output_root() / "local" / pid / "platform"
     out_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = _ffmpeg()
     exported = dict(payload.get("platform_exports") or {})
@@ -273,7 +278,7 @@ def export_platforms(pid: str, platforms: list[str] | None = None) -> dict[str, 
         if proc.returncode != 0 or not dest.exists():
             raise RuntimeError(f"{ratio} 规格没有导出成功")
         exported[ratio] = {
-            "file": str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/"),
+            "file": output_rel(dest),
             "width": width,
             "height": height,
             "updated_at": now(),
@@ -290,7 +295,9 @@ def export_platforms(pid: str, platforms: list[str] | None = None) -> dict[str, 
 
 
 def _make_review_page(pid: str, row: dict[str, Any], payload: dict[str, Any], folder: Path, src: Path) -> str:
-    out_dir = OUTPUTS / "local" / pid / "审片页"
+    from models.store import output_rel, output_root
+
+    out_dir = output_root() / "local" / pid / "审片页"
     out_dir.mkdir(parents=True, exist_ok=True)
     clip = out_dir / "审片.mp4"
     if not clip.exists() or clip.stat().st_size != src.stat().st_size:
@@ -320,7 +327,7 @@ h1{{color:#1f4d3a}}video{{width:100%;border-radius:12px;background:#000}}
 </body></html>
 """
     (out_dir / "index.html").write_text(page, encoding="utf-8")
-    return str(out_dir.relative_to(OUTPUTS.parent)).replace("\\", "/") + "/index.html"
+    return output_rel(out_dir) + "/index.html"
 
 
 NODE_WORDS = [
@@ -521,7 +528,9 @@ def dub_multilang(pid: str, languages: list[str]) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         voice_name = ""
     total = media_duration(master)
-    out_dir = OUTPUTS / "local" / pid / "multilang"
+    from models.store import output_root
+
+    out_dir = output_root() / "local" / pid / "multilang"
     out_dir.mkdir(parents=True, exist_ok=True)
     saved = dict(payload.get("multilang_dub") or {})
     errors: dict[str, str] = dict(payload.get("multilang_dub_errors") or {})

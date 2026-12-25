@@ -197,7 +197,9 @@ def export_cost_sheet(pid: str) -> dict[str, Any]:
         lines.append(
             f"| {item['provider']} | {item['model']} | {item['capability']} | {item['tier']} | {item['n']} | {item['ok_n']} |"
         )
-    out_dir = OUTPUTS / "local" / pid
+    from models.store import output_root
+
+    out_dir = output_root() / "local" / pid
     out_dir.mkdir(parents=True, exist_ok=True)
     dest = out_dir / "费用清单.md"
     dest.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -232,7 +234,9 @@ def mark_delivered(pid: str) -> dict[str, Any]:
     if not payload.get("film_confirmed"):
         raise RuntimeError("成片还没有确认，不能标记为已交付")
     folder = proj._dir(pid)
-    out_dir = OUTPUTS / "local" / pid
+    from models.store import output_root
+
+    out_dir = output_root() / "local" / pid
     stamp = now().replace("-", "").replace(":", "").replace(" ", "-")
     snap_dir = out_dir / "交付" / f"交付-{stamp}"
     snap_dir.mkdir(parents=True, exist_ok=True)
@@ -404,7 +408,9 @@ def export_package(pid: str) -> dict[str, Any]:
     if not payload.get("film_confirmed"):
         raise RuntimeError("成片还没有确认，不能打交付包")
     folder = proj._dir(pid)
-    out_dir = OUTPUTS / "local" / pid
+    from models.store import output_root
+
+    out_dir = output_root() / "local" / pid
     out_dir.mkdir(parents=True, exist_ok=True)
     safe_name = "".join(ch for ch in str(row.get("name") or pid) if ch not in '\\/:*?"<>|').strip() or pid
     dest = out_dir / f"交付包-{safe_name}.zip"
@@ -469,8 +475,11 @@ def export_package(pid: str) -> dict[str, Any]:
             f"- 肖像使用权：{job_info.get('portrait_rights') or '待核对'}",
             f"- 场地使用权：{job_info.get('location_rights') or '待核对'}",
             f"- 音乐使用权：{job_info.get('music_rights') or '待核对'}",
-            "- 生成作品沿用千幕内容规则：不生成品牌字、名人肖像仿冒等内容；用户上传素材由用户确认有权使用。",
         ]
+        from pipeline.fonts import license_summary
+
+        rights_lines.extend(f"- 字体：{line}" for line in license_summary())
+        rights_lines.append("- 生成作品沿用千幕内容规则：不生成品牌字、名人肖像仿冒等内容；用户上传素材由用户确认有权使用。")
         archive.writestr("授权说明.txt", "\n".join(rights_lines) + "\n")
         entries.append("授权说明.txt")
     rel = str(dest.relative_to(ROOT)).replace("\\", "/")

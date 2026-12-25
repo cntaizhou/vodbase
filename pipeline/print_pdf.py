@@ -118,11 +118,13 @@ def export_print_pdf(pid: str) -> dict[str, Any]:
     page_h_pt = page_h_mm * MM_TO_PT
     bleed_pt = bleed * MM_TO_PT
     pdf = _pdf_from_jpeg(jpeg, img_w, img_h, page_w_pt, page_h_pt, bleed_pt)
-    out_dir = OUTPUTS / "local" / pid
+    from models.store import output_rel, output_root
+
+    out_dir = output_root() / "local" / pid
     out_dir.mkdir(parents=True, exist_ok=True)
     dest = out_dir / "印刷稿.pdf"
     dest.write_bytes(pdf)
-    rel = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
+    rel = output_rel(dest)
     info = {
         "file": rel,
         "width_mm": width,

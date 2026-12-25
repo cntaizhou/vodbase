@@ -1,0 +1,6 @@
+﻿霞鹜文楷轻便版 LXGW WenKai Lite，Regular。
+
+版权与许可证见同目录 OFL.txt。
+许可证：SIL Open Font License 1.1（含保留字体名和附加许可说明，见 OFL.txt）。
+官方地址：https://github.com/lxgw/LxgwWenKai-Lite
+用途：连环画旁白、文艺字幕。不太适合大段正文。

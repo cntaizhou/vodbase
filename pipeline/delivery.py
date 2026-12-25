@@ -118,13 +118,19 @@ def extract_frame(src: Path, dest: Path, seconds: float) -> None:
         raise RuntimeError("没有从成片里取出封面画面")
 
 
-def overlay_cover_text(image: Path, dest: Path, text: str) -> None:
+def overlay_cover_text(image: Path, dest: Path, text: str, purpose: str = "", kind: str = "") -> None:
     from PIL import Image, ImageDraw, ImageFont
 
+    from pipeline import fonts as font_lib
+
     dest.parent.mkdir(parents=True, exist_ok=True)
-    font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Bold.otf"
-    if not font_path.exists():
-        font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    cover_purpose = purpose or font_lib.purpose_for(kind, "cover_title")
+    try:
+        font_path = font_lib.font_path(cover_purpose, bold=True, text=text, kind=kind)
+    except FileNotFoundError:
+        font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Bold.otf"
+        if not font_path.exists():
+            font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
     with Image.open(image) as raw:
         picture = raw.convert("RGB")
     draw = ImageDraw.Draw(picture)
@@ -144,9 +150,11 @@ def overlay_cover_text(image: Path, dest: Path, text: str) -> None:
 
 
 def copy_export(src: Path, dest: Path) -> str:
+    from models.store import output_rel
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
-    return str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
+    return output_rel(dest)
 
 
 def write_json(path: Path, data: Any) -> None:

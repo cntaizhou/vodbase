@@ -184,13 +184,17 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
     }
     raw_name = str(data.get("name") or "").strip()
     name = raw_name if _usable_name(raw_name) else _name_from_payload(pid, payload_preview)
+    from models.store import load_settings
+
+    settings_now = load_settings()
+    default_aspect = str(settings_now.get("default_aspect") or "").strip() or _default_aspect(str(data.get("kind") or "promo"))
     payload = {
         "idea": data.get("idea") or "",
         "novel": data.get("novel") or "",
         "subtype": data.get("subtype") or "",
         "duration": data.get("duration") or _default_duration(str(data.get("kind") or "promo")),
         "style": data.get("style") or _default_style(str(data.get("kind") or "promo")),
-        "aspect": data.get("aspect") or _default_aspect(str(data.get("kind") or "promo")),
+        "aspect": data.get("aspect") or default_aspect,
         "style_template_id": data.get("style_template_id") or "",
         "style_prompt": data.get("style_prompt") or "",
         "style_single_take": bool(data.get("style_single_take")),
@@ -1124,6 +1128,7 @@ def _package_existing_still(pid: str, shot: dict[str, Any], preview: bool, shot_
         shot_index,
         still_path=still_path,
         plain=str(row.get("kind") or "promo") != "promo",
+        kind=str(row.get("kind") or "promo"),
     )
     return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
 
@@ -1222,6 +1227,7 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
             shot_index,
             still_path=still_path,
             plain=kind != "promo",
+            kind=kind,
         )
         info["image_model"] = still_model
         info["image_call_id"] = still_call
@@ -1980,7 +1986,7 @@ def pick_cover(pid: str, seconds: float, title: str = "") -> dict[str, Any]:
                 screens.append(item)
         text = screens[0] if screens else str(row.get("name") or "")
     cover = folder / "成片" / "封面.png"
-    overlay_cover_text(frame, cover, text)
+    overlay_cover_text(frame, cover, text, kind=str(row.get("kind") or ""))
     payload["cover_time"] = round(float(seconds), 3)
     payload["cover_title"] = text
     payload["cover_file"] = "成片/封面.png"
@@ -1993,7 +1999,9 @@ def export_deliverables(pid: str, master: bool, stems: bool, captions: bool, cov
     if not payload.get("film_confirmed"):
         raise RuntimeError("成片还没有确认，不能导出")
     folder = _dir(pid)
-    out_dir = OUTPUTS / "local" / pid
+    from models.store import output_rel, output_root
+
+    out_dir = output_root() / "local" / pid
     out_dir.mkdir(parents=True, exist_ok=True)
     exported: dict[str, str] = dict(payload.get("deliverables") or {})
     if master:
@@ -2125,7 +2133,9 @@ def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bo
         chosen = wm.resolve(str(watermark_id).strip())
         if not chosen:
             raise RuntimeError("挑选的水印不存在，请到设置里重新选择")
-    out_dir = OUTPUTS / "local" / pid
+    from models.store import output_root
+
+    out_dir = output_root() / "local" / pid
     out_dir.mkdir(parents=True, exist_ok=True)
 
     def apply_watermark(target: Path, item: dict[str, Any]) -> str:
@@ -2154,7 +2164,7 @@ def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bo
             burn_watermark(src, dest, "样片")
             payload["watermark_used"] = "样片"
             payload["watermark_reason"] = "还没有选定水印，样片已标出这是样片"
-        payload["sample_file"] = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
+        payload["sample_file"] = output_rel(dest)
     else:
         dest = out_dir / "成片.mp4"
         if chosen:
@@ -2165,7 +2175,7 @@ def export_film(pid: str, sample: bool, watermark_text: str | None, jianying: bo
             dest.write_bytes(src.read_bytes())
             payload["film_watermark_used"] = ""
             payload["film_watermark_reason"] = "正式成片默认不加用户水印"
-        payload["export_file"] = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
+        payload["export_file"] = output_rel(dest)
     payload["jianying_error"] = ""
     if jianying:
         _try_export_jianying(pid, row, payload, folder)

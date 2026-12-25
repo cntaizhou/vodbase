@@ -53,9 +53,19 @@
 vodbase agent say "做一条湖畔茶宣传广告"
 vodbase agent say "确认" --project 作品名
 vodbase agent status 作品名
+vodbase run 作品名 --from 分镜 --to 导出
+vodbase backup list
+vodbase backup create
+vodbase backup restore 备份文件名
 ```
 
-Windows 也可以运行开发目录里的 `vodbase.bat`。本机命令行不填 `--key` 时，读取 `config/agent.local.json`。
+Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat run 作品名 --from 分镜 --to 导出`）。本机命令行 agent 相关命令不填 `--key` 时，读取 `config/agent.local.json`。
+
+`vodbase run` 和网页向导走同一套调度函数，按 开始→剧本→定妆→分镜→预览→生成→配音→字幕→成片→导出 推进；仍停在确认剧本、确认预览、锁定音色、确认字幕校对、确认成片这些确认点，不会跳过成片确认，也不会在剧本未确认时继续。
+
+`vodbase backup` 和设置页的「本机备份与恢复」会先关闭本机服务，再备份作品、数据库、水印、库文件、模板和非密钥设置到开发目录的 `backups/`，完成后按需重启服务；恢复前自动留一份当前状态。密钥文件不读取、不写入，也不放进备份。
+
+设置页还可以改输出目录（默认开发目录下的 `outputs/`，必须在开发目录内）、默认画幅和平台规格、回收站保留时长（0 表示不自动清理），并查看本机环境检查和六套自带字体的版权声明与许可证全文。
 
 密钥保存在 `config/agent.local.json`，不提交 Git，也不写进日志。设置页可以重新生成，页面只显示掩码。
 
@@ -101,7 +111,12 @@ Windows 也可以运行开发目录里的 `vodbase.bat`。本机命令行不填 
 | ffmpeg-skill | https://github.com/kajisho5/ffmpeg-skill | MIT | 拼接、烧字幕、响度和导出。技能副本在 `skills/ffmpeg-skill`。接不通时改用本机 FFmpeg，并写进开发日志 |
 | FunASR | https://github.com/modelscope/FunASR | MIT（代码）；权重另有协议 | 中文字幕时间轴。字幕文字来自确认稿旁白或对白，校对确认后才烧进画面 |
 | GPT-SoVITS | https://github.com/bilibili/GPT-SoVITS | MIT | 本机配音。正式配音前先试听并锁定音色。没有可用音色时用中文说明，不假装已经配音 |
-| 思源黑体 Source Han Sans CN | https://github.com/adobe-fonts/source-han-sans | SIL Open Font License 1.1 | 自带中文字体和字幕 |
+| 思源黑体 Source Han Sans CN | https://github.com/adobe-fonts/source-han-sans | SIL Open Font License 1.1 | 自带中文正文、字幕和界面默认字体 |
+| 思源宋体 Source Han Serif CN | https://github.com/adobe-fonts/source-han-serif | SIL Open Font License 1.1 | 自带标题、海报和书面正文 |
+| 霞鹜文楷轻便版 LXGW WenKai Lite | https://github.com/lxgw/LxgwWenKai-Lite | SIL Open Font License 1.1 | 自带连环画旁白、文艺字幕；不太适合大段正文 |
+| 得意黑 Smiley Sans | https://github.com/atelier-anchor/smiley-sans | SIL Open Font License 1.1 | 自带广告标题、视频标题、文字动效；不适合正文 |
+| 站酷庆科黄油体 ZCOOL QingKe HuangYou | https://github.com/googlefonts/zcool-qingke-huangyou | SIL Open Font License 1.1 | 自带海报展示标题；只有一个字重 |
+| Inter | https://rsms.me/inter/ | SIL Open Font License 1.1 | 自带英文和数字；不含汉字 |
 | character-3d | https://github.com/CheshireMew/character-3d | MPL-2.0 | 按定妆图做可编辑三维角色。技能副本在 `skills/character-3d`。示例美术素材不接入 |
 | character-rig-craft | https://github.com/YILING0013/character-rig-craft | MIT | 绑骨、变形修正和动画检查。技能副本在 `skills/character-rig-craft` |
 | awesome-muse-prompts | 提交 `cbd4c44` | MIT | 风格提示词模板。清洗后的数据在 `templates/style/`。许可原文在 `third_party/awesome-muse-prompts/`。不带入封面图和结果视频 |
@@ -118,6 +133,8 @@ Windows 也可以运行开发目录里的 `vodbase.bat`。本机命令行不填 
 | animation-skills | https://github.com/Hmzbo/animation-skills | MIT / Apache-2.0（仅取 Motion Canvas、Three.js、Manim、WebGPU 着色器四套） | 只借鉴功能和管线思路并登记到代码动画台，不硬拷外部源码；排除 remotion（非 OSI 开源）和 gsap-motion（带竞业条款） |
 | Frame Atlas（画风预设结构参考） | — | 未复制任何代码、图片或原文案 | 只借鉴「媒介-色板-材质光影-提示词模板-动态建议-负面」的结构，全部为千幕原创 |
 | vue-sonner / @tanstack/vue-table / embla-carousel-vue / @floating-ui/vue / @number-flow/vue | npm | MIT | 前端组件与微交互依赖 |
+
+六套自带字体放在 `assets/fonts/` 对应子目录，每套旁边附自己的 `NOTICE.txt` 和非密钥许可证全文（`LICENSE.txt` / `LICENSE` / `OFL.txt`）。系统按用途自动选用，导出前授权说明写 SIL Open Font License 1.1。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，也不放进 `assets/fonts/` 或提交 Git。
 
 GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本机实际取用的代码若来自当前维护仓库，会在开发日志写明来源和版本。
 

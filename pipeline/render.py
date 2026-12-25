@@ -21,6 +21,12 @@ PALETTES = (
 
 
 def font_path() -> Path:
+    from pipeline import fonts as font_lib
+
+    try:
+        return font_lib.font_path("body", bold=False)
+    except FileNotFoundError:
+        pass
     candidates = [
         FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf",
         FONTS / "SourceHanSansCN-Regular.otf",
@@ -32,8 +38,41 @@ def font_path() -> Path:
 
 
 def bold_font_path() -> Path:
+    from pipeline import fonts as font_lib
+
+    try:
+        return font_lib.font_path("body", bold=True)
+    except FileNotFoundError:
+        pass
     bold = FONTS / "source-han-sans" / "SourceHanSansCN-Bold.otf"
     return bold if bold.exists() else font_path()
+
+
+def _title_font_for(kind: str, text: str = "") -> tuple[str, Path]:
+    """按用途自动选用标题字体：广告/视频/文字动效用得意黑，海报用站酷庆科黄油体，影视和动画用思源宋体，纯英文数字用 Inter。"""
+    from pipeline import fonts as font_lib
+
+    purpose = {
+        "promo": "video_title",
+        "social": "video_title",
+        "graphic": "poster_display_title",
+        "drama": "title",
+        "anime": "title",
+        "three": "title",
+    }.get(str(kind or ""), "title")
+    family_id = font_lib.family_for(purpose, text=text)
+    path = font_lib.font_path(purpose, bold=True, text=text)
+    return family_id, path
+
+
+def _copy_title_font(shot_dir: Path, kind: str, text: str = "") -> tuple[str, str]:
+    family_id, path = _title_font_for(kind, text)
+    ext = path.suffix.lower() or ".ttf"
+    target = shot_dir / f"TitleFont{ext}"
+    if path.resolve() != target.resolve():
+        shutil.copy2(path, target)
+    fmt = "opentype" if ext == ".otf" else "truetype"
+    return target.name, fmt
 
 
 def _plain_text(text: str) -> str:
@@ -182,9 +221,12 @@ def write_composition(
     still_path: Path | None = None,
     plain: bool = False,
     preview: bool = False,
+    kind: str = "",
 ) -> Path:
     shot_dir.mkdir(parents=True, exist_ok=True)
     _copy_runtime(shot_dir)
+    raw_title = "\n".join(part.strip() for part in (title or "").splitlines() if part.strip())
+    title_font_file, title_font_format = _copy_title_font(shot_dir, kind, raw_title)
     still_name = _place_still(shot_dir, still_path, width, height, preview=preview)
     bg, accent, ink, soft = PALETTES[shot_index % len(PALETTES)]
     if still_name:
@@ -194,7 +236,6 @@ def write_composition(
         bg = "#07090c"
         ink = "#f7f3ea"
         accent = "#f0d48a"
-    raw_title = "\n".join(part.strip() for part in (title or "").splitlines() if part.strip())
     caption_text = ""
     _ = subtitle
     title_text, title_size = _layout_title(raw_title, width, height, caption_text) if raw_title else ("", 0)
@@ -233,6 +274,7 @@ def write_composition(
   <style>
     @font-face {{ font-family: "Han"; src: url("SourceHanSansCN-Regular.otf") format("opentype"); font-weight: 400; }}
     @font-face {{ font-family: "Han"; src: url("SourceHanSansCN-Bold.otf") format("opentype"); font-weight: 700; }}
+    @font-face {{ font-family: "TitleFont"; src: url("{title_font_file}") format("{title_font_format}"); font-weight: 400 900; }}
     html, body {{ width: {width}px; height: {height}px; overflow: hidden; margin: 0; background: {bg}; color: {ink}; font-family: "Han", sans-serif; }}
     #stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden; }}
     .photo {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }}
@@ -244,7 +286,7 @@ def write_composition(
     .orb.b {{ width: {int(height * 0.14)}px; height: {int(height * 0.14)}px; right: {int(width * 0.1)}px; bottom: {int(height * 0.16)}px; opacity: 0.28; }}
     .copy {{ position: absolute; left: {int(width * 0.1)}px; right: {int(width * 0.1)}px; top: {int(height * 0.2)}px; bottom: {int(height * 0.1)}px; display: flex; flex-direction: column; align-items: {copy_align}; justify-content: {copy_justify}; gap: {copy_gap}px; overflow: visible; }}
     .bar {{ position: relative; height: {max(16, int(height * 0.028))}px; width: {int(width * 0.26)}px; max-width: {int(width * 0.32)}px; background: {accent}; opacity: 1; transform-origin: left center; flex-shrink: 0; }}
-    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: keep-all; overflow-wrap: normal; white-space: pre-line; text-align: {"center" if plain else "left"}; {title_shadow} }}
+    h1 {{ position: relative; margin: 0; padding-bottom: {max(12, int(height * 0.02))}px; max-width: 100%; font-family: "TitleFont", "Han", sans-serif; font-size: {title_size}px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.32; overflow: visible; word-break: keep-all; overflow-wrap: normal; white-space: pre-line; text-align: {"center" if plain else "left"}; {title_shadow} }}
     p {{ position: relative; margin: 0; max-width: 100%; font-size: {sub_size}px; color: {ink}; opacity: 0.95; line-height: 1.45; overflow: visible; word-break: break-word; {title_shadow} }}
     .tag {{ display: none; }}
   </style>
@@ -310,9 +352,10 @@ def render_hyperframes_shot(
     shot_index: int = 0,
     still_path: Path | None = None,
     plain: bool = False,
+    kind: str = "",
 ) -> dict[str, Any]:
     shot_dir = output.parent
-    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path, plain=plain, preview=preview)
+    write_composition(shot_dir, title, subtitle, seconds, width, height, shot_index, still_path, plain=plain, preview=preview, kind=kind)
     npx = which_tool("npx") or which_tool("npx.cmd") or "npx"
     quality = "draft" if preview else "standard"
     cmd = [

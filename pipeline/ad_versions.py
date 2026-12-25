@@ -113,9 +113,14 @@ def _render_version(
     fps: int = 30,
 ) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Bold.otf"
-    if not font_path.exists():
-        font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    from pipeline import fonts as font_lib
+
+    try:
+        font_path = font_lib.font_path("ad_title", bold=True, text=cta)
+    except FileNotFoundError:
+        font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Bold.otf"
+        if not font_path.exists():
+            font_path = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
     margin = max(8, int(round(min(width, height) * 0.05)))
     safe_pad = max(margin, int(round(width * (1 - SAFE_RATIO) / 2)), int(round(height * (1 - SAFE_RATIO) / 2)))
     has_audio = _has_audio(src)
@@ -235,7 +240,9 @@ def export_ad_versions(
     endcard = _asset_file(str(kit.get("endcard_asset_id") or "")) if can_brand else None
     cta = str(kit.get("cta_text") or "") if can_brand else ""
     footer = str(kit.get("footer_text") or "") if can_brand else ""
-    out_dir = OUTPUTS / "local" / pid / "ad"
+    from models.store import output_root
+
+    out_dir = output_root() / "local" / pid / "ad"
     out_dir.mkdir(parents=True, exist_ok=True)
     exported: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []

@@ -114,6 +114,14 @@ class SettingsIn(BaseModel):
     language: str | None = None
     watermark_text: str | None = None
     cost_limit: float | None = None
+    output_dir: str | None = None
+    default_aspect: str | None = None
+    default_platforms: list[str] | None = None
+    trash_retention_days: int | None = None
+
+
+class BackupIn(BaseModel):
+    note: str = ""
 
 
 class ExportIn(BaseModel):
@@ -477,21 +485,94 @@ def unicom_check() -> dict[str, Any]:
     return {"models": listed, "text": text, "video": video}
 
 
-@app.get("/api/settings")
-def settings() -> dict[str, Any]:
-    data = load_settings()
+ALLOWED_ASPECTS = ("16:9", "9:16", "1:1", "4:3", "3:4", "21:9")
+
+
+def settings_public(data: dict[str, Any]) -> dict[str, Any]:
+    from models.store import output_root
+
     data["agent_key"] = public_key_info(current_account())
     data["disk"] = disk_status()
+    try:
+        data["output_dir_resolved"] = str(output_root().relative_to(ROOT)).replace("\\", "/") + "/"
+    except Exception:  # noqa: BLE001
+        data["output_dir_resolved"] = str(output_root())
+    data["allowed_aspects"] = list(ALLOWED_ASPECTS)
+    data["trash_count"] = len(ws.list_trash())
     return data
+
+
+@app.get("/api/settings")
+def settings() -> dict[str, Any]:
+    return settings_public(load_settings())
 
 
 @app.post("/api/settings")
 def update_settings(body: SettingsIn) -> dict[str, Any]:
+    from app.paths import ROOT
+    from models.store import output_root
+
     data = body.model_dump(exclude_unset=True)
+    if "output_dir" in data:
+        raw = str(data.get("output_dir") or "outputs").strip().replace("\\", "/")
+        candidate = Path(raw)
+        if not candidate.is_absolute():
+            candidate = ROOT / candidate
+        try:
+            resolved = candidate.resolve()
+            root_resolved = ROOT.resolve()
+            if resolved != root_resolved and root_resolved not in resolved.parents:
+                raise HTTPException(400, "输出目录必须放在开发目录内。")
+            data["output_dir"] = str(resolved.relative_to(root_resolved)).replace("\\", "/") or "."
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(400, "输出目录不正确。") from exc
+    if "default_aspect" in data and data["default_aspect"] not in ALLOWED_ASPECTS:
+        raise HTTPException(400, "默认画幅不在支持范围内。")
+    if "default_platforms" in data:
+        allowed = [item for item in (data.get("default_platforms") or []) if item in ALLOWED_ASPECTS]
+        data["default_platforms"] = allowed or ["16:9"]
+    if "trash_retention_days" in data:
+        days = int(data.get("trash_retention_days") or 0)
+        if days < 0 or days > 3650:
+            raise HTTPException(400, "回收站保留天数要在 0 到 3650 之间。")
+        data["trash_retention_days"] = days
     saved = save_settings(data)
-    saved["agent_key"] = public_key_info(current_account())
-    saved["disk"] = disk_status()
-    return saved
+    output_root().mkdir(parents=True, exist_ok=True)
+    try:
+        ws.purge_expired_trash()
+    except Exception:  # noqa: BLE001
+        pass
+    return settings_public(saved)
+
+
+@app.get("/api/backups")
+def backups_list() -> dict[str, Any]:
+    from pipeline import backup as backup_lib
+
+    return {
+        "items": backup_lib.list_backups(),
+        "service_running": backup_lib.service_running(),
+        "note": "备份前先关闭相关服务；备份包括作品、数据库、水印、库文件和非密钥设置，放在开发目录的 backups/。密钥文件不读取、不写入。",
+    }
+
+
+@app.post("/api/backups")
+def backups_create(body: BackupIn) -> dict[str, Any]:
+    from pipeline import backup as backup_lib
+
+    return backup_lib.create_backup(note=body.note, restart=True, delay=1.5)
+
+
+@app.post("/api/backups/{name}/restore")
+def backups_restore(name: str) -> dict[str, Any]:
+    from pipeline import backup as backup_lib
+
+    try:
+        return backup_lib.restore_backup(name, restart=True, delay=1.5)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "备份没有恢复。")) from exc
 
 
 @app.get("/api/projects")
@@ -1858,13 +1939,21 @@ async def import_media(pid: str, file: UploadFile = File(...)) -> dict[str, Any]
 
 @app.get("/fonts/{name}")
 def fonts(name: str):
-    allowed = {"SourceHanSansCN-Regular.otf", "SourceHanSansCN-Bold.otf"}
-    if name not in allowed:
-        raise HTTPException(404, "字体不存在")
-    target = FONTS / "source-han-sans" / name
-    if not target.exists():
-        raise HTTPException(404, "字体不存在")
-    return FileResponse(target, media_type="font/otf")
+    from pipeline import fonts as font_lib
+
+    safe = Path(name).name
+    for path in font_lib.all_font_files():
+        if path.name == safe:
+            media = "font/otf" if path.suffix.lower() == ".otf" else "font/ttf"
+            return FileResponse(path, media_type=media)
+    raise HTTPException(404, "字体不存在")
+
+
+@app.get("/api/fonts")
+def fonts_list() -> dict[str, Any]:
+    from pipeline import fonts as font_lib
+
+    return font_lib.register_payload()
 
 
 @app.get("/media/{path:path}")

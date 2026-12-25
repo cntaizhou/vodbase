@@ -7,6 +7,7 @@ DATA = ROOT / "data"
 PROJECTS = ROOT / "projects"
 OUTPUTS = ROOT / "outputs"
 WATERMARKS = ROOT / "watermarks"
+BACKUPS = ROOT / "backups"
 LOGS = ROOT / "logs"
 CONFIG = ROOT / "config"
 SKILLS = ROOT / "skills"
@@ -20,5 +21,5 @@ SETTINGS = CONFIG / "settings.local.json"
 
 
 def ensure_dirs() -> None:
-    for path in (DATA, PROJECTS, OUTPUTS, WATERMARKS, LOGS, CONFIG, RUNTIME, FONTS):
+    for path in (DATA, PROJECTS, OUTPUTS, WATERMARKS, BACKUPS, LOGS, CONFIG, RUNTIME, FONTS):
         path.mkdir(parents=True, exist_ok=True)

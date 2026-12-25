@@ -289,12 +289,23 @@ CAPTION_STYLES = {
     "大号": {"scale": 1.18, "position": "bottom"},
     "小号": {"scale": 0.88, "position": "bottom"},
     "顶部": {"scale": 1.0, "position": "top"},
+    "文艺": {"scale": 0.95, "position": "bottom"},
+    "旁白": {"scale": 0.95, "position": "bottom"},
 }
 
 
 def burn_captions(src: Path, dest: Path, srt: Path, style_name: str = "") -> None:
+    from pipeline import fonts as font_lib
+
     dest.parent.mkdir(parents=True, exist_ok=True)
-    font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    caption_purpose = "literary_subtitle" if style_name in {"文艺", "旁白"} else "caption"
+    try:
+        font = font_lib.font_path(caption_purpose, bold=False, kind="drama" if caption_purpose == "literary_subtitle" else "")
+    except FileNotFoundError:
+        font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    font_family_name = font_lib.BY_ID[font_lib.family_for(caption_purpose)].get("css_family") or "Source Han Sans CN"
+    if "Source Han Sans" in font_family_name:
+        font_family_name = "Source Han Sans CN"
     width, height = _video_wh(src)
     style_spec = CAPTION_STYLES.get(style_name or "默认", CAPTION_STYLES["默认"])
     size = max(12, int(_caption_size_for(width, height) * float(style_spec["scale"])))
@@ -322,7 +333,7 @@ def burn_captions(src: Path, dest: Path, srt: Path, style_name: str = "") -> Non
             if height > width:
                 args.extend(["--fit-size", "on"])
             if font.exists():
-                args.extend(["--fonts-dir", str(font.parent), "--font", "Source Han Sans CN"])
+                args.extend(["--fonts-dir", str(font.parent), "--font", font_family_name])
             run_skill("caption.py", args)
             if dest.exists() and dest.stat().st_size > 1000:
                 _set_engine("ffmpeg-skill")
@@ -336,7 +347,7 @@ def burn_captions(src: Path, dest: Path, srt: Path, style_name: str = "") -> Non
     alignment = 2 if caption_position == "bottom" else 8
     style = f"Fontsize={fallback_size},PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,MarginV={margin_v},Alignment={alignment}"
     if font_arg:
-        vf = f"subtitles='{srt_arg}':force_style='FontName=Source Han Sans CN,{style}':fontsdir='{font.parent.resolve().as_posix().replace(':', '\\\\:')}'"
+        vf = f"subtitles='{srt_arg}':force_style='FontName={font_family_name},{style}':fontsdir='{font.parent.resolve().as_posix().replace(':', '\\\\:')}'"
     else:
         vf = f"subtitles='{srt_arg}':force_style='{style}'"
     subprocess.run(
@@ -377,8 +388,13 @@ def normalize_loudness(src: Path, dest: Path) -> None:
 
 
 def burn_watermark(src: Path, dest: Path, text: str) -> None:
+    from pipeline import fonts as font_lib
+
     dest.parent.mkdir(parents=True, exist_ok=True)
-    font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
+    try:
+        font = font_lib.font_path("watermark", bold=False, text=text)
+    except FileNotFoundError:
+        font = FONTS / "source-han-sans" / "SourceHanSansCN-Regular.otf"
     skill_overlay = skill_script("overlay.py") or (ROOT / "vendor" / "ffmpeg-skill" / "scripts" / "overlay.py")
     if text and skill_overlay.exists() and font.exists():
         try:

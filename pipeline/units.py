@@ -552,7 +552,9 @@ def export_tables(pid: str) -> dict[str, Any]:
         who = str(shot.get("dialogue") or "").strip()
         if who:
             dialogue_rows.append(f"| 分镜 {shot.get('id')} | 画外音/对白 | {who.replace('|', '｜')} |")
-    out_dir = OUTPUTS / "local" / pid / "表格"
+    from models.store import output_rel, output_root
+
+    out_dir = output_root() / "local" / pid / "表格"
     out_dir.mkdir(parents=True, exist_ok=True)
     scene_md = "\n".join(
         [
@@ -594,7 +596,7 @@ def export_tables(pid: str) -> dict[str, Any]:
     for name, text in (("分场表.md", scene_md), ("对白表.md", dialogue_md), ("角色表.md", char_md)):
         dest = out_dir / name
         dest.write_text(text, encoding="utf-8")
-        rel = str(dest.relative_to(OUTPUTS.parent)).replace("\\", "/")
+        rel = output_rel(dest)
         files[name] = rel
     payload["tables_export"] = {"files": files, "updated_at": now()}
     proj._persist(row, payload, row.get("step") or "export", row.get("status") or "已导出表格")

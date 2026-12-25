@@ -4,10 +4,10 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from app.paths import CONFIG, OUTPUTS, PROJECTS, ROOT, RUNTIME, WATERMARKS
+from app.paths import BACKUPS, CONFIG, OUTPUTS, PROJECTS, ROOT, RUNTIME, WATERMARKS
 
 MIN_FREE_BYTES = 1_000_000_000
-PROTECTED_ROOTS = (PROJECTS, OUTPUTS, CONFIG, WATERMARKS, ROOT / "library", ROOT / "data")
+PROTECTED_ROOTS = (PROJECTS, OUTPUTS, CONFIG, WATERMARKS, BACKUPS, ROOT / "library", ROOT / "data")
 TEMP_DIRS = (
     RUNTIME / "tmp",
     RUNTIME / "pip-cache",
