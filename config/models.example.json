@@ -112,22 +112,22 @@
     {
       "id": "extb-prod-b/doubao-seedance-2-0-260128-s",
       "provider": "unicom",
-      "call_id": "doubao-seedance-2-0-260128-s"
+      "call_id": "doubao-seedance-2-0-260128"
     },
     {
       "id": "extb-prod-b/doubao-seedance-2-0-fast-260128-s",
       "provider": "unicom",
-      "call_id": "doubao-seedance-2-0-fast-260128-s"
+      "call_id": "doubao-seedance-2-0-fast-260128"
     },
     {
       "id": "extb-prod-b/doubao-seedance-2-0-mini-260615-s",
       "provider": "unicom",
-      "call_id": "doubao-seedance-2-0-mini-260615-s"
+      "call_id": "doubao-seedance-2-0-mini-260615"
     },
     {
       "id": "extb-prod-b/doubao-seedance-2-5-260628-s",
       "provider": "unicom",
-      "call_id": "doubao-seedance-2-5-260628-s"
+      "call_id": "doubao-seedance-2-5-260628"
     },
     {
       "id": "gemini-omni-flash",
@@ -327,72 +327,72 @@
     {
       "id": "deepseek-v4-flash",
       "provider": "unicom",
-      "call_id": "deepseek-v4-flash"
+      "call_id": "yj/deepseek-v4-flash"
     },
     {
       "id": "exta-prod-b/minimax-m3",
       "provider": "unicom",
-      "call_id": "minimax-m3"
+      "call_id": "yj/minimax-m3"
     },
     {
       "id": "minimax-m2.5",
       "provider": "unicom",
-      "call_id": "minimax-m2.5"
+      "call_id": "yj/minimax-m2.5"
     },
     {
       "id": "exta-prod-b/deepseek-v4.1-flash",
       "provider": "unicom",
-      "call_id": "deepseek-v4.1-flash"
+      "call_id": "yj/deepseek-v4.1-flash"
     },
     {
       "id": "deepseek-v3",
       "provider": "unicom",
-      "call_id": "deepseek-v3"
+      "call_id": "yj/deepseek-v3"
     },
     {
       "id": "exta-prod-b/deepseek-v4-pro-0813",
       "provider": "unicom",
-      "call_id": "deepseek-v4-pro-0813"
+      "call_id": "yj/deepseek-v4-pro-0813"
     },
     {
       "id": "coazai-prod-b/glm-5.3",
       "provider": "unicom",
-      "call_id": "glm-5.3"
+      "call_id": "yj/glm-5.3"
     },
     {
       "id": "exta-prod-b/glm-5.3-flash",
       "provider": "unicom",
-      "call_id": "glm-5.3-flash"
+      "call_id": "yj/glm-5.3-flash"
     },
     {
       "id": "qwen3-235b-a22b-2507",
       "provider": "unicom",
-      "call_id": "qwen3-235b-a22b-2507"
+      "call_id": "yj/qwen3-235b-a22b-2507"
     },
     {
       "id": "qwen3.5-397b-a17b",
       "provider": "unicom",
-      "call_id": "qwen3.5-397b-a17b"
+      "call_id": "yj/qwen3.5-397b-a17b"
     },
     {
       "id": "exta-prod-b/qwen3.8-max",
       "provider": "unicom",
-      "call_id": "qwen3.8-max"
+      "call_id": "yj/qwen3.8-max"
     },
     {
       "id": "exta-prod-b/qwen3.8-flash",
       "provider": "unicom",
-      "call_id": "qwen3.8-flash"
+      "call_id": "yj/qwen3.8-flash"
     },
     {
       "id": "exta-prod-b/kimi-k3",
       "provider": "unicom",
-      "call_id": "kimi-k3"
+      "call_id": "yj/kimi-k3"
     },
     {
       "id": "exta-prod-b/kimi-k3.1-pro",
       "provider": "unicom",
-      "call_id": "kimi-k3.1-pro"
+      "call_id": "yj/kimi-k3.1-pro"
     },
     {
       "id": "gpt-6.3-astra",

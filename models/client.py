@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from models.catalog import strip_unicom_prefix
+from models.catalog import unicom_call_id
 from models.store import mask_key, provider_base, provider_keys
 
 
@@ -36,7 +36,7 @@ def chat(provider: str, model: dict[str, Any], messages: list[dict[str, Any]], t
         raise ModelCallError(f"{provider} 没有可用密钥")
     call_id = model.get("call_id") or ""
     if provider == "unicom":
-        call_id = strip_unicom_prefix(model["id"])
+        call_id = unicom_call_id(model.get("id") or model.get("call_id") or "", model.get("capabilities"))
     if not call_id:
         raise ModelCallError(f"{model['id']} 的调用 ID 待核对，未调用")
     last_error = ""
@@ -229,7 +229,7 @@ def check_unicom_video() -> dict[str, Any]:
     if not keys:
         return {"ok": False, "called": False, "reason": "本机没有联通密钥，没有真实调用"}
     base = provider_base("unicom").rstrip("/")
-    model = strip_unicom_prefix("extb-prod-b/doubao-seedance-2-0-mini-260615-s")
+    model = unicom_call_id("extb-prod-b/doubao-seedance-2-0-mini-260615-s", ["视频"])
     last = ""
     for key in keys:
         try:

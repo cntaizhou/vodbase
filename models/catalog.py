@@ -436,12 +436,32 @@ def strip_unicom_prefix(model_id: str) -> str:
     return model_id
 
 
+def unicom_call_id(model_id: str, capabilities: list | None = None) -> str:
+    """Map a catalog id to the id this tenant actually accepts.
+
+    Text models must keep the yj/ prefix. Video models use the listed id
+    without the extb prefix and without the trailing -s. Embedding and
+    rerank ids are sent as listed.
+    """
+    bare = strip_unicom_prefix(str(model_id or ""))
+    caps = [str(item) for item in (capabilities or [])]
+    if "视频" in caps or bare.startswith("doubao-seedance"):
+        if bare.endswith("-s"):
+            bare = bare[:-2]
+        return bare
+    if "向量" in caps or "embed" in bare or "reranker" in bare:
+        return bare
+    if bare.startswith("yj/"):
+        return bare
+    return "yj/" + bare if bare else bare
+
+
 def catalog_models() -> list[dict[str, Any]]:
     out = []
     for item in MODELS:
         row = dict(item)
         if row["provider"] == "unicom":
-            row["call_id"] = strip_unicom_prefix(row["id"])
+            row["call_id"] = unicom_call_id(row["id"], row.get("capabilities"))
         out.append(row)
     return out
 
