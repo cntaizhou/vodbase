@@ -28,6 +28,22 @@ export function t(key: string, vars: Record<string, string | number> = {}) {
   return text;
 }
 
+/** 把后端常见中文错误提示按界面语言显示。中英文案集中在 locales.json 的 err.* 中。 */
+export function translateError(text: string) {
+  const raw = String(text || "");
+  if (!raw || !isEnglish()) return raw;
+  const en = pack.en || {};
+  const zh = pack["zh-CN"] || {};
+  for (const key of Object.keys(zh)) {
+    if (!key.startsWith("err.")) continue;
+    const source = zh[key];
+    if (!source) continue;
+    if (raw === source) return en[key] || raw;
+    if (raw.includes(source) && en[key]) return raw.split(source).join(en[key]);
+  }
+  return raw;
+}
+
 export function kindName(id: string, fallback = "") {
   return t(`kind.${id}`) !== `kind.${id}` ? t(`kind.${id}`) : fallback || id;
 }

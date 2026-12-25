@@ -1,11 +1,11 @@
 <template>
   <div>
     <section class="card" v-if="units?.enabled && units.items.length">
-      <h2>按{{ units.unit_type || "段" }}推进</h2>
+      <h2>{{ t("writer.unitsTitle", { type: units.unit_type || t("writer.unitDefault") }) }}</h2>
       <p class="muted">
         先完成当前一{{ units.unit_type || "段" }}，确认后再进入下一{{ units.unit_type || "段" }}。已确认的保留结果，后面失败可以从失败处继续。
-        <span v-if="units.mode === 'compose'">{{ units.whole_source || "全部确认后先合成整稿，再看整片。" }}</span>
-        <span v-else>每{{ units.unit_type || "段" }}单独确认和确认成片；没确认的{{ units.unit_type || "段" }}不能拿去正式生成。</span>
+        <span v-if="units.mode === 'compose'">{{ units.whole_source || t("writer.composeHint") }}</span>
+        <span v-else>{{ t("writer.episodeHint", { type: units.unit_type || t("writer.unitDefault") }) }}</span>
       </p>
       <div class="row" style="margin-bottom: 8px">
         <span v-for="item in units.items" :key="item.id" class="status-pill" :class="item.index === units.index ? 'ok' : ''">
@@ -13,29 +13,29 @@
         </span>
       </div>
       <div class="row">
-        <span v-if="units.items[units.index]">当前：{{ units.items[units.index].label }} · {{ units.items[units.index].status }}
+        <span v-if="units.items[units.index]">{{ t("writer.current") }}: {{ units.items[units.index].label }} · {{ units.items[units.index].status }}
           <span v-if="units.items[units.index].error" class="muted"> · {{ units.items[units.index].error }}</span>
         </span>
-        <button class="secondary" type="button" :disabled="ws.busy.value || units.index <= 0" @click="ws.prevUnit()">上一{{ units.unit_type || "段" }}</button>
-        <button class="secondary" type="button" :disabled="ws.busy.value || units.index >= units.items.length - 1" @click="ws.nextUnit()">下一{{ units.unit_type || "段" }}</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value || units.index <= 0" @click="ws.prevUnit()">{{ t("writer.prevUnit", { type: units.unit_type || t("writer.unitDefault") }) }}</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value || units.index >= units.items.length - 1" @click="ws.nextUnit()">{{ t("writer.nextUnit", { type: units.unit_type || t("writer.unitDefault") }) }}</button>
         <template v-if="units.mode === 'episode' && units.items[units.index]?.film_confirmed">
           <button
             type="button"
             :disabled="ws.busy.value || units.index >= units.items.length - 1"
             @click="ws.nextUnit()"
           >
-            这一{{ units.unit_type || "段" }}成片已确认，进入下一{{ units.unit_type || "段" }}
+            {{ t("writer.nextConfirmed", { type: units.unit_type || t("writer.unitDefault") }) }}
           </button>
         </template>
       </div>
-      <p v-if="units.whole_composed" class="muted">各{{ units.unit_type || "段" }}已确认并合成整稿。整稿确认后再写整片分镜、看成片；各{{ units.unit_type || "段" }}确认不代替整片成片确认。</p>
+      <p v-if="units.whole_composed" class="muted">{{ t("writer.wholeComposed", { type: units.unit_type || t("writer.unitDefault") }) }}</p>
       <div class="row" style="margin-top: 8px">
         <label class="row" style="margin: 0; width: auto">
-          <span class="muted">{{ units.unit_type || "段" }}数</span>
+          <span class="muted">{{ t("writer.unitCount", { type: units.unit_type || t("writer.unitDefault") }) }}</span>
           <input v-model.number="unitCount" type="number" min="1" max="60" style="width: 80px" />
         </label>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">保存段数</button>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.planUnitRoutes()">按分段排镜头路线</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">{{ t("writer.saveCount") }}</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.planUnitRoutes()">{{ t("writer.planRoutes") }}</button>
       </div>
       <div v-if="unitRoutes.length" style="margin-top: 8px">
         <div v-for="unit in unitRoutes" :key="'ur-' + unit.unit_id" class="muted">
@@ -59,14 +59,14 @@
       </div>
 
       <div v-if="tab === 'idea'">
-        <h2>想法与小说</h2>
-        <p class="muted">这里是立项时写下的想法和导入的小说。需要改写时，可以在陈景天对话里说「改成……」。</p>
-        <label>想法</label>
-        <pre class="plain">{{ ws.payload.value.idea || "还没有填写想法。" }}</pre>
-        <label>小说或参考稿</label>
-        <pre class="plain">{{ ws.payload.value.novel || "还没有导入小说。" }}</pre>
+        <h2>{{ t("writer.ideaTitle") }}</h2>
+        <p class="muted">{{ t("writer.ideaHint") }}</p>
+        <label>{{ t("create.idea") }}</label>
+        <pre class="plain">{{ ws.payload.value.idea || t("writer.ideaEmpty") }}</pre>
+        <label>{{ t("writer.novelLabel") }}</label>
+        <pre class="plain">{{ ws.payload.value.novel || t("writer.novelEmpty") }}</pre>
         <div v-if="(ws.payload.value.novel_chapters || []).length" style="margin-top: 10px">
-          <h3>已导入章节</h3>
+          <h3>{{ t("writer.chapters") }}</h3>
           <div class="row">
             <button
               v-for="item in ws.payload.value.novel_chapters"
@@ -75,16 +75,16 @@
               :class="item.index === ws.payload.value.novel_chapter_index ? '' : 'secondary'"
               @click="ws.loadChapter(item.index)"
             >
-              {{ item.title }}（{{ item.chars }} 字）
+              {{ item.title }} ({{ t("writer.chars", { n: item.chars }) }})
             </button>
           </div>
         </div>
         <div style="margin-top: 12px">
-          <h3>小说分析</h3>
-          <p class="muted">提取人物、人物关系、情节线、场景、关键事件，并给出适合先改编的章节范围。分析结果可以回看，不代替确认剧本。</p>
+          <h3>{{ t("writer.analysis") }}</h3>
+          <p class="muted">{{ t("writer.analysisHint") }}</p>
           <div class="row">
-            <input v-model="rangeText" placeholder="希望先改编的章节范围（可不填）" style="max-width: 280px" />
-            <button class="secondary" type="button" :disabled="analyzing" @click="runAnalysis">{{ analyzing ? "分析中…" : "分析这部小说" }}</button>
+            <input v-model="rangeText" :placeholder="t('writer.rangePh')" style="max-width: 280px" />
+            <button class="secondary" type="button" :disabled="analyzing" @click="runAnalysis">{{ analyzing ? t("common.loading") : t("writer.analyze") }}</button>
           </div>
           <p v-if="analysisNote" class="muted">{{ analysisNote }}</p>
           <div v-if="analysis" style="margin-top: 8px">
@@ -95,7 +95,7 @@
             <p class="muted">摘要：{{ analysis.summary || "无" }}</p>
             <p v-if="analysis.fallback" class="muted">{{ analysis.fallback }}</p>
             <details v-if="(analysis.chapters || []).length" style="margin-bottom: 8px">
-              <summary>逐章分析明细</summary>
+              <summary>{{ t("writer.analysisDetail") }}</summary>
               <div v-for="ch in analysis.chapters" :key="'ch-' + ch.index" class="muted">
                 {{ ch.title }} · {{ ch.status }} · {{ ch.chars || 0 }} 字<template v-if="ch.chunks"> · {{ ch.chunks }} 段</template>
                 <span v-if="ch.error"> · {{ ch.error }}</span>
@@ -111,54 +111,54 @@
       </div>
 
       <div v-else-if="tab === 'structure'">
-        <h2>结构与编剧方法</h2>
-        <p class="muted">结构由编剧环节写出，确认剧本前可以回改。选用编剧技能和参考模板后，写入这部作品的能力组合，下次写策划和稿时会按选用的方法执行。</p>
+        <h2>{{ t("writer.structureTitle") }}</h2>
+        <p class="muted">{{ t("writer.structureHint") }}</p>
         <pre class="plain">{{ ws.payload.value.plan || "还没有写出结构。可以回到主工作台用陈景天或一键生成先写策划。" }}</pre>
-        <h3>选用编剧技能</h3>
+        <h3>{{ t("writer.skills") }}</h3>
         <div class="row">
           <label v-for="item in skills" :key="item.id" class="row" style="margin: 0; width: auto" :title="item.can">
             <input type="checkbox" style="width: auto" :checked="pickedSkills.includes(item.id)" @change="toggleSkill(item.id)" />
             <span>{{ item.name }}</span>
           </label>
         </div>
-        <label>参考模板或结构要求</label>
-        <input v-model="templatesText" placeholder="例如：三幕结构，开头 3 秒给钩子" />
+        <label>{{ t("writer.templates") }}</label>
+        <input v-model="templatesText" :placeholder="t('writer.templatesPh')" />
         <div class="row" style="margin-top: 10px">
-          <button type="button" :disabled="saving" @click="saveSkills">{{ saving ? "保存中…" : "保存编剧方法" }}</button>
+          <button type="button" :disabled="saving" @click="saveSkills">{{ saving ? t("common.saving") : t("writer.saveMethod") }}</button>
         </div>
         <p v-if="skillNote" class="muted">{{ skillNote }}</p>
       </div>
 
       <div v-else-if="tab === 'script'">
-        <h2>确认剧本</h2>
+        <h2>{{ t("writer.scriptTitle") }}</h2>
         <button class="secondary" @click="ws.saveAsTemplate" :disabled="ws.busy.value">{{ t("project.saveTemplate") }}</button>
         <p v-if="!ws.payload.value.script_confirmed && ws.payload.value.script" class="muted">{{ ws.scriptConfirmHint.value }}</p>
-        <p v-if="ws.payload.value.input_mode === 'script'" class="muted">导入的现成稿：确认前后面不能正式生成。可以在下面直接改，或在陈景天对话里说「改成……」，系统只改这一份稿，不会丢掉重写。</p>
+        <p v-if="ws.payload.value.input_mode === 'script'" class="muted">{{ t("writer.importedHint") }}</p>
         <p v-if="ws.payload.value.input_mode === 'novel' && ws.payload.value.novel_chapter_title" class="muted">当前读取的小说章节：{{ ws.payload.value.novel_chapter_title }}</p>
         <textarea v-model="ws.script.value" rows="14" @input="ws.dirty.value = true"></textarea>
         <div v-if="placementSummary.length" class="banner" style="margin-top: 8px">
-          <strong>植入清单（和剧本正文一起确认）</strong>
+          <strong>{{ t("writer.placementList") }}</strong>
           <div v-for="(note, index) in placementSummary" :key="'pl-' + index" class="muted">{{ note }}</div>
         </div>
         <div v-if="(ws.payload.value.placement_confirmation || []).length" class="banner">
-          <strong>确认时的植入核对</strong>
+          <strong>{{ t("writer.placementCheck") }}</strong>
           <div v-for="(note, index) in ws.payload.value.placement_confirmation" :key="'pc-' + index" class="muted">{{ note }}</div>
         </div>
         <p v-if="ws.payload.value.spoken_seconds" class="muted">旁白和口播按真实配音对照：{{ ws.payload.value.spoken_seconds }} 秒。目标时长 {{ ws.payload.value.duration }} 秒。系统不编造语速。</p>
         <div class="row" style="margin-top: 10px">
-          <button class="secondary" @click="ws.saveScript">保存修改</button>
-          <button class="secondary" @click="ws.revert">退回上一版</button>
-          <button class="confirm-pop" @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">确认剧本</button>
+          <button class="secondary" @click="ws.saveScript">{{ t("writer.saveScript") }}</button>
+          <button class="secondary" @click="ws.revert">{{ t("writer.revert") }}</button>
+          <button class="confirm-pop" @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">{{ t("writer.confirmScript") }}</button>
         </div>
       </div>
 
       <div v-else>
-        <h2>视觉设定</h2>
-        <p class="muted">视觉设定和连戏锁在数字资产台与导演拍摄台维护。</p>
-        <pre class="plain">{{ ws.payload.value.visual_bible || "还没有写出视觉设定。确认剧本并做出定妆后会出现在这里。" }}</pre>
+        <h2>{{ t("assets.visualTitle") }}</h2>
+        <p class="muted">{{ t("writer.visualHint") }}</p>
+        <pre class="plain">{{ ws.payload.value.visual_bible || t("writer.visualEmpty") }}</pre>
         <div class="row" style="margin-top: 10px">
-          <button class="secondary" type="button" @click="$emit('open', 'assets')">去数字资产台</button>
-          <button class="secondary" type="button" @click="$emit('open', 'director')">去导演拍摄台</button>
+          <button class="secondary" type="button" @click="$emit('open', 'assets')">{{ t("writer.goAssets") }}</button>
+          <button class="secondary" type="button" @click="$emit('open', 'director')">{{ t("writer.goDirector") }}</button>
         </div>
       </div>
     </section>

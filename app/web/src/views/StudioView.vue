@@ -3,12 +3,12 @@
     <section class="card studio-head">
       <div class="row" style="justify-content: space-between">
         <div>
-          <strong>{{ ws.project.value?.name || "作品" }}</strong>
+          <strong>{{ ws.project.value?.name || t("studio.work") }}</strong>
           <span class="muted"> · {{ ws.project.value?.status || "" }} · {{ ws.stepText.value }}</span>
         </div>
         <div class="row">
-          <router-link class="btn secondary" to="/">工作台首页</router-link>
-          <router-link class="btn secondary" :to="'/project/' + projectId">旧版长页</router-link>
+          <router-link class="btn secondary" to="/">{{ t("studio.home") }}</router-link>
+          <router-link class="btn secondary" :to="'/project/' + projectId" :title="t('studio.legacyHint')">{{ t("studio.legacy") }}</router-link>
         </div>
       </div>
       <StepBar :steps="steps" @open="openStation" />
@@ -16,8 +16,8 @@
 
     <div class="studio-grid">
       <aside class="card studio-side">
-        <h3>功能工具区</h3>
-        <p class="muted">每台独立可用，做完回到主工作台继续。确认点不变。</p>
+        <h3>{{ t("studio.tools") }}</h3>
+        <p class="muted">{{ t("studio.toolsHint") }}</p>
         <StationNav :current="station" @open="openStation" />
       </aside>
 
@@ -65,6 +65,7 @@ import TimelineStation from "../components/stations/TimelineStation.vue";
 import VoiceStation from "../components/stations/VoiceStation.vue";
 import WriterStation from "../components/stations/WriterStation.vue";
 import { WORKSPACE_KEY } from "../workspace/context";
+import { t } from "../i18n";
 import { STATIONS, nextStation, stationName } from "../workspace/stations";
 import { createProjectWorkspace } from "../workspace/useProjectWorkspace";
 
@@ -115,7 +116,12 @@ const stationHints: Record<string, string> = {
   export: "确认成片后才导出。剪映草稿是可选项，不代替成片交付。",
   capabilities: "勾选本作品要用的能力，保存为我的流程。质检和确认点不能关。",
 };
-const stationHint = computed(() => stationHints[station.value] || ws.userNeed.value || "");
+const stationHint = computed(() => {
+  const key = `hint.${station.value}`;
+  const value = t(key);
+  if (value !== key) return value;
+  return stationHints[station.value] || ws.userNeed.value || "";
+});
 
 function openStation(id: string) {
   router.push(`/project/${projectId.value}/studio/${id}`).catch(() => undefined);

@@ -110,6 +110,28 @@ class KeyIn(BaseModel):
     key: str
 
 
+class ProviderIn(BaseModel):
+    name: str | None = None
+    base_url: str | None = None
+    enabled: bool | None = None
+
+
+class ModelIn(BaseModel):
+    id: str | None = None
+    name: str | None = None
+    provider: str | None = None
+    call_id: str | None = None
+    capabilities: list[str] | str | None = None
+    tiers: list[str] | str | None = None
+    summary: str | None = None
+    strengths: str | None = None
+    price: str | None = None
+    price_source: str | None = None
+    checked: str | None = None
+    enabled: bool | None = None
+    official: str | None = None
+
+
 class SettingsIn(BaseModel):
     language: str | None = None
     watermark_text: str | None = None
@@ -468,13 +490,82 @@ def models() -> dict[str, Any]:
 
 @app.post("/api/models/key")
 def save_key(body: KeyIn) -> dict[str, Any]:
-    data = load_local()
-    keys = data["providers"].setdefault(body.provider, {"keys": [], "enabled": True}).setdefault("keys", [])
-    value = body.key.strip()
-    if value and value not in keys:
-        keys.append(value)
-    save_local(data)
-    return public_config()
+    from models.store import add_provider_key
+
+    try:
+        return add_provider_key(body.provider, body.key)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/models/providers/{provider_id}")
+def update_provider(provider_id: str, body: ProviderIn) -> dict[str, Any]:
+    from models.store import save_provider
+
+    try:
+        return save_provider(provider_id, body.model_dump(exclude_unset=True, exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.delete("/api/models/providers/{provider_id}")
+def remove_provider(provider_id: str) -> dict[str, Any]:
+    from models.store import delete_provider
+
+    try:
+        return delete_provider(provider_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/models/providers/{provider_id}/keys")
+def add_provider_key_route(provider_id: str, body: KeyIn) -> dict[str, Any]:
+    from models.store import add_provider_key
+
+    try:
+        return add_provider_key(provider_id, body.key)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.delete("/api/models/providers/{provider_id}/keys/{index}")
+def delete_provider_key_route(provider_id: str, index: int) -> dict[str, Any]:
+    from models.store import remove_provider_key
+
+    try:
+        return remove_provider_key(provider_id, index)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/models/custom")
+def create_model_route(body: ModelIn) -> dict[str, Any]:
+    from models.store import add_model
+
+    try:
+        return add_model(body.model_dump(exclude_unset=True, exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/models/{model_id:path}")
+def update_model_route(model_id: str, body: ModelIn) -> dict[str, Any]:
+    from models.store import save_model
+
+    try:
+        return save_model(model_id, body.model_dump(exclude_unset=True, exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.delete("/api/models/{model_id:path}")
+def delete_model_route(model_id: str) -> dict[str, Any]:
+    from models.store import delete_model
+
+    try:
+        return delete_model(model_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/unicom/check")
@@ -1753,8 +1844,16 @@ def cleanup_temp_files() -> dict[str, Any]:
 
 
 @app.get("/api/ops")
-def ops(project_id: str = "") -> list[dict[str, Any]]:
-    return list_ops(project_id, 40)
+def ops(project_id: str = "", action: str = "", limit: int = 40, offset: int = 0) -> dict[str, Any]:
+    from app.db import count_ops
+
+    items = list_ops(project_id, limit, offset, action)
+    return {
+        "items": items,
+        "total": count_ops(project_id, action),
+        "limit": max(1, min(int(limit), 500)),
+        "offset": max(0, int(offset)),
+    }
 
 
 @app.get("/api/habits")

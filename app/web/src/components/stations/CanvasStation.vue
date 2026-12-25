@@ -1,36 +1,36 @@
 <template>
   <section class="card">
-    <h2>画布</h2>
-    <p class="muted">节点是能力、资产或镜头，连线表示引用。保存后写入本作品画布文件，和分镜同源。</p>
+    <h2>{{ t("canvas.title") }}</h2>
+    <p class="muted">{{ t("canvas.lead") }}</p>
     <div class="row">
-      <button class="secondary" type="button" :disabled="busy" @click="seed">按分镜铺开</button>
-      <button type="button" :disabled="busy" @click="save">保存画布</button>
-      <button class="secondary" type="button" :disabled="busy" @click="syncClasses">刷新高亮</button>
+      <button class="secondary" type="button" :disabled="busy" @click="seed">{{ t("canvas.seed") }}</button>
+      <button type="button" :disabled="busy" @click="save">{{ t("canvas.save") }}</button>
+      <button class="secondary" type="button" :disabled="busy" @click="syncClasses">{{ t("canvas.refresh") }}</button>
     </div>
     <div class="row" style="margin-top: 8px">
-      <span class="muted">加上节点：</span>
+      <span class="muted">{{ t("canvas.addNode") }}</span>
       <button v-for="item in nodeKinds" :key="item.id" class="secondary" type="button" @click="addNode(item)">{{ item.name }}</button>
     </div>
     <div class="row" style="margin-top: 10px">
-      <input v-model="rerunText" placeholder="整组重跑时写要改的地方；不填就按当前提示词重跑" style="max-width: 420px" />
-      <button class="secondary" type="button" :disabled="busy" @click="selectAllShots">选中全部镜头</button>
-      <button class="secondary" type="button" :disabled="busy" @click="rerunSelected">重跑选中的镜头（{{ picked.length }}）</button>
+      <input v-model="rerunText" :placeholder="t('canvas.rerunPh')" style="max-width: 420px" />
+      <button class="secondary" type="button" :disabled="busy" @click="selectAllShots">{{ t("canvas.selectAll") }}</button>
+      <button class="secondary" type="button" :disabled="busy" @click="rerunSelected">{{ t("canvas.rerunSelected", { n: picked.length }) }}</button>
     </div>
     <div class="row" style="margin-top: 10px">
-      <input v-model="assistText" placeholder="画布助手：例如把剧本、角色、风格模板和导出连到分镜" style="max-width: 420px" />
-      <button class="secondary" type="button" :disabled="busy || !assistText.trim()" @click="askAssist">生成提案</button>
-      <button v-if="proposal" class="secondary" type="button" @click="proposal = null">放弃提案</button>
+      <input v-model="assistText" :placeholder="t('canvas.assistPh')" style="max-width: 420px" />
+      <button class="secondary" type="button" :disabled="busy || !assistText.trim()" @click="askAssist">{{ t("canvas.makeProposal") }}</button>
+      <button v-if="proposal" class="secondary" type="button" @click="proposal = null">{{ t("canvas.dropProposal") }}</button>
     </div>
     <div v-if="proposal" class="cue-row" style="margin-top: 8px">
-      <strong>提案（先看后应用）</strong>
+      <strong>{{ t("canvas.proposal") }}</strong>
       <div class="muted">{{ proposal.summary }}</div>
-      <div v-for="node in proposal.nodes" :key="'pn-' + String(node.id)" class="muted">新增节点：{{ (node.data as any)?.label || node.id }}</div>
-      <div v-for="edge in proposal.edges" :key="'pe-' + String(edge.id)" class="muted">新增连线：{{ edge.source }} → {{ edge.target }}</div>
+      <div v-for="node in proposal.nodes" :key="'pn-' + String(node.id)" class="muted">{{ t("canvas.newNode") }}: {{ (node.data as any)?.label || node.id }}</div>
+      <div v-for="edge in proposal.edges" :key="'pe-' + String(edge.id)" class="muted">{{ t("canvas.newEdge") }}: {{ edge.source }} → {{ edge.target }}</div>
       <div class="row" style="margin-top: 8px">
-        <button type="button" :disabled="busy" @click="applyProposal">应用到画布</button>
+        <button type="button" :disabled="busy" @click="applyProposal">{{ t("canvas.applyProposal") }}</button>
       </div>
     </div>
-    <p v-if="highlightId" class="muted">已定位到 {{ highlightId }}。点镜头节点可以选中，也可以按住 Shift 在画布空白处拖动框选镜头，选中的镜头可以整组重跑。</p>
+    <p v-if="highlightId" class="muted">{{ t("canvas.located", { id: highlightId }) }}</p>
     <p v-if="note" class="muted">{{ note }}</p>
     <div class="canvas-wrap">
       <VueFlow
@@ -61,6 +61,7 @@ import "@vue-flow/core/dist/style.css";
 import "@vue-flow/core/dist/theme-default.css";
 import "@vue-flow/controls/dist/style.css";
 import { api } from "../../api/client";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 import CanvasNode from "./CanvasNode.vue";
 
@@ -78,20 +79,20 @@ const picked = ref<string[]>([]);
 const assistText = ref("");
 const proposal = ref<{ summary: string; nodes: any[]; edges: any[] } | null>(null);
 const nodeTypes: any = { qianmu: markRaw(CanvasNode) };
-const nodeKinds = [
-  { id: "script", name: "剧本节点" },
-  { id: "character", name: "角色节点" },
-  { id: "scene", name: "场景节点" },
-  { id: "prop", name: "道具节点" },
-  { id: "shot", name: "镜头节点" },
-  { id: "preview", name: "试看图节点" },
-  { id: "video", name: "视频片段节点" },
-  { id: "voice", name: "配音节点" },
-  { id: "subtitle", name: "字幕节点" },
-  { id: "style", name: "风格模板节点" },
-  { id: "director", name: "导演预设节点" },
-  { id: "export", name: "导出任务节点" },
-];
+const nodeKinds = computed(() => [
+  { id: "script", name: t("canvas.node.script") },
+  { id: "character", name: t("canvas.node.character") },
+  { id: "scene", name: t("canvas.node.scene") },
+  { id: "prop", name: t("canvas.node.prop") },
+  { id: "shot", name: t("canvas.node.shot") },
+  { id: "preview", name: t("canvas.node.preview") },
+  { id: "video", name: t("canvas.node.video") },
+  { id: "voice", name: t("canvas.node.voice") },
+  { id: "subtitle", name: t("canvas.node.subtitle") },
+  { id: "style", name: t("canvas.node.style") },
+  { id: "director", name: t("canvas.node.director") },
+  { id: "export", name: t("canvas.node.export") },
+]);
 const highlightId = computed(() => {
   const shot = String(route.query.shot || "").trim();
   return shot ? `shot-${shot}` : "";
@@ -160,9 +161,9 @@ async function seed() {
   busy.value = true;
   try {
     apply(await api<{ nodes?: any[]; edges?: FlowEdge[] }>(`/api/projects/${ws.projectId.value}/canvas/seed`, { method: "POST" }));
-    note.value = "已按当前分镜铺开。";
+    note.value = t("canvas.seeded");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "画布没有铺开";
+    note.value = err instanceof Error ? err.message : t("canvas.seedFailed");
   } finally {
     busy.value = false;
   }
@@ -176,10 +177,10 @@ async function save() {
       body: JSON.stringify({ nodes: nodes.value, edges: edges.value }),
     });
     apply(saved);
-    note.value = "画布已保存。";
+    note.value = t("canvas.saved");
     await ws.loadWorkspace("canvas");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "画布没有保存";
+    note.value = err instanceof Error ? err.message : t("canvas.saveFailed");
   } finally {
     busy.value = false;
   }
@@ -188,7 +189,7 @@ async function save() {
 async function rerunSelected() {
   const ids = picked.value.map((id) => id.replace(/^shot-/, "")).filter(Boolean);
   if (!ids.length) {
-    note.value = "先在画布上点选要重跑的镜头节点。";
+    note.value = t("canvas.pickFirst");
     return;
   }
   busy.value = true;
@@ -196,11 +197,11 @@ async function rerunSelected() {
   try {
     const result = await ws.rerunCanvas(ids, rerunText.value);
     note.value =
-      (result.done.length ? `已重跑：${result.done.join("、")}。` : "") +
-      (result.errors.length ? ` 没完成：${result.errors.join("；")}` : "");
+      (result.done.length ? t("canvas.rerunDone", { ids: result.done.join("、") }) : "") +
+      (result.errors.length ? t("canvas.rerunErrors", { errors: result.errors.join("；") }) : "");
     await load();
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "选中的镜头没有重跑";
+    note.value = err instanceof Error ? err.message : t("canvas.rerunFailed");
   } finally {
     busy.value = false;
   }
@@ -225,7 +226,7 @@ async function askAssist() {
   try {
     proposal.value = await ws.canvasAssist(assistText.value);
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "画布提案没有生成";
+    note.value = err instanceof Error ? err.message : t("canvas.proposalFailed");
   } finally {
     busy.value = false;
   }
@@ -236,11 +237,11 @@ async function applyProposal() {
   busy.value = true;
   try {
     await ws.canvasAssistApply(proposal.value.nodes, proposal.value.edges);
-    note.value = "提案已应用并保存到画布。";
+    note.value = t("canvas.proposalApplied");
     proposal.value = null;
     await load();
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "提案没有应用到画布";
+    note.value = err instanceof Error ? err.message : t("canvas.proposalApplyFailed");
   } finally {
     busy.value = false;
   }

@@ -69,6 +69,14 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 
 用量与费用：顶栏「用量与费用」或 `/usage`（接口 `GET /api/usage`，可带 `project_id`）按项目汇总 `usage_log` 的调用次数、成功与失败、耗时和费用估算，并可展开每个作品的模型明细、按模型和环节汇总以及最近调用；标明是估算，价格待核对或按量计费的模型只记次数不写金额，密钥只显示已有掩码。顶栏还显示本机访问地址（`http://127.0.0.1:8765`）和显卡是否正在用（来自本机检查，不做公网地址）。
 
+模型管理：`/models` 补上服务商和模型的编辑、删除、启用或停用，一个服务商多个密钥可逐个移除；模型按文本、图片、视频、语音、向量、3D、翻译分组显示。修改只写本机 `config/models.local.json`（不把环境变量里的密钥写回文件）；保留原保存密钥和联通检查。接口 `POST/DELETE /api/models/providers/{id}`、`POST/DELETE /api/models/providers/{id}/keys[/index]`、`POST /api/models/custom`、`POST/DELETE /api/models/{model_id}`；界面只显示密钥掩码。
+
+界面语言：步骤条、分台壳、分镜列表与三栏/缩略图条、各分工作台、设置、用量、模型管理、操作记录、通知、陈景天对话和常见错误提示都走 `locales.json` 的中英文案；`api/client.ts` 按当前界面语言翻译常见后端错误，切换语言不改已确认的作品内容。
+
+操作记录与入口：新增 `/ops` 操作记录页，`GET /api/ops` 支持 `project_id`、`action`、`limit`、`offset` 并返回总数；设置页增加回收站、通知（`/notifications`）、操作记录三个入口，顶栏增加操作记录入口。
+
+剪辑已有素材导入后跳到新的剪辑时间线台 `/project/{id}/studio/timeline`；`/project/{id}` 旧版长页保留为兼容入口并在页面和链接上标明，不删除旧页和已有能力。
+
 密钥保存在 `config/agent.local.json`，不提交 Git，也不写进日志。设置页可以重新生成，页面只显示掩码。
 
 返回字段：

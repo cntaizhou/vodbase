@@ -1,26 +1,26 @@
 <template>
   <div>
     <section class="card">
-      <h2>剪辑时间线</h2>
-      <p class="muted">画面、配音、字幕按镜头排在同一条时间线上。可以调整镜头顺序和单镜时长，保存后写回分镜；时长或顺序改了，要重新确认预览和成片。</p>
+      <h2>{{ t("tl.title") }}</h2>
+      <p class="muted">{{ t("tl.lead") }}</p>
       <div class="timeline">
         <div class="track">
-          <strong>画面</strong>
+          <strong>{{ t("tl.picture") }}</strong>
           <div class="track-row">
             <div v-for="shot in draft" :key="'p-' + shot.id" class="clip" :style="{ flexGrow: Number(shot.duration) || 1 }">
-              {{ shot.id }} · {{ shot.duration }}秒
+              {{ shot.id }} · {{ t("tl.secShort", { n: shot.duration }) }}
             </div>
           </div>
         </div>
         <div class="track">
-          <strong>配音</strong>
+          <strong>{{ t("tl.voice") }}</strong>
           <div class="track-row">
-            <div class="clip wide">{{ ws.payload.value.voice_locked ? "已锁定音色" : "尚未锁定音色" }}</div>
-            <div class="clip wide" v-if="ws.payload.value.voice_done">正式配音已完成</div>
+            <div class="clip wide">{{ ws.payload.value.voice_locked ? t("tl.voiceLocked") : t("tl.voiceUnlocked") }}</div>
+            <div class="clip wide" v-if="ws.payload.value.voice_done">{{ t("tl.voiceDone") }}</div>
           </div>
         </div>
         <div class="track">
-          <strong>字幕</strong>
+          <strong>{{ t("tl.subtitle") }}</strong>
           <div class="track-row">
             <div v-for="(cue, index) in ws.cueDraft.value" :key="'c-' + index" class="clip">{{ cue.text }}</div>
           </div>
@@ -28,106 +28,106 @@
       </div>
       <audio v-if="ws.files.value.voice" :src="ws.files.value.voice" controls></audio>
       <div v-if="draft.length" style="margin-top: 14px">
-        <h3>逐镜调整</h3>
+        <h3>{{ t("tl.perShot") }}</h3>
         <div v-for="(shot, index) in draft" :key="'edit-' + shot.id" class="row" style="margin: 6px 0">
           <strong style="width: 60px">{{ shot.id }}</strong>
           <span class="muted" style="flex: 1; min-width: 120px">{{ shot.visual }}</span>
           <input v-model.number="shot.duration" type="number" min="0.5" step="0.1" style="width: 90px" />
-          <span class="muted">秒</span>
-          <button class="secondary" type="button" :disabled="index === 0 || saving" @click="move(index, -1)">前移</button>
-          <button class="secondary" type="button" :disabled="index === draft.length - 1 || saving" @click="move(index, 1)">后移</button>
+          <span class="muted">{{ t("overview.sec") }}</span>
+          <button class="secondary" type="button" :disabled="index === 0 || saving" @click="move(index, -1)">{{ t("tl.moveUp") }}</button>
+          <button class="secondary" type="button" :disabled="index === draft.length - 1 || saving" @click="move(index, 1)">{{ t("tl.moveDown") }}</button>
         </div>
         <div class="row">
-          <button type="button" :disabled="saving || !changed" @click="save">{{ saving ? "保存中…" : "保存时间线" }}</button>
-          <button class="secondary" type="button" :disabled="saving || !changed" @click="reset">还原</button>
-          <span class="muted">总时长 {{ total }} 秒</span>
+          <button type="button" :disabled="saving || !changed" @click="save">{{ saving ? t("common.saving") : t("tl.save") }}</button>
+          <button class="secondary" type="button" :disabled="saving || !changed" @click="reset">{{ t("tl.reset") }}</button>
+          <span class="muted">{{ t("tl.total", { n: total }) }}</span>
         </div>
         <p v-if="note" class="muted">{{ note }}</p>
       </div>
     </section>
     <section class="card">
-      <h2>去静音与响度整理</h2>
-      <p class="muted">去静音按静音阈值 -35 dB、最短 0.6 秒、两侧各留 0.2 秒来剪掉停顿；响度整理按 -14 LUFS、真峰值 -1 dBTP 统一响度。处理前自动保留上一版；成片处理后要重新看成片并确认。</p>
+      <h2>{{ t("tl.toolsTitle") }}</h2>
+      <p class="muted">{{ t("tl.toolsHint") }}</p>
       <div v-if="ws.payload.value.timeline_tools" class="muted">
-        <div v-if="ws.payload.value.timeline_tools.desilence">上次去静音：{{ ws.payload.value.timeline_tools.desilence.updated_at }}（{{ ws.payload.value.timeline_tools.desilence.engine }}）</div>
-        <div v-if="ws.payload.value.timeline_tools.loudness">上次响度整理：{{ ws.payload.value.timeline_tools.loudness.updated_at }}</div>
+        <div v-if="ws.payload.value.timeline_tools.desilence">{{ t("tl.lastDesilence") }}: {{ ws.payload.value.timeline_tools.desilence.updated_at }} ({{ ws.payload.value.timeline_tools.desilence.engine }})</div>
+        <div v-if="ws.payload.value.timeline_tools.loudness">{{ t("tl.lastLoudness") }}: {{ ws.payload.value.timeline_tools.loudness.updated_at }}</div>
       </div>
       <p v-if="ws.payload.value.film_modified_note" class="muted">{{ ws.payload.value.film_modified_note }}</p>
       <div class="row">
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.removeSilence()">去静音</button>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.normalizeLoudness()">响度整理</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.removeSilence()">{{ t("tl.desilence") }}</button>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="ws.normalizeLoudness()">{{ t("tl.loudness") }}</button>
       </div>
     </section>
     <section class="card">
-      <h2>配乐与音效</h2>
-      <p class="muted">配乐会循环并压低音量铺满成片；音效按设定时间放进成片。确认校对后重新烧进成片时会自动混入。可按音频格式 wav、mp3、m4a、ogg、aac、flac 上传。</p>
-      <div v-if="ws.payload.value.bgm_sfx?.mixed" class="banner">最近一次成片已混入：配乐 {{ (ws.payload.value.bgm_sfx.bgm || []).join("、") || "无" }}；音效 {{ ws.payload.value.bgm_sfx.sfx || 0 }} 条。</div>
+      <h2>{{ t("tl.audioTitle") }}</h2>
+      <p class="muted">{{ t("tl.audioHint") }}</p>
+      <div v-if="ws.payload.value.bgm_sfx?.mixed" class="banner">{{ t("tl.mixed", { bgm: (ws.payload.value.bgm_sfx.bgm || []).join("、") || t("tl.none"), sfx: ws.payload.value.bgm_sfx.sfx || 0 }) }}</div>
       <p v-else-if="ws.payload.value.bgm_sfx?.note" class="muted">{{ ws.payload.value.bgm_sfx.note }}</p>
-      <h3>配乐</h3>
+      <h3>{{ t("tl.bgm") }}</h3>
       <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'bgm')" />
-      <p v-if="!bgmAssets.length" class="muted">还没有配乐。</p>
+      <p v-if="!bgmAssets.length" class="muted">{{ t("tl.bgmEmpty") }}</p>
       <div v-for="item in bgmAssets" :key="'bgm-' + item.name" class="row" style="justify-content: space-between; margin: 6px 0">
         <audio :src="item.url" controls style="max-width: 260px" />
-        <span class="muted">{{ item.name }} · {{ item.seconds }} 秒</span>
-        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">删掉</button>
+        <span class="muted">{{ item.name }} · {{ t("sb.seconds", { n: item.seconds }) }}</span>
+        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</button>
       </div>
-      <h3>音效</h3>
+      <h3>{{ t("tl.sfx") }}</h3>
       <input type="file" accept="audio/*" :disabled="audioBusy" @change="onUpload($event, 'sfx')" />
-      <p v-if="!sfxAssets.length" class="muted">还没有音效。</p>
+      <p v-if="!sfxAssets.length" class="muted">{{ t("tl.sfxEmpty") }}</p>
       <div v-for="item in sfxAssets" :key="'sfx-' + item.name" class="row" style="margin: 6px 0">
         <span style="min-width: 160px">{{ item.name }}</span>
         <audio :src="item.url" controls style="max-width: 220px" />
-        <span class="muted">放在第</span>
+        <span class="muted">{{ t("tl.sfxAt") }}</span>
         <input v-model.number="sfxStarts[item.file]" type="number" min="0" step="0.1" style="width: 90px" />
-        <span class="muted">秒</span>
-        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">删掉</button>
+        <span class="muted">{{ t("overview.sec") }}</span>
+        <button class="secondary" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</button>
       </div>
       <div v-if="sfxAssets.length" class="row" style="margin-top: 8px">
-        <button type="button" :disabled="audioBusy" @click="saveSfx">保存音效时间</button>
+        <button type="button" :disabled="audioBusy" @click="saveSfx">{{ t("tl.saveSfx") }}</button>
       </div>
       <p v-if="audioNote" class="muted">{{ audioNote }}</p>
     </section>
     <section class="card" v-if="ws.payload.value.needs_recut">
-      <h2>重新粗剪</h2>
-      <p class="muted">审阅后重做了镜头，要重新粗剪。时长或对白变了，还要重做字幕时间轴并再校对。没完成这些之前，不能确认成片。</p>
-      <button @click="ws.recutFilm" :disabled="ws.busy.value">重新粗剪</button>
+      <h2>{{ t("tl.recutTitle") }}</h2>
+      <p class="muted">{{ t("tl.recutHint") }}</p>
+      <button @click="ws.recutFilm" :disabled="ws.busy.value">{{ t("tl.recut") }}</button>
     </section>
     <section class="card" v-if="ws.files.value.film">
-      <h2>看成片</h2>
+      <h2>{{ t("tl.filmTitle") }}</h2>
       <video :ref="bindPlayer" :src="ws.files.value.film" controls></video>
       <div class="row" style="margin: 8px 0">
-        <span class="muted">成片版本：</span>
+        <span class="muted">{{ t("tl.filmVersion") }}:</span>
         <select v-model="filmVersion" style="max-width: 180px">
-          <option value="">未标注</option>
-          <option value="粗剪">粗剪</option>
-          <option value="导演版">导演版</option>
-          <option value="交付版">交付版</option>
+          <option value="">{{ t("tl.unlabeled") }}</option>
+          <option value="粗剪">{{ t("tl.v.rough") }}</option>
+          <option value="导演版">{{ t("tl.v.director") }}</option>
+          <option value="交付版">{{ t("tl.v.delivery") }}</option>
         </select>
-        <button class="secondary" type="button" :disabled="ws.busy.value" @click="saveFilmVersion">标注成片版本</button>
-        <span v-if="ws.payload.value.film_version" class="muted">当前：{{ ws.payload.value.film_version }}</span>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="saveFilmVersion">{{ t("tl.markVersion") }}</button>
+        <span v-if="ws.payload.value.film_version" class="muted">{{ t("writer.current") }}: {{ ws.payload.value.film_version }}</span>
       </div>
-      <p class="muted">不满意就按时间码写修改意见。系统只重做被指出的镜头。录回的客户意见不会自动改稿。</p>
-      <label>当前时间码（秒）</label>
+      <p class="muted">{{ t("tl.reviewHint") }}</p>
+      <label>{{ t("tl.timecode") }}</label>
       <input v-model.number="ws.noteTime.value" type="number" step="any" min="0" />
-      <label>修改意见</label>
+      <label>{{ t("tl.note") }}</label>
       <textarea v-model="ws.noteText.value" rows="3"></textarea>
       <div class="row" style="margin-top: 10px">
-        <button class="secondary" @click="ws.useCurrentTime">用播放器当前时间</button>
-        <button class="secondary" @click="ws.addReviewNote" :disabled="ws.busy.value || !ws.noteText.value.trim()">记下修改意见</button>
+        <button class="secondary" @click="ws.useCurrentTime">{{ t("tl.useTime") }}</button>
+        <button class="secondary" @click="ws.addReviewNote" :disabled="ws.busy.value || !ws.noteText.value.trim()">{{ t("tl.addNote") }}</button>
       </div>
       <div v-for="(item, index) in ws.reviewNotes.value" :key="index" class="muted">
-        {{ item.time }} 秒{{ item.shot_id ? " · " + item.shot_id : "" }}：{{ item.text }}
+        {{ t("tl.reviewLine", { time: item.time ?? 0, shot: item.shot_id ? " · " + item.shot_id : "", text: item.text }) }}
       </div>
-      <button v-if="ws.pendingReviewNotes.value.length && !ws.payload.value.existing_media" @click="ws.remakeNoted" :disabled="ws.busy.value">只重做被指出的镜头</button>
-      <label>客户意见</label>
+      <button v-if="ws.pendingReviewNotes.value.length && !ws.payload.value.existing_media" @click="ws.remakeNoted" :disabled="ws.busy.value">{{ t("tl.remakeNoted") }}</button>
+      <label>{{ t("tl.clientNote") }}</label>
       <textarea v-model="ws.clientText.value" rows="2"></textarea>
-      <button class="secondary" @click="ws.recordClientNote" :disabled="ws.busy.value || !ws.clientText.value.trim()">录回客户意见</button>
-      <div v-for="(item, index) in ws.clientNotes.value" :key="'c' + index" class="muted">已录回，未自动改稿：{{ item.text }}</div>
-      <button @click="ws.confirmFilm" :disabled="ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut || ws.payload.value.needs_reproofread">确认成片</button>
+      <button class="secondary" @click="ws.recordClientNote" :disabled="ws.busy.value || !ws.clientText.value.trim()">{{ t("tl.recordClient") }}</button>
+      <div v-for="(item, index) in ws.clientNotes.value" :key="'c' + index" class="muted">{{ t("tl.clientRecorded", { text: item.text }) }}</div>
+      <button @click="ws.confirmFilm" :disabled="ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut || ws.payload.value.needs_reproofread">{{ t("tl.confirmFilm") }}</button>
     </section>
     <section class="card">
-      <h2>剪辑已有素材</h2>
-      <p class="muted">这是时间线台的独立入口。导入后仍要确认成片。</p>
+      <h2>{{ t("workbench.cut") }}</h2>
+      <p class="muted">{{ t("tl.cutHint") }}</p>
       <CutView />
     </section>
   </div>
@@ -136,6 +136,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import CutView from "../../views/CutView.vue";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();

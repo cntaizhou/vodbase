@@ -6,8 +6,8 @@
         <p class="muted">{{ hint }}</p>
       </div>
       <div class="row">
-        <button class="secondary" type="button" @click="$emit('back')">回到主工作台</button>
-        <button type="button" :disabled="!nextId" @click="$emit('next')">送入下一步</button>
+        <button class="secondary" type="button" @click="$emit('back')">{{ t("shell.back") }}</button>
+        <button type="button" :disabled="!nextId" @click="$emit('next')">{{ t("shell.next") }}</button>
       </div>
     </header>
     <div class="station-body">
@@ -15,10 +15,10 @@
         <slot />
       </div>
       <aside class="station-out">
-        <h3>本台产出</h3>
-        <p class="muted">修改前会保留上一版。下游分工作台读取同一份交接文件。</p>
+        <h3>{{ t("shell.outputTitle") }}</h3>
+        <p class="muted">{{ t("shell.outputHint") }}</p>
         <div v-for="item in files" :key="item.name" class="muted">
-          {{ item.name }} · {{ item.exists ? "已有" : "未写" }} · {{ item.writer }}
+          {{ item.name }} · {{ item.exists ? t("shell.exists") : t("shell.missing") }} · {{ writerName(item.writer) }}
         </div>
         <slot name="confirm" />
       </aside>
@@ -27,6 +27,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
+
 defineProps<{
   title: string;
   hint: string;
@@ -34,4 +36,21 @@ defineProps<{
   files: { name: string; writer: string; exists: boolean }[];
 }>();
 defineEmits<{ back: []; next: [] }>();
+
+function writerName(writer: string) {
+  const map: Record<string, string> = {
+    "编剧台": "station.writer",
+    "数字资产台 / 导演拍摄台": "station.assetsDirector",
+    "分镜台": "station.storyboard",
+    "分镜台 / 数字资产台": "station.storyboardAssets",
+    "画面生成台": "station.generate",
+    "预演台": "station.previs",
+    "画布台": "station.canvas",
+    "能力库": "station.capabilities",
+    "主工作台": "station.home",
+    "剪辑时间线台": "station.timeline",
+  };
+  const key = map[writer] || "";
+  return key ? t(key) : writer;
+}
 </script>

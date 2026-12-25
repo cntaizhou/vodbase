@@ -1,12 +1,12 @@
 <template>
   <div>
     <section class="card">
-      <h2>代码动画引擎</h2>
+      <h2>{{ t("codeAnim.title") }}</h2>
       <p class="muted">{{ intro }}</p>
       <div class="banner">
-        <strong>统一管线：</strong>{{ pipeline.join(" → ") }}
+        <strong>{{ t("codeAnim.pipeline") }}:</strong> {{ pipeline.join(" → ") }}
       </div>
-      <p class="muted">只借鉴 animation-skills 的四套开源功能（MIT / Apache-2.0），不硬拷外部源码；排除 remotion 和 gsap-motion。</p>
+      <p class="muted">{{ t("codeAnim.licenseNote") }}</p>
     </section>
 
     <section
@@ -18,13 +18,13 @@
       <div class="row" style="justify-content: space-between">
         <div>
           <h3 style="margin: 0">{{ engine.name }}</h3>
-          <div class="muted">{{ engine.license }} · {{ engine.source }} · 接入：{{ engine.works_labels.join("、") }}</div>
+          <div class="muted">{{ engine.license }} · {{ engine.source }} · {{ t("codeAnim.works") }}: {{ engine.works_labels.join("、") }}</div>
         </div>
-        <span class="status-pill" :class="engine.recommended ? 'ok' : ''">{{ engine.recommended ? "推荐用于当前类型" : "可独立使用或组合" }}</span>
+        <span class="status-pill" :class="engine.recommended ? 'ok' : ''">{{ engine.recommended ? t("codeAnim.recommended") : t("codeAnim.combinable") }}</span>
       </div>
       <p class="muted">{{ engine.uses }}</p>
       <p class="muted">
-        预检：<span :class="engine.precheck.ready ? 'ok-text' : 'wait-text'">{{ engine.precheck.ready ? "运行时可用" : "运行时未就绪" }}</span>
+        {{ t("codeAnim.precheck") }}: <span :class="engine.precheck.ready ? 'ok-text' : 'wait-text'">{{ engine.precheck.ready ? t("codeAnim.ready") : t("codeAnim.notReady") }}</span>
         <span v-for="check in engine.precheck.checks" :key="check.name" class="muted"> · {{ check.name }} {{ check.ok ? "✓" : "✗" }}</span>
       </p>
       <p v-if="!engine.precheck.ready" class="muted">{{ engine.hint }}</p>
@@ -42,21 +42,21 @@
         </div>
       </div>
       <div class="row" style="margin-top: 10px">
-        <button class="secondary" type="button" :disabled="busyEngine === engine.id" @click="save(engine)">保存方案</button>
-        <button type="button" :disabled="busyEngine === engine.id" @click="run(engine)">跑一遍管线骨架</button>
+        <button class="secondary" type="button" :disabled="busyEngine === engine.id" @click="save(engine)">{{ t("codeAnim.saveSpec") }}</button>
+        <button type="button" :disabled="busyEngine === engine.id" @click="run(engine)">{{ t("codeAnim.runSkeleton") }}</button>
         <label class="row" style="margin: 0">
-          <span class="muted">指定镜头（可不填）</span>
-          <input v-model="shotByEngine[engine.id]" placeholder="例如 S01" style="width: 110px" />
+          <span class="muted">{{ t("codeAnim.shotOptional") }}</span>
+          <input v-model="shotByEngine[engine.id]" :placeholder="t('codeAnim.shotPh')" style="width: 110px" />
         </label>
       </div>
       <p v-if="notes[engine.id]" class="muted">{{ notes[engine.id] }}</p>
       <template v-if="hasResult(engine.id)">
         <p class="muted">
-          结果：{{ res(engine.id).status }}。{{ res(engine.id).note }}
-          <span v-if="res(engine.id).missing?.length">缺少：{{ res(engine.id).missing?.join("；") }}</span>
+          {{ t("codeAnim.result") }}: {{ res(engine.id).status }}. {{ res(engine.id).note }}
+          <span v-if="res(engine.id).missing?.length">{{ t("codeAnim.missing") }}: {{ res(engine.id).missing?.join("；") }}</span>
         </p>
         <details v-if="res(engine.id).pipeline?.length" style="margin-top: 6px">
-          <summary>管线步骤</summary>
+          <summary>{{ t("codeAnim.steps") }}</summary>
           <div v-for="step in res(engine.id).pipeline" :key="step.step" class="muted">
             {{ step.step }} · {{ step.status }} · {{ step.note }}
           </div>
@@ -69,6 +69,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api } from "../../api/client";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 type ParamMeta = { label: string; type: string; default: string | number };
@@ -90,8 +91,8 @@ type RunResult = { status: string; note: string; missing?: string[]; pipeline?: 
 
 const ws = useWorkspace();
 const engines = ref<Engine[]>([]);
-const intro = ref("代码动画引擎可独立使用，也可以和编剧、分镜、资产、导出等工序组合。每个引擎统一走草稿抽帧检查 + 无头渲染 + ffmpeg 导出 MP4。");
-const pipeline = ref<string[]>(["草稿抽帧检查", "无头渲染", "ffmpeg 导出 MP4"]);
+const intro = ref(t("codeAnim.intro"));
+const pipeline = ref<string[]>([t("codeAnim.frameCheck"), t("codeAnim.headless"), t("codeAnim.ffmpegExport")]);
 const drafts = reactive<Record<string, Record<string, any>>>({});
 const shotByEngine = reactive<Record<string, string>>({});
 const notes = reactive<Record<string, string>>({});
@@ -138,11 +139,11 @@ async function save(engine: Engine) {
   notes[engine.id] = "";
   try {
     await ws.saveCodeAnim(engine.id, drafts[engine.id], shotByEngine[engine.id] || "");
-    notes[engine.id] = "方案已保存到作品的代码动画配置。";
+    notes[engine.id] = t("codeAnim.saved");
     await ws.load(true);
     await ws.loadWorkspace("code");
   } catch (err) {
-    notes[engine.id] = err instanceof Error ? err.message : "方案没有保存";
+    notes[engine.id] = err instanceof Error ? err.message : t("codeAnim.saveFailed");
   } finally {
     busyEngine.value = "";
   }
@@ -155,7 +156,7 @@ async function run(engine: Engine) {
     await ws.saveCodeAnim(engine.id, drafts[engine.id], shotByEngine[engine.id] || "");
     results[engine.id] = (await ws.runCodeAnim(engine.id)) as RunResult;
   } catch (err) {
-    notes[engine.id] = err instanceof Error ? err.message : "管线没有运行";
+    notes[engine.id] = err instanceof Error ? err.message : t("codeAnim.runFailed");
   } finally {
     busyEngine.value = "";
   }

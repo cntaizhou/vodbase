@@ -2,55 +2,55 @@
   <main class="page">
     <section class="card">
       <div class="row" style="justify-content: space-between">
-        <h1>用量与费用</h1>
+        <h1>{{ t("usage.title") }}</h1>
         <div class="row">
-          <button class="secondary" type="button" @click="load">刷新</button>
-          <router-link class="btn secondary" to="/settings">回设置</router-link>
+          <button class="secondary" type="button" @click="load">{{ t("common.refresh") }}</button>
+          <router-link class="btn secondary" to="/settings">{{ t("usage.backSettings") }}</router-link>
         </div>
       </div>
-      <p class="muted">{{ data?.note || "这是本机用量汇总和费用估算，不是账单。价格待核对或按量计费的模型只记调用次数，不写金额。" }}</p>
+      <p class="muted">{{ t("usage.note") }}</p>
       <p v-if="error" class="muted">{{ error }}</p>
       <div class="grid four" v-if="data">
         <div class="card">
-          <div class="muted">调用次数</div>
+          <div class="muted">{{ t("usage.calls") }}</div>
           <strong>{{ data.totals.calls }}</strong>
-          <div class="muted">成功 {{ data.totals.ok }} · 失败 {{ data.totals.failed }}</div>
+          <div class="muted">{{ t("usage.okFailed", { ok: data.totals.ok, failed: data.totals.failed }) }}</div>
         </div>
         <div class="card">
-          <div class="muted">总耗时</div>
-          <strong>{{ data.totals.elapsed_seconds }} 秒</strong>
-          <div class="muted">{{ data.totals.elapsed_ms }} 毫秒</div>
+          <div class="muted">{{ t("usage.elapsed") }}</div>
+          <strong>{{ t("usage.seconds", { n: data.totals.elapsed_seconds }) }}</strong>
+          <div class="muted">{{ t("usage.ms", { n: data.totals.elapsed_ms }) }}</div>
         </div>
         <div class="card">
-          <div class="muted">费用估算（元）</div>
+          <div class="muted">{{ t("usage.estimate") }}</div>
           <strong>{{ data.totals.known_yuan }}</strong>
-          <div class="muted">按已核对单价的成功调用估算</div>
+          <div class="muted">{{ t("usage.estimateHint") }}</div>
         </div>
         <div class="card">
-          <div class="muted">只记次数的调用</div>
+          <div class="muted">{{ t("usage.unknown") }}</div>
           <strong>{{ data.totals.unknown_calls }}</strong>
-          <div class="muted">价格待核对或按量计费</div>
+          <div class="muted">{{ t("usage.unknownHint") }}</div>
         </div>
       </div>
     </section>
 
     <section class="card">
-      <h2>按项目汇总</h2>
-      <p class="muted">调用次数、成功与失败、耗时和费用估算按作品汇总。点「明细」查看这部作品各模型的用量。</p>
-      <p v-if="!data || !data.projects.length" class="muted">还没有调用记录。</p>
+      <h2>{{ t("usage.byProject") }}</h2>
+      <p class="muted">{{ t("usage.byProjectHint") }}</p>
+      <p v-if="!data || !data.projects.length" class="muted">{{ t("usage.empty") }}</p>
       <div v-else class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>作品</th>
-              <th>调用</th>
-              <th>成功</th>
-              <th>失败</th>
-              <th>耗时（秒）</th>
-              <th>费用估算（元）</th>
-              <th>只记次数</th>
-              <th>最近调用</th>
-              <th>操作</th>
+              <th>{{ t("usage.project") }}</th>
+              <th>{{ t("usage.calls") }}</th>
+              <th>{{ t("usage.ok") }}</th>
+              <th>{{ t("usage.failed") }}</th>
+              <th>{{ t("usage.elapsedSec") }}</th>
+              <th>{{ t("usage.estimate") }}</th>
+              <th>{{ t("usage.unknownShort") }}</th>
+              <th>{{ t("usage.lastAt") }}</th>
+              <th>{{ t("usage.actions") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -66,7 +66,7 @@
                 <td>{{ item.last_at || "—" }}</td>
                 <td>
                   <button class="secondary" type="button" @click="toggle(item.project_id)">
-                    {{ openId === item.project_id ? "收起" : "明细" }}
+                    {{ openId === item.project_id ? t("usage.collapse") : t("usage.detail") }}
                   </button>
                 </td>
               </tr>
@@ -75,14 +75,14 @@
                   <table>
                     <thead>
                       <tr>
-                        <th>模型</th>
-                        <th>调用</th>
-                        <th>成功</th>
-                        <th>失败</th>
-                        <th>耗时（秒）</th>
-                        <th>单价（元/次）</th>
-                        <th>费用估算（元）</th>
-                        <th>价格说明</th>
+                        <th>{{ t("usage.model") }}</th>
+                        <th>{{ t("usage.calls") }}</th>
+                        <th>{{ t("usage.ok") }}</th>
+                        <th>{{ t("usage.failed") }}</th>
+                        <th>{{ t("usage.elapsedSec") }}</th>
+                        <th>{{ t("usage.unitPrice") }}</th>
+                        <th>{{ t("usage.estimate") }}</th>
+                        <th>{{ t("usage.priceNote") }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -92,7 +92,7 @@
                         <td>{{ model.ok }}</td>
                         <td>{{ model.failed }}</td>
                         <td>{{ Math.round((model.elapsed_ms / 1000) * 10) / 10 }}</td>
-                        <td>{{ model.priced && model.unit_yuan != null ? model.unit_yuan : "只记次数" }}</td>
+                        <td>{{ model.priced && model.unit_yuan != null ? model.unit_yuan : t("usage.countOnly") }}</td>
                         <td>{{ model.priced ? model.known_yuan : "—" }}</td>
                         <td class="muted">{{ model.price_note }}</td>
                       </tr>
@@ -107,21 +107,21 @@
     </section>
 
     <section class="card" v-if="data && data.models.length">
-      <h2>按模型和环节汇总</h2>
+      <h2>{{ t("usage.byModel") }}</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>服务商</th>
-              <th>模型</th>
-              <th>环节</th>
-              <th>档位</th>
-              <th>调用</th>
-              <th>成功</th>
-              <th>失败</th>
-              <th>耗时（秒）</th>
-              <th>费用估算（元）</th>
-              <th>价格说明</th>
+              <th>{{ t("usage.provider") }}</th>
+              <th>{{ t("usage.model") }}</th>
+              <th>{{ t("usage.capability") }}</th>
+              <th>{{ t("usage.tier") }}</th>
+              <th>{{ t("usage.calls") }}</th>
+              <th>{{ t("usage.ok") }}</th>
+              <th>{{ t("usage.failed") }}</th>
+              <th>{{ t("usage.elapsedSec") }}</th>
+              <th>{{ t("usage.estimate") }}</th>
+              <th>{{ t("usage.priceNote") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -134,7 +134,7 @@
               <td>{{ model.ok }}</td>
               <td>{{ model.failed }}</td>
               <td>{{ Math.round((model.elapsed_ms / 1000) * 10) / 10 }}</td>
-              <td>{{ model.priced ? model.known_yuan : "只记次数" }}</td>
+              <td>{{ model.priced ? model.known_yuan : t("usage.countOnly") }}</td>
               <td class="muted">{{ model.price_note }}</td>
             </tr>
           </tbody>
@@ -143,20 +143,20 @@
     </section>
 
     <section class="card" v-if="data && data.recent.length">
-      <h2>最近调用</h2>
-      <p class="muted">密钥只显示已有的掩码，完整密钥不会显示。</p>
+      <h2>{{ t("usage.recent") }}</h2>
+      <p class="muted">{{ t("usage.maskHint") }}</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>时间</th>
-              <th>作品</th>
-              <th>模型</th>
-              <th>环节</th>
-              <th>阶段</th>
-              <th>耗时（毫秒）</th>
-              <th>结果</th>
-              <th>密钥掩码</th>
+              <th>{{ t("usage.time") }}</th>
+              <th>{{ t("usage.project") }}</th>
+              <th>{{ t("usage.model") }}</th>
+              <th>{{ t("usage.capability") }}</th>
+              <th>{{ t("usage.stage") }}</th>
+              <th>{{ t("usage.elapsedMs") }}</th>
+              <th>{{ t("usage.result") }}</th>
+              <th>{{ t("usage.keyMask") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -168,7 +168,7 @@
               <td>{{ row.stage || "—" }}</td>
               <td>{{ row.elapsed_ms }}</td>
               <td>
-                <span class="status-pill" :class="row.ok ? 'ok' : 'wait'">{{ row.ok ? "成功" : "失败" }}</span>
+                <span class="status-pill" :class="row.ok ? 'ok' : 'wait'">{{ row.ok ? t("usage.ok") : t("usage.failed") }}</span>
               </td>
               <td class="muted">{{ row.key_mask || "—" }}</td>
             </tr>
@@ -182,6 +182,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { api } from "../api/client";
+import { t } from "../i18n";
 
 type ModelUsage = {
   model: string;
@@ -237,7 +238,7 @@ function toggle(projectId: string) {
 }
 
 function projectName(pid: string) {
-  if (!pid) return "未关联作品";
+  if (!pid) return t("usage.noProject");
   return data.value?.projects.find((item) => item.project_id === pid)?.project_name || pid;
 }
 
@@ -246,7 +247,7 @@ async function load() {
   try {
     data.value = await api<UsageData>("/api/usage");
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "用量没有读出来";
+    error.value = err instanceof Error ? err.message : t("error.requestFailed");
   }
 }
 

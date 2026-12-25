@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export type StationId =
   | "home"
   | "writer"
@@ -35,8 +37,14 @@ export const STATIONS: StationItem[] = [
 
 export const TOOL_STATIONS = STATIONS.filter((item) => item.id !== "home");
 
+export function stationLabel(id: string, fallback = "") {
+  const key = `station.${id}`;
+  const value = t(key);
+  return value === key ? fallback || id : value;
+}
+
 export function stationName(id: string) {
-  return STATIONS.find((item) => item.id === id)?.name || id;
+  return stationLabel(id, STATIONS.find((item) => item.id === id)?.name || id);
 }
 
 export function nextStation(id: string) {

@@ -241,17 +241,44 @@ def log_op(
     conn.close()
 
 
-def list_ops(project_id: str = "", limit: int = 40) -> list[dict[str, Any]]:
-    conn = connect()
+def list_ops(
+    project_id: str = "",
+    limit: int = 40,
+    offset: int = 0,
+    action: str = "",
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
     if project_id:
-        rows = conn.execute(
-            "SELECT * FROM op_log WHERE project_id=? ORDER BY id DESC LIMIT ?",
-            (project_id, limit),
-        ).fetchall()
-    else:
-        rows = conn.execute("SELECT * FROM op_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        clauses.append("project_id=?")
+        params.append(project_id)
+    if action:
+        clauses.append("action LIKE ?")
+        params.append(f"%{action}%")
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = connect()
+    rows = conn.execute(
+        f"SELECT * FROM op_log {where} ORDER BY id DESC LIMIT ? OFFSET ?",
+        (*params, max(1, min(int(limit), 500)), max(0, int(offset))),
+    ).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+
+def count_ops(project_id: str = "", action: str = "") -> int:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if project_id:
+        clauses.append("project_id=?")
+        params.append(project_id)
+    if action:
+        clauses.append("action LIKE ?")
+        params.append(f"%{action}%")
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = connect()
+    row = conn.execute(f"SELECT COUNT(*) AS n FROM op_log {where}", tuple(params)).fetchone()
+    conn.close()
+    return int(row["n"] or 0) if row else 0
 
 
 def bump_habit(account: str, pattern: str, note: str = "") -> dict[str, Any]:

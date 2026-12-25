@@ -6,7 +6,7 @@ from typing import Any
 
 from app.paths import ROOT, SKILLS
 from models.catalog import catalog_models
-from models.store import pick_vision_models, provider_keys
+from models.store import effective_models, pick_vision_models, provider_keys
 
 CACHE = ROOT / "data" / "capabilities.json"
 _SNAPSHOT: dict[str, Any] = {}
@@ -684,7 +684,7 @@ def scan_capabilities(force: bool = False) -> dict[str, Any]:
                 "capabilities": m.get("capabilities") or [],
                 "tiers": m.get("tiers") or [],
             }
-            for m in catalog_models()
+            for m in effective_models()
         ],
         "vision_preview": vision_preview,
         "vision_final": vision_final,

@@ -1,7 +1,9 @@
 <template>
   <main class="page" v-if="project">
-    <div class="row" style="margin-bottom: 10px">
-      <router-link class="btn secondary" :to="'/project/' + String(route.params.id) + '/studio/home'">打开主工作台</router-link>
+    <div class="banner" style="margin-bottom: 10px">
+      <strong>{{ t("legacy.title") }}</strong>
+      <div class="muted">{{ t("legacy.hint") }}</div>
+      <router-link class="btn secondary" :to="'/project/' + String(route.params.id) + '/studio/home'">{{ t("studio.home") }}</router-link>
     </div>
     <AgentChat :project-id="String(route.params.id)" @updated="() => load(true)" />
     <section class="card" v-if="payload.vision_note || visionReviews.length">

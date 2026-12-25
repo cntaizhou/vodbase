@@ -2,17 +2,17 @@
   <main class="page">
     <section class="card">
       <div class="banner">
-        <div>现在在：{{ audioMode ? "声音与译制" : "剪辑已有素材" }}</div>
-        <div>系统：导入视频后做成可看的成片，停在看成片并确认。</div>
-        <div>你现在只需要：选一个视频并导入。</div>
-        <div>下一步：{{ audioMode ? "进入配音字幕台做校对和多语言字幕。" : "确认成片后才能导出。不能跳过成片确认。" }}</div>
+        <div>{{ t("cut.nowIn", { name: audioMode ? t("kind.audio") : t("workbench.cut") }) }}</div>
+        <div>{{ t("cut.system") }}</div>
+        <div>{{ t("cut.need") }}</div>
+        <div>{{ t("cut.next", { next: audioMode ? t("cut.nextAudio") : t("cut.nextVideo") }) }}</div>
       </div>
-      <label>作品名称</label>
-      <input v-model="name" placeholder="例如：客户已有成片" />
-      <label>视频文件</label>
+      <label>{{ t("cut.name") }}</label>
+      <input v-model="name" :placeholder="t('cut.namePh')" />
+      <label>{{ t("cut.file") }}</label>
       <input type="file" accept="video/*" @change="onFile" />
       <p v-if="error" class="muted">{{ error }}</p>
-      <button @click="submit" :disabled="busy || !file">{{ busy ? "正在导入" : "导入并做成可看成片" }}</button>
+      <button @click="submit" :disabled="busy || !file">{{ busy ? t("cut.importing") : t("cut.submit") }}</button>
     </section>
   </main>
 </template>
@@ -21,6 +21,7 @@
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client";
+import { t } from "../i18n";
 
 const route = useRoute();
 const router = useRouter();
@@ -57,11 +58,11 @@ async function submit() {
     const res = await fetch(`/api/projects/${created.id}/import-media`, { method: "POST", body });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(String(data.detail || "素材没有导入成功"));
+      throw new Error(String(data.detail || t("cut.importFailed")));
     }
-    router.push(audioMode.value ? `/project/${created.id}/studio/voice` : "/project/" + created.id);
+    router.push(audioMode.value ? `/project/${created.id}/studio/voice` : `/project/${created.id}/studio/timeline`);
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "导入失败";
+    error.value = err instanceof Error ? err.message : t("cut.importFailed");
   } finally {
     busy.value = false;
   }

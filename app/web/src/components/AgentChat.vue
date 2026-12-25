@@ -1,28 +1,29 @@
 <template>
   <section class="card agent">
-    <h2>陈景天</h2>
-    <p class="muted">我是陈景天。你可以用对话做作品。确认剧本、确认预览、确认成片还是要你点头。需要固定角色时，还会先请你确认头部渲染图，再确认全身渲染图。原来的分步流程也可以继续用。</p>
+    <h2>{{ t("agent.title") }}</h2>
+    <p class="muted">{{ t("agent.lead") }}</p>
     <p v-if="waiting" class="muted">{{ waiting }}</p>
     <p v-if="visionNote" class="muted">{{ visionNote }}</p>
     <div class="chat-log">
       <div v-for="(item, index) in messages" :key="index" class="chat-line" :class="item.role">
-        <strong>{{ item.role === "agent" ? "陈景天" : "我" }}</strong>
+        <strong>{{ item.role === "agent" ? t("agent.name") : t("agent.me") }}</strong>
         <div>{{ item.text }}</div>
       </div>
     </div>
-    <textarea v-model="draft" rows="3" placeholder="例如：做一部 8 秒的湖畔茶宣传广告" @keydown.enter.exact.prevent="send"></textarea>
+    <textarea v-model="draft" rows="3" :placeholder="t('agent.placeholder')" @keydown.enter.exact.prevent="send"></textarea>
     <div class="row" style="margin-top: 10px">
-      <label class="muted">附上图片、剧本或小说
+      <label class="muted">{{ t("agent.attach") }}
         <input type="file" multiple accept="image/*,.txt,.md,.json" @change="onFiles" />
       </label>
-      <button @click="send" :disabled="busy || (!draft.trim() && !attachments.length)">发送</button>
-      <button class="secondary" v-if="projectId" @click="stop" :disabled="busy">叫停</button>
+      <button @click="send" :disabled="busy || (!draft.trim() && !attachments.length)">{{ t("agent.send") }}</button>
+      <button class="secondary" v-if="projectId" @click="stop" :disabled="busy">{{ t("agent.stop") }}</button>
     </div>
-    <p v-if="attachments.length" class="muted">已附上：{{ attachments.map((item) => item.name).join("、") }}</p>
+    <p v-if="attachments.length" class="muted">{{ t("agent.attached", { names: attachments.map((item) => item.name).join("、") }) }}</p>
     <p v-if="error" class="muted">{{ error }}</p>
     <details v-if="ops.length" style="margin-top: 12px">
-      <summary>操作记录</summary>
+      <summary>{{ t("agent.ops") }}</summary>
       <div v-for="item in ops" :key="item.id" class="muted">{{ item.created_at }} · {{ item.actor }} · {{ item.action }} · {{ item.reason }}</div>
+      <router-link v-if="projectId" class="muted" to="/ops">{{ t("agent.allOps") }}</router-link>
     </details>
   </section>
 </template>
@@ -30,6 +31,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { api } from "../api/client";
+import { t } from "../i18n";
 
 const props = defineProps<{ projectId?: string }>();
 const emit = defineEmits<{ updated: [projectId: string] }>();
@@ -115,7 +117,7 @@ async function send() {
       emit("updated", data.project_id);
     }
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "这句话没有发出去";
+    error.value = err instanceof Error ? err.message : t("agent.sendFailed");
   } finally {
     busy.value = false;
   }

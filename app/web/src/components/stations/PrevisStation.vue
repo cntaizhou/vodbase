@@ -1,38 +1,38 @@
 <template>
   <div>
     <section class="card">
-      <h2>预演台</h2>
-      <p class="muted">在这里查看白模搭景、走位和机位预演的接线情况。预演结果写入作品目录，和分镜同源。</p>
+      <h2>{{ t("previs.title") }}</h2>
+      <p class="muted">{{ t("previs.lead") }}</p>
       <div class="banner">
-        <div>本机 Blender：{{ previs.available ? "可用" : "未检测到" }}</div>
+        <div>{{ t("previs.blender") }}: {{ previs.available ? t("previs.available") : t("previs.missing") }}</div>
         <div v-if="previs.blender" class="muted">{{ previs.blender }}</div>
         <div v-if="previs.note">{{ previs.note }}</div>
       </div>
-      <p class="muted"><strong>备用做法：</strong>{{ previs.fallback }}</p>
+      <p class="muted"><strong>{{ t("previs.fallbackTitle") }}:</strong>{{ previs.fallback }}</p>
       <div class="row">
-        <button type="button" :disabled="ws.busy.value" @click="save">把预演结果写入作品</button>
-        <button class="secondary" type="button" :disabled="lineBusy" @click="submitBackground">后台预演（可并行）</button>
-        <router-link class="btn secondary" :to="stationPath('character')">去三维资产台</router-link>
-        <router-link class="btn secondary" :to="stationPath('storyboard')">去分镜台</router-link>
+        <button type="button" :disabled="ws.busy.value" @click="save">{{ t("previs.save") }}</button>
+        <button class="secondary" type="button" :disabled="lineBusy" @click="submitBackground">{{ t("previs.background") }}</button>
+        <router-link class="btn secondary" :to="stationPath('character')">{{ t("station.character") }}</router-link>
+        <router-link class="btn secondary" :to="stationPath('storyboard')">{{ t("station.storyboard") }}</router-link>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
-      <p v-if="previs.saved" class="muted">已经写入 {{ previs.file }}，可在右侧本台产出看到。</p>
+      <p v-if="previs.saved" class="muted">{{ t("previs.saved", { file: previs.file }) }}</p>
     </section>
     <section class="card">
-      <h2>本作品镜头预演清单</h2>
-      <p v-if="!previs.shots.length" class="muted">还没有分镜。分镜写好后，这里会列出每个镜头的时长、画面、运镜和走位。</p>
+      <h2>{{ t("previs.shotsTitle") }}</h2>
+      <p v-if="!previs.shots.length" class="muted">{{ t("previs.shotsEmpty") }}</p>
       <div v-for="shot in previs.shots" :key="shot.id" class="cue-row">
-        <strong>{{ shot.id }} · {{ shot.duration }} 秒</strong>
+        <strong>{{ shot.id }} · {{ t("sb.seconds", { n: shot.duration }) }}</strong>
         <div v-if="shot.frame_url || shot.frame" class="row" style="margin: 8px 0">
           <img :src="shot.frame_url || shot.frame" :alt="shot.id + ' 白模预演'" style="max-width: 240px; border-radius: 8px; background: #f4f1ea" />
-          <span class="muted">{{ shot.frame_url ? "白模预演帧" : shot.frame }}</span>
+          <span class="muted">{{ shot.frame_url ? t("previs.frame") : shot.frame }}</span>
         </div>
         <p>{{ shot.visual }}</p>
-        <p v-if="shot.camera" class="muted">运镜：{{ shot.camera }}</p>
-        <p class="muted">走位：{{ shot.blocking }}</p>
+        <p v-if="shot.camera" class="muted">{{ t("previs.camera") }}: {{ shot.camera }}</p>
+        <p class="muted">{{ t("previs.blocking") }}: {{ shot.blocking }}</p>
       </div>
       <div v-if="previs.blender_frames?.length" style="margin-top: 10px">
-        <strong>Blender 三维白模帧</strong>
+        <strong>{{ t("previs.blenderFrames") }}</strong>
         <div class="row" style="margin-top: 6px">
           <img v-for="url in previs.blender_frames" :key="url" :src="url" alt="三维白模预演" style="max-width: 200px; border-radius: 8px" />
         </div>
@@ -44,6 +44,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
@@ -71,9 +72,9 @@ async function save() {
   note.value = "";
   try {
     await ws.writePrevis();
-    note.value = "预演结果已写入作品。";
+    note.value = t("previs.savedNote");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "预演结果没有写入作品";
+    note.value = err instanceof Error ? err.message : t("previs.saveFailed");
   }
 }
 
@@ -82,9 +83,9 @@ async function submitBackground() {
   note.value = "";
   try {
     await ws.submitLine("previs");
-    note.value = "已在后台提交白模预演，进度在主工作台的「并行线路」里查看。";
+    note.value = t("previs.bgSubmitted");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "后台预演没有提交";
+    note.value = err instanceof Error ? err.message : t("previs.bgFailed");
   } finally {
     lineBusy.value = false;
   }

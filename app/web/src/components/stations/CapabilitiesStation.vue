@@ -1,18 +1,18 @@
 <template>
   <div>
     <section class="card">
-      <h2>能力库</h2>
-      <p class="muted">勾选本作品要用的技能、模板和预设。看图校对、防翻车纪律和确认点不能关闭。没勾选的环节由系统补齐。</p>
+      <h2>{{ t("caps.title") }}</h2>
+      <p class="muted">{{ t("caps.lead") }}</p>
       <div class="banner">
-        <div>当前模式：{{ ws.workspace.value?.combo.mode === "custom" ? "自定义组合" : "一键生成" }}<span v-if="ws.workspace.value?.combo.flow_name"> · 我的流程「{{ ws.workspace.value?.combo.flow_name }}」</span></div>
-        <div v-if="selectedNames.length" class="muted">用户勾选：{{ selectedNames.join("、") }}</div>
-        <div class="muted">系统补齐：{{ systemNames.length ? systemNames.join("、") : "无" }}（看图校对、防翻车纪律和指挥接口不能关）</div>
-        <div v-if="unavailableNames.length" class="muted">组合里有不可用能力，系统改用备用做法：{{ unavailableNames.join("、") }}</div>
+        <div>{{ t("caps.mode") }}: {{ ws.workspace.value?.combo.mode === "custom" ? t("overview.customCombo") : t("overview.oneClick") }}<span v-if="ws.workspace.value?.combo.flow_name"> · {{ t("caps.flow") }}「{{ ws.workspace.value?.combo.flow_name }}」</span></div>
+        <div v-if="selectedNames.length" class="muted">{{ t("caps.selected") }}: {{ selectedNames.join("、") }}</div>
+        <div class="muted">{{ t("caps.systemFilled") }}: {{ systemNames.length ? systemNames.join("、") : t("caps.none") }}</div>
+        <div v-if="unavailableNames.length" class="muted">{{ t("caps.unavailable") }}: {{ unavailableNames.join("、") }}</div>
       </div>
       <div class="row" style="margin: 10px 0">
-        <input v-model="query" placeholder="按名称或说明筛选能力" style="max-width: 280px" />
+        <input v-model="query" :placeholder="t('caps.searchPh')" style="max-width: 280px" />
         <select v-model="filterStation" style="max-width: 200px">
-          <option value="">全部环节</option>
+          <option value="">{{ t("caps.allStages") }}</option>
           <option v-for="name in stationNames" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
@@ -29,127 +29,127 @@
             />
             <span>
               <strong>{{ item.name }}</strong>
-              <span class="muted"> · {{ item.kind }} · {{ item.stage }} · {{ item.available ? "可用" : "不可用" }}</span>
+              <span class="muted"> · {{ item.kind }} · {{ item.stage }} · {{ item.available ? t("caps.available") : t("caps.disabled") }}</span>
               <div class="muted">{{ item.can }}</div>
-              <div class="muted">限制：{{ item.limits }}</div>
-              <div class="muted">来源：{{ item.source }} · 许可证：{{ item.license }}</div>
-              <div class="muted">入口：{{ item.station }}{{ item.locked || !item.closable ? " · 不能关闭" : "" }}</div>
-              <div v-if="!item.available" class="muted">不可用原因：{{ item.unavailable_reason || item.status }}。系统会改用：{{ item.fallback || "备用做法" }}</div>
-              <div v-else-if="item.fallback" class="muted">备用做法：{{ item.fallback }}</div>
+              <div class="muted">{{ t("caps.limits") }}: {{ item.limits }}</div>
+              <div class="muted">{{ t("caps.source") }}: {{ item.source }} · {{ t("caps.license") }}: {{ item.license }}</div>
+              <div class="muted">{{ t("caps.entry") }}: {{ item.station }}{{ item.locked || !item.closable ? " · " + t("caps.locked") : "" }}</div>
+              <div v-if="!item.available" class="muted">{{ t("caps.reason") }}: {{ item.unavailable_reason || item.status }}. {{ t("caps.fallback") }}: {{ item.fallback || t("caps.fallbackDefault") }}</div>
+              <div v-else-if="item.fallback" class="muted">{{ t("caps.fallback") }}: {{ item.fallback }}</div>
             </span>
           </label>
         </div>
       </div>
-      <h3>预留路线</h3>
+      <h3>{{ t("caps.reserved") }}</h3>
       <div v-for="item in reserved" :key="item.id" class="cue-row">
         <strong>{{ item.name }}</strong>
-        <span class="muted"> · {{ item.status }} · 不可用</span>
+        <span class="muted"> · {{ item.status }} · {{ t("caps.disabled") }}</span>
         <div class="muted">{{ item.note }}</div>
-        <div class="muted">系统会改用：{{ item.fallback || "现有能力替代" }}</div>
+        <div class="muted">{{ t("caps.fallback") }}: {{ item.fallback || t("caps.fallbackDefault") }}</div>
       </div>
       <details>
-        <summary>内部路由（默认收起）</summary>
+        <summary>{{ t("caps.internal") }}</summary>
         <div v-for="item in items" :key="'r-' + item.id" class="muted">{{ item.id }} · {{ item.entry }}</div>
       </details>
     </section>
 
     <section class="card">
-      <h2>自定义组合细项</h2>
-      <p class="muted">只对自定义组合生效。不选的项目沿用系统默认。看图校对、防翻车纪律和确认点始终开启。</p>
-      <label>编剧技能（可多选）</label>
+      <h2>{{ t("caps.detailsTitle") }}</h2>
+      <p class="muted">{{ t("caps.detailsHint") }}</p>
+      <label>{{ t("caps.writerSkills") }}</label>
       <div class="row" style="margin-bottom: 6px">
         <label v-for="item in skills" :key="item.id" class="row" style="margin: 0; width: auto">
           <input type="checkbox" style="width: auto" :checked="options.writer_skills.includes(item.id)" @change="toggleList('writer_skills', item.id)" />
           <span>{{ item.name }}</span>
         </label>
       </div>
-      <label>参考模板或结构要求（逗号分隔一句话即可）</label>
-      <input v-model="writerTemplatesText" placeholder="例如：三幕结构，开头 3 秒给钩子" />
-      <label>角色定妆方式</label>
+      <label>{{ t("writer.templates") }}</label>
+      <input v-model="writerTemplatesText" :placeholder="t('caps.templatesPh')" />
+      <label>{{ t("caps.characterMode") }}</label>
       <select v-model="options.character_mode">
-        <option value="">按作品类型自动决定</option>
-        <option value="3d">做三维角色（有 Blender 时）</option>
-        <option value="2d">只用二维定妆</option>
-        <option value="skip">跳过角色定妆</option>
+        <option value="">{{ t("caps.auto") }}</option>
+        <option value="3d">{{ t("caps.mode3d") }}</option>
+        <option value="2d">{{ t("caps.mode2d") }}</option>
+        <option value="skip">{{ t("caps.modeSkip") }}</option>
       </select>
-      <label>风格模板</label>
+      <label>{{ t("caps.styleTemplate") }}</label>
       <select v-model="options.style_template_id">
-        <option value="">不指定风格模板</option>
+        <option value="">{{ t("caps.noStyle") }}</option>
         <option v-for="item in templates" :key="item.id" :value="item.id">{{ item.titleZh }}（{{ item.topic || item.kind }}）</option>
       </select>
-      <label>导演预设</label>
+      <label>{{ t("create.director") }}</label>
       <select v-model="options.director_preset">
-        <option value="">按作品类型基线</option>
+        <option value="">{{ t("create.baseline") }}</option>
         <option v-for="item in directors" :key="item.id" :value="item.id">{{ item.nameZh }}</option>
       </select>
-      <label>借用导演的第二维度</label>
+      <label>{{ t("create.borrowDim") }}</label>
       <div class="row">
         <select v-model="options.director_borrow" style="max-width: 260px">
-          <option value="">不借用</option>
+          <option value="">{{ t("caps.noBorrow") }}</option>
           <option v-for="item in directors" :key="'b-' + item.id" :value="item.id">{{ item.nameZh }}</option>
         </select>
         <select v-model="borrowDim" style="max-width: 180px" :disabled="!options.director_borrow">
-          <option value="">不指定维度</option>
+          <option value="">{{ t("caps.noDim") }}</option>
           <option v-for="item in dims" :key="item" :value="item">{{ item }}</option>
         </select>
       </div>
-      <label>布光</label>
+      <label>{{ t("create.light") }}</label>
       <select v-model="options.light_preset">
-        <option value="">按基线</option>
+        <option value="">{{ t("caps.baseline") }}</option>
         <option v-for="item in lights" :key="'l-' + item.id" :value="item.id">{{ item.nameZh }}</option>
       </select>
-      <label>美学配方</label>
+      <label>{{ t("create.aesthetic") }}</label>
       <select v-model="options.aesthetic_preset">
-        <option value="">按基线</option>
+        <option value="">{{ t("caps.baseline") }}</option>
         <option v-for="item in aesthetics" :key="'a-' + item.id" :value="item.id">{{ item.nameZh }}</option>
       </select>
-      <label>画面路线偏好</label>
+      <label>{{ t("caps.pictureRoute") }}</label>
       <select v-model="options.picture_route">
         <option v-for="item in pictureRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
       </select>
-      <label>配音音色</label>
+      <label>{{ t("caps.voice") }}</label>
       <select v-model="options.voice_name">
-        <option value="">默认音色</option>
+        <option value="">{{ t("caps.defaultVoice") }}</option>
         <option v-for="item in voices" :key="item.name" :value="item.name">{{ item.name }}</option>
       </select>
-      <label>字幕样式</label>
+      <label>{{ t("caps.subtitleStyle") }}</label>
       <select v-model="options.subtitle_style">
         <option v-for="item in subtitleStyles" :key="item" :value="item">{{ item }}</option>
       </select>
       <label class="row" style="margin-top: 10px">
         <input v-model="options.jianying" type="checkbox" style="width: auto" />
-        导出成片时同时导出剪映草稿
+        {{ t("project.jianyingAlso") }}
       </label>
       <label class="row" style="margin-top: 6px">
         <input v-model="options.previs" type="checkbox" style="width: auto" />
-        写分镜后先做白模预演
+        {{ t("caps.previs") }}
       </label>
-      <label>多语言字幕（逗号分隔语言代码，如 en,ja,ko）</label>
+      <label>{{ t("caps.languages") }}</label>
       <input v-model="languagesText" placeholder="en,ja,ko" />
-      <label>平台规格导出（可多选）</label>
+      <label>{{ t("caps.platforms") }}</label>
       <div class="row" style="margin-bottom: 6px">
         <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
           <input type="checkbox" style="width: auto" :checked="options.platform_exports.includes(item)" @change="toggleList('platform_exports', item)" />
           <span>{{ item }}</span>
         </label>
       </div>
-      <label>流程名称</label>
-      <input v-model="flowName" placeholder="例如：广告短片流程" />
+      <label>{{ t("caps.flowName") }}</label>
+      <input v-model="flowName" :placeholder="t('caps.flowNamePh')" />
       <div class="row" style="margin-top: 10px">
-        <button @click="saveProjectCombo" :disabled="!ws.projectId.value">交给这部作品</button>
-        <button class="secondary" @click="saveFlow">保存为我的流程</button>
+        <button @click="saveProjectCombo" :disabled="!ws.projectId.value">{{ t("caps.applyToWork") }}</button>
+        <button class="secondary" @click="saveFlow">{{ t("caps.saveFlow") }}</button>
       </div>
       <p v-if="note" class="muted">{{ note }}</p>
     </section>
 
     <section class="card">
-      <h2>我的流程</h2>
-      <p v-if="!flows.length" class="muted">还没有保存流程。</p>
+      <h2>{{ t("wb.flows") }}</h2>
+      <p v-if="!flows.length" class="muted">{{ t("caps.flowsEmpty") }}</p>
       <div v-for="item in flows" :key="item.id" class="row" style="justify-content: space-between; margin: 6px 0">
-        <span>{{ item.name }} <span class="muted">（{{ item.enabled.length }} 项能力）</span></span>
+        <span>{{ item.name }} <span class="muted">{{ t("caps.flowMeta", { n: item.enabled.length }) }}</span></span>
         <div class="row">
-          <button class="secondary" @click="useFlow(item)">用到这部作品</button>
-          <button class="secondary" @click="removeFlow(item.id)">删掉</button>
+          <button class="secondary" @click="useFlow(item)">{{ t("caps.useFlow") }}</button>
+          <button class="secondary" @click="removeFlow(item.id)">{{ t("common.delete") }}</button>
         </div>
       </div>
     </section>
@@ -159,6 +159,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../../api/client";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 type CapItem = {

@@ -1,21 +1,21 @@
 <template>
   <section class="card">
-    <h2>画风预设库</h2>
-    <p class="muted">千幕原创画风预设：按媒介和标签筛选，一键套用到当前作品的分镜与出图提示词。每套含色板、材质与光影拆解、通用提示词模板、动态建议、负面提示词和本机生成的色板预览图。不拷贝任何外部仓库图片或原文案。</p>
+    <h2>{{ t("art.title") }}</h2>
+    <p class="muted">{{ t("art.lead") }}</p>
     <div class="row" style="margin-bottom: 8px">
       <select v-model="medium" style="max-width: 160px">
-        <option value="">全部媒介</option>
+        <option value="">{{ t("art.allMedia") }}</option>
         <option v-for="item in media" :key="item.id" :value="item.id">{{ item.name }}</option>
       </select>
       <select v-model="tag" style="max-width: 140px">
-        <option value="">全部标签</option>
+        <option value="">{{ t("art.allTags") }}</option>
         <option v-for="item in allTags" :key="item" :value="item">{{ item }}</option>
       </select>
-      <input v-model="query" placeholder="搜索画风名称、材质或提示词" style="max-width: 240px" />
+      <input v-model="query" :placeholder="t('art.searchPh')" style="max-width: 240px" />
     </div>
     <p v-if="note" class="muted">{{ note }}</p>
-    <p v-if="currentStyle" class="muted">当前作品已套用画风：<strong>{{ currentStyle.name }}</strong>（{{ currentStyle.medium_label || currentStyle.medium }}）</p>
-    <p v-if="!items.length" class="muted">没有符合条件的画风预设。</p>
+    <p v-if="currentStyle" class="muted">{{ t("art.applied") }}: <strong>{{ currentStyle.name }}</strong> ({{ currentStyle.medium_label || currentStyle.medium }})</p>
+    <p v-if="!items.length" class="muted">{{ t("art.empty") }}</p>
     <div class="style-grid">
       <article
         v-for="item in items"
@@ -27,34 +27,34 @@
         <div v-else class="style-preview style-preview-text">{{ item.name }}</div>
         <div class="row" style="justify-content: space-between">
           <strong>{{ item.name }}</strong>
-          <span class="muted">{{ item.medium_label }}<span v-if="item.custom"> · 自定义</span></span>
+          <span class="muted">{{ item.medium_label }}<span v-if="item.custom"> · {{ t("models.custom") }}</span></span>
         </div>
         <div class="row" style="gap: 6px; margin: 6px 0">
           <span v-for="key in ['primary', 'secondary', 'accent']" :key="key" class="swatch" :style="{ background: item.palette?.[key] || '#eee' }" :title="item.palette?.[key]" />
           <span v-for="t in item.tags" :key="t" class="status-pill">{{ t }}</span>
         </div>
         <details>
-          <summary>结构化说明与提示词</summary>
-          <div class="muted">材质与光影：{{ item.material_light }}</div>
-          <div class="muted">通用提示词模板：{{ item.prompt_template }}</div>
-          <div class="muted">动态建议：{{ item.motion }}</div>
-          <div class="muted">负面提示词：{{ item.negative }}</div>
+          <summary>{{ t("art.structured") }}</summary>
+          <div class="muted">{{ t("art.material") }}: {{ item.material_light }}</div>
+          <div class="muted">{{ t("art.promptTpl") }}: {{ item.prompt_template }}</div>
+          <div class="muted">{{ t("art.motion") }}: {{ item.motion }}</div>
+          <div class="muted">{{ t("art.negative") }}: {{ item.negative }}</div>
         </details>
         <div class="row" style="margin-top: 8px">
-          <button v-if="ws" class="secondary" type="button" :disabled="busy === item.id" @click="apply(item.id)">套用到当前作品</button>
-          <button v-if="item.custom" class="secondary" type="button" :disabled="busy === item.id" @click="removeCustom(item.id)">删掉</button>
+          <button v-if="ws" class="secondary" type="button" :disabled="busy === item.id" @click="apply(item.id)">{{ t("art.apply") }}</button>
+          <button v-if="item.custom" class="secondary" type="button" :disabled="busy === item.id" @click="removeCustom(item.id)">{{ t("common.delete") }}</button>
         </div>
       </article>
     </div>
     <details style="margin-top: 12px">
-      <summary>保存一个自定义画风</summary>
+      <summary>{{ t("art.saveCustom") }}</summary>
       <div class="row">
         <div style="flex: 1; min-width: 150px">
-          <label>画风名称</label>
-          <input v-model="custom.name" placeholder="例如：暖纸淡彩" />
+          <label>{{ t("art.name") }}</label>
+          <input v-model="custom.name" :placeholder="t('art.namePh')" />
         </div>
         <div style="min-width: 140px">
-          <label>媒介分类</label>
+          <label>{{ t("art.medium") }}</label>
           <select v-model="custom.medium">
             <option v-for="item in media" :key="'c-' + item.id" :value="item.id">{{ item.name }}</option>
           </select>
@@ -62,32 +62,32 @@
       </div>
       <div class="row">
         <div>
-          <label>主色</label>
+          <label>{{ t("art.primary") }}</label>
           <input v-model="custom.primary" placeholder="#d8c3a5" />
         </div>
         <div>
-          <label>辅色</label>
+          <label>{{ t("art.secondary") }}</label>
           <input v-model="custom.secondary" placeholder="#7a6a58" />
         </div>
         <div>
-          <label>点缀色</label>
+          <label>{{ t("art.accent") }}</label>
           <input v-model="custom.accent" placeholder="#c45a3c" />
         </div>
       </div>
-      <label>标签（逗号分隔）</label>
+      <label>{{ t("art.tags") }}</label>
       <input v-model="custom.tags" placeholder="手绘，温暖" />
-      <label>材质与光影拆解</label>
+      <label>{{ t("art.material") }}</label>
       <textarea v-model="custom.material_light" rows="2"></textarea>
-      <label>通用风格提示词模板（用 {subject} 代表主体）</label>
+      <label>{{ t("art.promptLabel") }}</label>
       <textarea v-model="custom.prompt_template" rows="2" placeholder="例如：…风格，{subject}，纸张颗粒，柔光…"></textarea>
-      <label>视频动态建议</label>
+      <label>{{ t("art.motion") }}</label>
       <input v-model="custom.motion" placeholder="例如：缓慢横移 2 秒" />
-      <label>负面提示词</label>
+      <label>{{ t("art.negative") }}</label>
       <input v-model="custom.negative" placeholder="例如：文字、水印、画面倾斜" />
-      <label>预览图（可不填，千幕会自动生成色板预览）</label>
+      <label>{{ t("art.preview") }}</label>
       <input type="file" accept="image/*" @change="onPreviewFile" />
       <div class="row" style="margin-top: 8px">
-        <button type="button" :disabled="savingCustom" @click="saveCustom">{{ savingCustom ? "保存中…" : "保存自定义画风" }}</button>
+        <button type="button" :disabled="savingCustom" @click="saveCustom">{{ savingCustom ? t("common.saving") : t("art.saveCustomBtn") }}</button>
       </div>
     </details>
   </section>
@@ -96,6 +96,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, reactive, ref } from "vue";
 import { api } from "../../api/client";
+import { t } from "../../i18n";
 import { WORKSPACE_KEY } from "../../workspace/context";
 
 type Style = {

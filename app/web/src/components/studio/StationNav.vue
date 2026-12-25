@@ -8,13 +8,13 @@
       :class="{ active: item.id === current }"
       @click="$emit('open', item.id)"
     >
-      {{ item.name }}
+      {{ stationLabel(item.id, item.name) }}
     </button>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { TOOL_STATIONS } from "../../workspace/stations";
+import { stationLabel, TOOL_STATIONS } from "../../workspace/stations";
 
 defineProps<{ current: string }>();
 defineEmits<{ open: [station: string] }>();

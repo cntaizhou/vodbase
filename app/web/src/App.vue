@@ -7,40 +7,41 @@
       </div>
       <div class="row">
         <span v-if="status" class="status-pill" :title="status.local_url || ''">
-          本机地址 {{ status.local_url || "127.0.0.1" }}
+          {{ t("top.local", { url: status.local_url || "127.0.0.1" }) }}
         </span>
         <span v-if="status" class="status-pill" :class="status.env?.ready ? 'ok' : 'wait'">
-          环境{{ status.env?.ready ? "就绪" : "待补齐" }}
+          {{ status.env?.ready ? t("top.envReady") : t("top.envWait") }}
         </span>
         <span v-if="status" class="status-pill" :class="gpuPillClass" :title="status.gpu_detail || ''">
           {{ gpuText }}
         </span>
         <span v-if="status" class="status-pill">
-          磁盘剩余 <NumberFlow :value="status.disk?.free_mb ?? 0" :format="{ maximumFractionDigits: 0 }" /> MB
+          {{ t("top.disk") }} <NumberFlow :value="status.disk?.free_mb ?? 0" :format="{ maximumFractionDigits: 0 }" /> MB
         </span>
         <span v-if="status" class="status-pill">
-          费用上限 {{ status.cost_limit === null || status.cost_limit === undefined ? "未设" : status.cost_limit + " 元" }}
+          {{ t("top.costLimit") }} {{ status.cost_limit === null || status.cost_limit === undefined ? t("top.costUnset") : status.cost_limit + " " + t("top.yuan") }}
         </span>
       </div>
       <nav class="row">
         <router-link to="/">{{ t("nav.workbench") }}</router-link>
-        <router-link to="/assets-library">资产库</router-link>
-        <router-link to="/usage">用量与费用</router-link>
+        <router-link to="/assets-library">{{ t("nav.assets") }}</router-link>
+        <router-link to="/usage">{{ t("nav.usage") }}</router-link>
+        <router-link to="/ops">{{ t("nav.ops") }}</router-link>
         <router-link to="/templates">{{ t("nav.templates") }}</router-link>
         <router-link to="/models">{{ t("nav.models") }}</router-link>
         <router-link to="/settings">{{ t("nav.settings") }}</router-link>
         <button class="secondary bell" type="button" @click="panelOpen = !panelOpen">
-          通知<span v-if="unread" class="bell-count">{{ unread }}</span>
+          {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>
         </button>
         <button class="secondary" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</button>
       </nav>
     </header>
     <div v-if="panelOpen" class="notify-panel card">
       <div class="row" style="justify-content: space-between">
-        <strong>通知</strong>
-        <button class="secondary" type="button" @click="readAll">全部已读</button>
+        <strong>{{ t("notify.title") }}</strong>
+        <button class="secondary" type="button" @click="readAll">{{ t("notify.readAll") }}</button>
       </div>
-      <p v-if="!notifications.length" class="muted">还没有通知。长任务完成或失败时会在这里留下记录。</p>
+      <p v-if="!notifications.length" class="muted">{{ t("notify.emptyShort") }}</p>
       <div
         v-for="item in notifications"
         :key="item.id"
@@ -49,12 +50,13 @@
         @click="openNotification(item)"
       >
         <div class="row" style="justify-content: space-between">
-          <span class="status-pill" :class="item.kind === 'success' ? 'ok' : 'wait'">{{ item.kind === "success" ? "完成" : "失败" }}</span>
+          <span class="status-pill" :class="item.kind === 'success' ? 'ok' : 'wait'">{{ item.kind === "success" ? t("notify.done") : t("notify.failed") }}</span>
           <span class="muted">{{ item.created_at }}</span>
         </div>
         <div>{{ item.title }}</div>
         <div class="muted">{{ item.body }}</div>
       </div>
+      <router-link class="muted" to="/notifications" @click="panelOpen = false">{{ t("notify.viewAll") }}</router-link>
     </div>
     <router-view />
     <Toaster position="top-right" :duration="4500" />
@@ -97,9 +99,9 @@ const panelOpen = ref(false);
 const seen = ref<number>(0);
 const gpuText = computed(() => {
   if (!status.value) return "";
-  if (status.value.gpu_in_use === true) return "显卡正在用";
-  if (status.value.gpu_in_use === false) return "显卡没有在用";
-  return "未检测到显卡";
+  if (status.value.gpu_in_use === true) return t("top.gpuBusy");
+  if (status.value.gpu_in_use === false) return t("top.gpuIdle");
+  return t("top.gpuNone");
 });
 const gpuPillClass = computed(() => (status.value?.gpu_in_use === true ? "ok" : ""));
 let timer: number | undefined;

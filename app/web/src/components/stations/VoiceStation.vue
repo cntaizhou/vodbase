@@ -1,72 +1,72 @@
 <template>
   <div>
     <section class="card">
-      <h2>配音</h2>
+      <h2>{{ t("voice.dubTitle") }}</h2>
       <p v-if="ws.voiceReason.value" class="muted">{{ ws.voiceReason.value }}</p>
-      <p v-else class="muted">正式配音前先试听，再锁定音色。没锁定前，不开始正式配音。试听用确认稿里的旁白或对白。</p>
-      <p v-if="ws.payload.value.voice_preview?.voice" class="muted">当前试听音色：{{ ws.payload.value.voice_preview.voice }}</p>
-      <button @click="ws.listenVoice" :disabled="ws.busy.value || !ws.files.value.picture">试听配音</button>
+      <p v-else class="muted">{{ t("voice.dubHint") }}</p>
+      <p v-if="ws.payload.value.voice_preview?.voice" class="muted">{{ t("voice.previewVoice") }}: {{ ws.payload.value.voice_preview.voice }}</p>
+      <button @click="ws.listenVoice" :disabled="ws.busy.value || !ws.files.value.picture">{{ t("voice.listen") }}</button>
       <audio v-if="ws.files.value.voice_preview" :src="ws.files.value.voice_preview" controls></audio>
       <div class="row" style="margin-top: 10px">
-        <button @click="ws.lockVoice" :disabled="ws.busy.value || !ws.payload.value.voice_preview_done || ws.payload.value.voice_locked">锁定这个音色</button>
-        <button @click="ws.makeVoice" :disabled="ws.busy.value || !ws.payload.value.voice_locked">正式配音</button>
+        <button @click="ws.lockVoice" :disabled="ws.busy.value || !ws.payload.value.voice_preview_done || ws.payload.value.voice_locked">{{ t("voice.lock") }}</button>
+        <button @click="ws.makeVoice" :disabled="ws.busy.value || !ws.payload.value.voice_locked">{{ t("voice.makeVoice") }}</button>
       </div>
-      <p v-if="ws.payload.value.voice_locked" class="muted">已锁定音色：{{ ws.payload.value.locked_voice?.name || ws.payload.value.voice_preview?.voice }}</p>
+      <p v-if="ws.payload.value.voice_locked" class="muted">{{ t("voice.locked") }}: {{ ws.payload.value.locked_voice?.name || ws.payload.value.voice_preview?.voice }}</p>
       <audio v-if="ws.files.value.voice" :src="ws.files.value.voice" controls></audio>
-      <h3>本次使用的音色</h3>
+      <h3>{{ t("voice.usedVoice") }}</h3>
       <div class="row">
         <select v-model="voicePicked" style="max-width: 260px">
-          <option value="">默认音色</option>
+          <option value="">{{ t("voice.defaultVoice") }}</option>
           <option v-for="item in voiceItems" :key="item.name" :value="item.name">{{ item.name }}</option>
         </select>
-        <button class="secondary" type="button" :disabled="savingVoice" @click="saveVoiceChoice">用这个音色</button>
-        <span class="muted">试听和正式配音都按这里的音色；锁定后的音色才用于成片。</span>
+        <button class="secondary" type="button" :disabled="savingVoice" @click="saveVoiceChoice">{{ t("voice.useVoice") }}</button>
+        <span class="muted">{{ t("voice.voiceHint") }}</span>
       </div>
       <p v-if="voiceNote" class="muted">{{ voiceNote }}</p>
-      <h3>本机音色库</h3>
-      <p class="muted">放入 3 到 10 秒清晰人声，再填写这段参考人声里说的原文，就能作为克隆参考音色试听和配音。请使用你有权使用的人声。</p>
+      <h3>{{ t("voice.libraryTitle") }}</h3>
+      <p class="muted">{{ t("voice.libraryHint") }}</p>
       <div v-for="item in voiceItems" :key="'v-' + item.name" class="row" style="justify-content: space-between; margin: 4px 0">
         <span>{{ item.name }} <span class="muted">（{{ (item.prompt_text || "").slice(0, 24) }}）</span></span>
-        <button class="secondary" type="button" :disabled="voiceBusy" @click="removeVoice(item.name)">删掉</button>
+        <button class="secondary" type="button" :disabled="voiceBusy" @click="removeVoice(item.name)">{{ t("common.delete") }}</button>
       </div>
-      <label>新音色名称</label>
-      <input v-model="voiceName" placeholder="例如：温柔女声" />
-      <label>参考人声原文</label>
-      <input v-model="voicePrompt" placeholder="例如：这杯茶泡得刚刚好。" />
-      <label>参考人声文件</label>
+      <label>{{ t("voice.name") }}</label>
+      <input v-model="voiceName" :placeholder="t('voice.namePh')" />
+      <label>{{ t("voice.promptText") }}</label>
+      <input v-model="voicePrompt" :placeholder="t('voice.promptPh')" />
+      <label>{{ t("voice.file") }}</label>
       <input type="file" accept="audio/wav,audio/mpeg,audio/*" :disabled="voiceBusy" @change="onVoiceFile" />
       <div class="row" style="margin-top: 8px">
-        <button type="button" :disabled="voiceBusy || !voiceFile" @click="uploadVoice">{{ voiceBusy ? "上传中…" : "加入音色库" }}</button>
-        <span v-if="voiceFile" class="muted">已选：{{ voiceFile.name }}</span>
+        <button type="button" :disabled="voiceBusy || !voiceFile" @click="uploadVoice">{{ voiceBusy ? t("common.saving") : t("voice.upload") }}</button>
+        <span v-if="voiceFile" class="muted">{{ t("voice.pickedFile", { name: voiceFile.name }) }}</span>
       </div>
       <p v-if="voiceNote" class="muted">{{ voiceNote }}</p>
     </section>
     <section class="card">
-      <h2>字幕校对</h2>
-      <p class="muted">时间轴出来后，可以改字幕的字、时间和断句。确认校对前，不把字幕烧进画面。确认后才烧录，再看成片。</p>
-      <p v-if="ws.payload.value.needs_reproofread" class="muted">审阅后重做了镜头，要重新粗剪并再校对字幕。</p>
-      <button @click="ws.makeSubtitles" :disabled="ws.busy.value || !ws.payload.value.voice_locked">做出字幕时间轴</button>
+      <h2>{{ t("voice.proofTitle") }}</h2>
+      <p class="muted">{{ t("voice.proofHint") }}</p>
+      <p v-if="ws.payload.value.needs_reproofread" class="muted">{{ t("voice.needReproof") }}</p>
+      <button @click="ws.makeSubtitles" :disabled="ws.busy.value || !ws.payload.value.voice_locked">{{ t("voice.makeSubtitles") }}</button>
       <div v-if="ws.cueDraft.value.length" class="cue-list">
         <div v-for="(cue, index) in ws.cueDraft.value" :key="index" class="cue-row">
-          <label>第 {{ index + 1 }} 条 · 开始（秒）</label>
+          <label>{{ t("voice.cueStart", { n: index + 1 }) }}</label>
           <input v-model.number="cue.start" type="number" step="any" min="0" @input="ws.cueDirty.value = true" />
-          <label>结束（秒）</label>
+          <label>{{ t("voice.cueEnd") }}</label>
           <input v-model.number="cue.end" type="number" step="any" min="0" @input="ws.cueDirty.value = true" />
-          <label>字幕文字，换行就是断句</label>
+          <label>{{ t("voice.cueText") }}</label>
           <textarea v-model="cue.text" rows="2" @input="ws.cueDirty.value = true"></textarea>
         </div>
       </div>
       <div class="row" style="margin-top: 10px" v-if="ws.payload.value.subtitles_ready">
-        <button class="secondary" @click="ws.saveProofread" :disabled="ws.busy.value">保存校对</button>
-        <button @click="ws.confirmProofread" :disabled="ws.busy.value || ws.payload.value.proofread_done">确认校对</button>
+        <button class="secondary" @click="ws.saveProofread" :disabled="ws.busy.value">{{ t("voice.saveProof") }}</button>
+        <button @click="ws.confirmProofread" :disabled="ws.busy.value || ws.payload.value.proofread_done">{{ t("voice.confirmProof") }}</button>
       </div>
-      <p v-if="ws.payload.value.proofread_done" class="muted">字幕已确认校对。{{ ws.payload.value.proofread_changed ? "校对后字幕和校对前不一致。" : "校对前后字幕一致。" }}</p>
-      <button v-if="ws.payload.value.proofread_done" @click="ws.assembleFilm" :disabled="ws.busy.value || ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut">{{ ws.files.value.film ? "重新烧进成片" : "确认后烧进成片" }}</button>
-      <p class="muted">本台可单独用来做配音、字幕校对和多语言字幕翻译。</p>
+      <p v-if="ws.payload.value.proofread_done" class="muted">{{ t("voice.proofDone") }}{{ ws.payload.value.proofread_changed ? t("voice.proofChanged") : t("voice.proofSame") }}</p>
+      <button v-if="ws.payload.value.proofread_done" @click="ws.assembleFilm" :disabled="ws.busy.value || ws.payload.value.film_confirmed || !ws.payload.value.voice_locked || ws.payload.value.needs_recut">{{ ws.files.value.film ? t("voice.reburn") : t("voice.burn") }}</button>
+      <p class="muted">{{ t("voice.standalone") }}</p>
     </section>
     <section class="card">
-      <h2>多语言字幕</h2>
-      <p class="muted">把校对后的字幕翻译成所选语言，另写单独的 SRT 字幕文件，不覆盖中文字幕。外语配音和克隆音色后面再接。</p>
+      <h2>{{ t("voice.multiTitle") }}</h2>
+      <p class="muted">{{ t("voice.multiHint") }}</p>
       <div class="row" style="margin-bottom: 8px">
         <label v-for="(name, code) in languages" :key="code" class="row" style="margin: 0; width: auto">
           <input type="checkbox" style="width: auto" :checked="picked.includes(String(code))" @change="toggle(String(code))" />
@@ -75,56 +75,56 @@
       </div>
       <div class="row">
         <button type="button" :disabled="translating || !picked.length || !ws.payload.value.subtitles_ready" @click="translate">
-          {{ translating ? "翻译中…" : "翻译选中的语言" }}
+          {{ translating ? t("voice.translating") : t("voice.translate") }}
         </button>
-        <span v-if="!ws.payload.value.subtitles_ready" class="muted">先做出字幕时间轴并校对，再翻译。</span>
+        <span v-if="!ws.payload.value.subtitles_ready" class="muted">{{ t("voice.needSubtitles") }}</span>
       </div>
       <p v-if="langNote" class="muted">{{ langNote }}</p>
       <div v-if="savedLangs.length">
-        <h3>已译字幕</h3>
+        <h3>{{ t("voice.translated") }}</h3>
         <div v-for="item in savedLangs" :key="item.code" class="muted">
-          {{ item.name }}（{{ item.code }}） · {{ item.count }} 条 · {{ item.file }} · {{ item.updated_at }}
+          {{ item.name }} ({{ item.code }}) · {{ t("voice.count", { n: item.count }) }} · {{ item.file }} · {{ item.updated_at }}
         </div>
       </div>
-      <h3>外语配音版</h3>
-      <p class="muted">用本机 GPT-SoVITS 按已翻译的字幕逐句配成该语言，另写一条音轨并合成外语成片。当前只支持中文和英文配音；其他语言先出翻译字幕。句长放不下时加快语速，不截字、不拉长影片。</p>
-      <p class="muted">外语正式配音前也要先试听并锁定该语言的配音；没锁定前不开始正式外语配音。</p>
+      <h3>{{ t("voice.dubVersions") }}</h3>
+      <p class="muted">{{ t("voice.dubVersionHint") }}</p>
+      <p class="muted">{{ t("voice.foreignLockHint") }}</p>
       <div v-for="item in savedLangs" :key="'dub-' + item.code" class="cue-row">
         <label class="row" style="margin: 0; width: auto">
           <input type="checkbox" style="width: auto" :checked="dubPicked.includes(item.code)" @change="toggleDub(item.code)" />
           <span>
             <strong>{{ item.name }}（{{ item.code }}）</strong>
             <span class="muted">
-              · {{ voicePreviewFor(item.code) ? (voiceLockedFor(item.code) ? "已锁定试听音色" : "已试听待锁定") : "未试听" }}
-              <span v-if="voicePreviewFor(item.code)?.voice"> · 试听音色：{{ voicePreviewFor(item.code)?.voice }}</span>
+              · {{ voicePreviewFor(item.code) ? (voiceLockedFor(item.code) ? t("voice.voiceStateLocked") : t("voice.voiceStatePreview")) : t("voice.voiceStateNone") }}
+              <span v-if="voicePreviewFor(item.code)?.voice"> · {{ t("voice.previewVoiceName", { name: voicePreviewFor(item.code)?.voice }) }}</span>
             </span>
           </span>
         </label>
         <div class="row" style="margin-top: 6px">
           <audio v-if="previewUrlFor(item.code)" :src="previewUrlFor(item.code)" controls style="max-width: 260px" />
-          <span v-if="voicePreviewFor(item.code)?.text" class="muted">试听句子：{{ voicePreviewFor(item.code)?.text }}</span>
+          <span v-if="voicePreviewFor(item.code)?.text" class="muted">{{ t("voice.previewSentence", { text: voicePreviewFor(item.code)?.text }) }}</span>
         </div>
       </div>
       <div class="row">
         <button class="secondary" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="previewDub">
-          试听选中的语言
+          {{ t("voice.previewSelected") }}
         </button>
         <button class="secondary" type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="lockDub">
-          锁定试听的外语配音
+          {{ t("voice.lockForeign") }}
         </button>
         <button type="button" :disabled="dubbing || !dubPicked.length || !savedLangs.length" @click="makeDub">
-          {{ dubbing ? "配音中…" : "生成外语配音版" }}
+          {{ dubbing ? t("voice.dubbing") : t("voice.makeDub") }}
         </button>
-        <span v-if="!savedLangs.length" class="muted">先在上面翻译字幕，再试听和生成外语配音版。</span>
+        <span v-if="!savedLangs.length" class="muted">{{ t("voice.translateFirst") }}</span>
       </div>
       <p v-if="dubNote" class="muted">{{ dubNote }}</p>
       <div v-if="dubErrors.length">
-        <div v-for="err in dubErrors" :key="'de-' + err.code" class="muted">{{ err.name }}：{{ err.message }}（其他语言和中文原版保留）</div>
+        <div v-for="err in dubErrors" :key="'de-' + err.code" class="muted">{{ t("voice.dubError", { name: err.name, message: err.message }) }}</div>
       </div>
       <div v-if="dubbedLangs.length">
-        <h3>已生成外语配音版</h3>
+        <h3>{{ t("voice.dubbedVersions") }}</h3>
         <div v-for="item in dubbedLangs" :key="'dd-' + item.code" class="muted">
-          {{ item.name }}（{{ item.code }}） · {{ item.cues }} 条 · {{ item.file }} · {{ item.updated_at }}
+          {{ item.name }} ({{ item.code }}) · {{ t("voice.count", { n: item.cues }) }} · {{ item.file }} · {{ item.updated_at }}
         </div>
       </div>
     </section>
@@ -134,6 +134,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { api } from "../../api/client";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();

@@ -10,6 +10,8 @@ import StudioView from "./views/StudioView.vue";
 import MultilangView from "./views/MultilangView.vue";
 import AssetLibraryView from "./views/AssetLibraryView.vue";
 import UsageView from "./views/UsageView.vue";
+import OpsView from "./views/OpsView.vue";
+import NotificationsView from "./views/NotificationsView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -25,5 +27,7 @@ export const router = createRouter({
     { path: "/multilang", component: MultilangView },
     { path: "/assets-library", component: AssetLibraryView },
     { path: "/usage", component: UsageView },
+    { path: "/ops", component: OpsView },
+    { path: "/notifications", component: NotificationsView },
   ],
 });

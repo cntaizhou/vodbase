@@ -1,13 +1,20 @@
+import { t, translateError } from "../i18n";
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+  } catch {
+    throw new Error(t("error.network"));
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = data && (data.detail || data.message);
-    const text = Array.isArray(detail) ? "提交的内容不完整，请检查后再试。" : String(detail || "");
-    throw new Error(text || "请求失败");
+    const text = Array.isArray(detail) ? t("error.incomplete") : translateError(String(detail || ""));
+    throw new Error(text || t("error.requestFailed"));
   }
   return data as T;
 }

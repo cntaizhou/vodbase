@@ -2,13 +2,13 @@
   <div>
     <section class="card">
       <div class="banner">
-        <div>现在在：{{ ws.stepText.value }}</div>
-        <div>系统：{{ ws.project.value?.status }}</div>
+        <div>{{ t("overview.nowIn") }}: {{ ws.stepText.value }}</div>
+        <div>{{ t("overview.system") }}: {{ ws.project.value?.status }}</div>
         <div>
-          你现在只需要：
+          {{ t("overview.needOnly") }}:
           <Tip :text="ws.nextText.value"><span>{{ ws.userNeed.value }}</span></Tip>
         </div>
-        <div>下一步：{{ ws.nextText.value }}</div>
+        <div>{{ t("overview.next") }}: {{ ws.nextText.value }}</div>
       </div>
       <p v-if="ws.error.value" class="muted">{{ ws.error.value }}</p>
       <p v-if="ws.payload.value.last_error" class="muted">{{ ws.payload.value.last_error }}</p>
@@ -17,41 +17,41 @@
         <li v-for="(note, index) in ws.riskNotes.value" :key="index">{{ note }}</li>
       </ul>
       <div class="row">
-        <button @click="ws.oneClick" :disabled="ws.busy.value">一键生成</button>
-        <button class="secondary" @click="$emit('open', 'capabilities')">自定义组合</button>
+        <button @click="ws.oneClick" :disabled="ws.busy.value">{{ t("overview.oneClick") }}</button>
+        <button class="secondary" @click="$emit('open', 'capabilities')">{{ t("overview.customCombo") }}</button>
       </div>
-      <p class="muted">一键生成接到原来的自动调度。确认剧本、确认预览、确认成片仍要你点头。看图校对和防翻车不能关。</p>
+      <p class="muted">{{ t("overview.oneClickHint") }}</p>
     </section>
     <section class="card">
-      <h2>当前确认</h2>
-      <p>剧本：{{ ws.workspace.value?.confirm.script ? "已确认" : "未确认" }}</p>
-      <p>预览：{{ ws.workspace.value?.confirm.preview ? "已确认" : "未确认" }}</p>
-      <p>成片：{{ ws.workspace.value?.confirm.film ? "已确认" : "未确认" }}</p>
-      <p>三维：头部 {{ ws.workspace.value?.confirm.head ? "已确认" : "未确认" }} · 全身 {{ ws.workspace.value?.confirm.body ? "已确认" : "未确认" }}</p>
+      <h2>{{ t("overview.confirmTitle") }}</h2>
+      <p>{{ t("overview.script") }}: {{ yesNo(ws.workspace.value?.confirm.script) }}</p>
+      <p>{{ t("overview.preview") }}: {{ yesNo(ws.workspace.value?.confirm.preview) }}</p>
+      <p>{{ t("overview.film") }}: {{ yesNo(ws.workspace.value?.confirm.film) }}</p>
+      <p>{{ t("overview.threeD") }}: {{ t("overview.head") }} {{ yesNo(ws.workspace.value?.confirm.head) }} · {{ t("overview.body") }} {{ yesNo(ws.workspace.value?.confirm.body) }}</p>
     </section>
     <section class="card">
-      <h2>粗报价</h2>
-      <p class="muted">{{ quote?.note || "读取中…" }}</p>
+      <h2>{{ t("overview.quoteTitle") }}</h2>
+      <p class="muted">{{ quote?.note || t("overview.loading") }}</p>
       <div v-if="quote">
-        <p>目标时长：<NumberFlow :value="Number(quote.duration) || 0" /> 秒；已写分镜：<NumberFlow :value="Number(quote.shot_count) || 0" /> 个（合计 <NumberFlow :value="Number(quote.planned_seconds) || 0" :format="{ maximumFractionDigits: 1 }" /> 秒）。</p>
-        <p>已调用模型 <NumberFlow :value="Number(quote.calls) || 0" /> 次；按已核对单价估算 <NumberFlow :value="Number(quote.known_yuan) || 0" :format="{ maximumFractionDigits: 2 }" /> 元；价格待核对只记次数 <NumberFlow :value="Number(quote.unknown_calls) || 0" /> 次。</p>
-        <p class="muted">阶段：{{ quote.stage }}</p>
+        <p>{{ t("overview.targetDur") }}: <NumberFlow :value="Number(quote.duration) || 0" /> {{ t("overview.sec") }}; {{ t("overview.shotsWritten") }}: <NumberFlow :value="Number(quote.shot_count) || 0" /> (<NumberFlow :value="Number(quote.planned_seconds) || 0" :format="{ maximumFractionDigits: 1 }" /> {{ t("overview.sec") }}).</p>
+        <p>{{ t("overview.quoteCalls", { calls: "" }) }}<NumberFlow :value="Number(quote.calls) || 0" />{{ t("overview.quoteRest", { yuan: "" }) }}<NumberFlow :value="Number(quote.known_yuan) || 0" :format="{ maximumFractionDigits: 2 }" /> {{ t("overview.unknownCalls") }} <NumberFlow :value="Number(quote.unknown_calls) || 0" /></p>
+        <p class="muted">{{ t("overview.stage") }}: {{ quote.stage }}</p>
       </div>
       <div class="row">
-        <button class="secondary" type="button" :disabled="busyQuote" @click="getCostSheet">导出费用清单</button>
-        <a v-if="costUrl" :href="costUrl" target="_blank" class="muted">查看费用清单</a>
+        <button class="secondary" type="button" :disabled="busyQuote" @click="getCostSheet">{{ t("overview.exportCost") }}</button>
+        <a v-if="costUrl" :href="costUrl" target="_blank" class="muted">{{ t("overview.viewCost") }}</a>
       </div>
       <p v-if="quoteNote" class="muted">{{ quoteNote }}</p>
     </section>
     <section class="card">
-      <h2>并行线路</h2>
-      <p class="muted">互不依赖的步骤（白模预演、3D 展示、多语言翻译、外语配音等）可以在后台并行。需要显卡的线路会按顺序排队，已做完的线路不影响其他线路。取消排队中的线路会直接取消；正在进行的线路会在当前镜头或当前步骤做完后停下。</p>
-      <p v-if="!lines.length" class="muted">还没有后台线路。</p>
+      <h2>{{ t("overview.linesTitle") }}</h2>
+      <p class="muted">{{ t("overview.linesHint") }}</p>
+      <p v-if="!lines.length" class="muted">{{ t("overview.linesEmpty") }}</p>
       <div v-for="line in lines" :key="line.id" class="cue-row">
         <div class="row" style="justify-content: space-between">
           <div>
             <strong>{{ line.label }}</strong>
-            <span class="muted"> · {{ line.kind }} · {{ line.status }}<span v-if="line.status === '排队中' && line.queue_position">（显卡排队第 {{ line.queue_position }} 位）</span></span>
+            <span class="muted"> · {{ line.kind }} · {{ line.status }}<span v-if="line.status === '排队中' && line.queue_position">{{ t("overview.queuePos", { n: line.queue_position }) }}</span></span>
             <span v-if="line.status === '进行中'" class="spinner" style="margin-left: 6px" aria-label="进行中"></span>
             <span v-else-if="line.status === '排队中'" class="spinner-dots" style="margin-left: 6px" aria-label="排队中"><span></span><span></span><span></span></span>
             <div class="muted">{{ line.message || line.error || "" }}<span v-if="line.error"> · {{ line.error }}</span></div>
@@ -64,7 +64,7 @@
               type="button"
               @click="cancelLine(line.id)"
             >
-              取消
+              {{ t("overview.cancel") }}
             </button>
           </div>
         </div>
@@ -72,9 +72,9 @@
       </div>
     </section>
     <section class="card" v-if="jobInfo">
-      <h2>接活信息</h2>
-      <p class="muted">客户：{{ jobInfo.job.client || "未填" }} · 截止日期：{{ jobInfo.job.deadline || "未填" }} · 状态：{{ jobInfo.job.delivery_status }}</p>
-      <p v-if="jobInfo.revision_rounds" class="muted">修改轮次：{{ jobInfo.revision_rounds }}<span v-if="jobInfo.job.agreed_revisions != null"> / 约定 {{ jobInfo.job.agreed_revisions }}</span></p>
+      <h2>{{ t("overview.jobTitle") }}</h2>
+      <p class="muted">{{ t("overview.jobClient") }}: {{ jobInfo.job.client || t("overview.unfilled") }} · {{ t("overview.jobDeadline") }}: {{ jobInfo.job.deadline || t("overview.unfilled") }} · {{ t("models.status") }}: {{ jobInfo.job.delivery_status }}</p>
+      <p v-if="jobInfo.revision_rounds" class="muted">{{ t("overview.revisions") }}: {{ jobInfo.revision_rounds }}<span v-if="jobInfo.job.agreed_revisions != null"> / {{ t("overview.agreed") }} {{ jobInfo.job.agreed_revisions }}</span></p>
       <p v-if="jobInfo.revision_warning" class="muted">{{ jobInfo.revision_warning }}</p>
     </section>
   </div>
@@ -84,11 +84,16 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import NumberFlow from "@number-flow/vue";
 import { api } from "../../api/client";
+import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
 import Tip from "../Tip.vue";
 
 defineEmits<{ open: [station: string] }>();
 const ws = useWorkspace();
+
+function yesNo(value: unknown) {
+  return value ? t("overview.confirmed") : t("overview.unconfirmed");
+}
 const lines = computed(() => ws.workspace.value?.lines || []);
 let lineTimer: number | undefined;
 
@@ -96,7 +101,7 @@ async function cancelLine(id: string) {
   try {
     await ws.cancelLine(id);
   } catch (err) {
-    quoteNote.value = err instanceof Error ? err.message : "这条线路没有取消";
+    quoteNote.value = err instanceof Error ? err.message : t("overview.cancelFailed");
   }
 }
 
@@ -136,10 +141,10 @@ async function getCostSheet() {
   try {
     const data = await api<{ url: string }>(`/api/projects/${ws.projectId.value}/cost-sheet`, { method: "POST" });
     costUrl.value = data.url;
-    quoteNote.value = "费用清单已导出。";
+    quoteNote.value = t("overview.costExported");
     await loadQuote();
   } catch (err) {
-    quoteNote.value = err instanceof Error ? err.message : "费用清单没有导出";
+    quoteNote.value = err instanceof Error ? err.message : t("overview.costExportFailed");
   } finally {
     busyQuote.value = false;
   }
