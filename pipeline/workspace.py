@@ -78,6 +78,18 @@ RESERVED_ROUTES = [
         "status": "预留",
         "note": "OpenCreator 原项目未接入；多语言字幕翻译和英文配音已由千幕自带功能替代，在配音字幕台使用。",
     },
+    {
+        "id": "musetalk",
+        "name": "卡通对口型",
+        "status": "预留",
+        "note": "后补再试项，未接入本机运行时；没有测过动漫脸之前不写成已经适合。",
+    },
+    {
+        "id": "manga-image-translator",
+        "name": "已有漫画页换语言",
+        "status": "预留",
+        "note": "原项目未接入；海报/连环画/分镜画面文字换语言已由配音字幕台的本机 Pillow 重排替代，只做页面文字替换预览，不做完整 OCR 漫画重绘。",
+    },
 ]
 
 
@@ -1318,6 +1330,8 @@ def capability_library() -> dict[str, Any]:
         "lemo": "先用生图、分镜和默认风格路线。",
         "reelcue": "配乐音效先用现有配音与剪辑，接入不顺可跳过。",
         "opencreator": "多语言先用现有配音字幕台处理。",
+        "musetalk": "角色口型先用现有角色定妆、连戏锁和分镜试看；不影响成片。",
+        "manga-image-translator": "先用配音字幕台的「画面文字多语言重排」生成本机预览页。",
     }
     reserved = [
         {**item, "available": False, "closable": False, "fallback": fallback_map.get(str(item.get("id")), "先用现有能力替代。")}
