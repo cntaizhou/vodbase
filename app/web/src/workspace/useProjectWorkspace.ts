@@ -624,6 +624,42 @@ export function createProjectWorkspace(projectId: Ref<string>) {
   const removeSilence = () => run(`/api/projects/${projectId.value}/timeline/desilence`);
   const normalizeLoudness = () => run(`/api/projects/${projectId.value}/timeline/loudness`);
 
+  async function analyzeNovel(chapterRange = "") {
+    const data = await api<{ analysis: Record<string, unknown>; project: Project }>(`/api/projects/${projectId.value}/novel-analysis`, {
+      method: "POST",
+      body: JSON.stringify({ text: chapterRange }),
+    });
+    project.value = data.project;
+    await loadWorkspace("writer");
+    return data;
+  }
+
+  async function uploadShotLive(shotId: string, file: File) {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch(`/api/projects/${projectId.value}/shots/${encodeURIComponent(shotId)}/live-media`, {
+      method: "POST",
+      body,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(String(data.detail || "实拍没有用到这一镜"));
+    project.value = data as Project;
+    await loadWorkspace("storyboard");
+  }
+
+  async function setFilmVersion(version: string) {
+    await api(`/api/projects/${projectId.value}/film-version`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
+    await load(true);
+    await loadWorkspace("timeline");
+  }
+
+  async function createNextSeason() {
+    return api<{ id: string; name: string }>(`/api/projects/${projectId.value}/next-season`, { method: "POST" });
+  }
+
   onMounted(async () => {
     const settings = await api<{ watermark_text: string }>("/api/settings");
     watermark.value = settings.watermark_text || "";
@@ -770,6 +806,10 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     exportPrintPdf,
     removeSilence,
     normalizeLoudness,
+    analyzeNovel,
+    uploadShotLive,
+    setFilmVersion,
+    createNextSeason,
   };
 }
 

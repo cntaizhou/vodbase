@@ -250,6 +250,26 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
         from pipeline.intake import _clean_print_spec
 
         payload["print_spec"] = _clean_print_spec(data["print_spec"])
+    if isinstance(data.get("chapters"), list) and data.get("chapters"):
+        clean_chapters = []
+        for item in data["chapters"]:
+            if isinstance(item, dict):
+                clean_chapters.append(
+                    {
+                        "index": int(item.get("index") or len(clean_chapters)),
+                        "title": str(item.get("title") or f"第 {len(clean_chapters) + 1} 章"),
+                        "text": str(item.get("text") or ""),
+                        "chars": int(item.get("chars") or len(str(item.get("text") or ""))),
+                    }
+                )
+        if clean_chapters:
+            payload["novel_chapters"] = clean_chapters
+            payload["novel_chapter_index"] = int(data.get("novel_chapter_index") or 0)
+            idx = max(0, min(payload["novel_chapter_index"], len(clean_chapters) - 1))
+            payload["novel"] = clean_chapters[idx]["text"]
+            payload["novel_chapter_title"] = clean_chapters[idx]["title"]
+    if data.get("novel_name"):
+        payload["novel_name"] = str(data.get("novel_name"))
     row = {
         "id": pid,
         "name": name,
@@ -1088,6 +1108,20 @@ def _render_one(pid: str, shot: dict[str, Any], preview: bool, shot_index: int =
     subtitle = ""
     seconds = float(shot.get("duration") or 2.4)
     route = shot.get("route")
+    live_rel = str(shot.get("live_media") or "").strip()
+    if live_rel and (folder / live_rel).is_file():
+        # 用户上传实拍用于这一镜：裁成镜头画幅和时长，跳过生图。
+        try:
+            from pipeline.delivery import fit_existing_clip
+
+            live_src = folder / live_rel
+            fitted = shot_dir / "live-fit.mp4"
+            fit_existing_clip(live_src, fitted, width, height, fps)
+            fit_clip_duration(fitted, output, seconds, fps=fps)
+            info = {"route": "已有素材", "route_reason": "用户上传实拍用于这一镜", "engine": "本机 FFmpeg"}
+            return {"id": shot_id, "ok": True, "file": str(output.relative_to(folder)).replace("\\", "/"), "info": info}
+        except Exception as exc:  # noqa: BLE001
+            return {"id": shot_id, "ok": False, "error": user_message(exc, "这一镜的实拍没有处理完成")}
     try:
         if route != "HyperFrames":
             raise RuntimeError(f"这一期还没有接通 {route or '未指定'} 画面路线")
@@ -1953,6 +1987,55 @@ def export_deliverables(pid: str, master: bool, stems: bool, captions: bool, cov
     payload["deliverables"] = exported
     write_json(folder / "成片" / "交付.json", exported)
     return _persist(row, payload, "export", "已导出交付文件")
+
+
+def upload_shot_live_media(pid: str, shot_id: str, source: Path) -> dict[str, Any]:
+    """上传实拍视频并指定用到哪一镜。"""
+    row = _payload(pid)
+    payload = row["payload"]
+    shots = [dict(item) for item in (payload.get("storyboard") or [])]
+    target = next((item for item in shots if str(item.get("id")) == str(shot_id)), None)
+    if target is None:
+        raise RuntimeError("找不到这个镜头")
+    if not source.is_file() or source.stat().st_size < 1000:
+        raise RuntimeError("没有收到可用的实拍视频")
+    suffix = (source.suffix or ".mp4").lower()
+    if suffix not in {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}:
+        suffix = ".mp4"
+    folder = _dir(pid)
+    shot_dir = folder / "shots" / str(shot_id)
+    shot_dir.mkdir(parents=True, exist_ok=True)
+    dest = shot_dir / f"live{suffix}"
+    dest.write_bytes(source.read_bytes())
+    target["live_media"] = str(dest.relative_to(folder)).replace("\\", "/")
+    target["shot_type"] = "已有素材"
+    target["route"] = "已有素材"
+    target["route_reason"] = "用户上传实拍用于这一镜"
+    # 抽一帧静帧给看图校对和缩略图用，不改镜头画面本身
+    try:
+        frame = shot_dir / "still.png"
+        extract_frame(dest, frame, 0.1)
+    except Exception:  # noqa: BLE001
+        pass
+    payload["storyboard"] = shots
+    payload["preview_confirmed"] = False
+    payload["preview_file"] = ""
+    payload["film_confirmed"] = False
+    payload["film_file"] = ""
+    payload["subtitles_burned"] = False
+    _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
+    saved = _persist(row, payload, "preview", "已上传实拍用于这一镜，请重新看成片并确认")
+    log_op(project_id=pid, action="上传实拍", reason=f"镜头 {shot_id} 使用上传的实拍素材", target="分镜台")
+    from pipeline.workspace import _append_schedule
+
+    _append_schedule(pid, "上传实拍", f"镜头 {shot_id} 使用上传的实拍素材", "分镜台")
+    try:
+        from pipeline.units import sync_current
+
+        sync_current(pid)
+    except Exception:  # noqa: BLE001
+        pass
+    return project_view(pid)
 
 
 def import_existing_media(pid: str, source: Path) -> dict[str, Any]:

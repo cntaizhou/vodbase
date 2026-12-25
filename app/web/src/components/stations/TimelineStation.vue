@@ -95,6 +95,17 @@
     <section class="card" v-if="ws.files.value.film">
       <h2>看成片</h2>
       <video :ref="bindPlayer" :src="ws.files.value.film" controls></video>
+      <div class="row" style="margin: 8px 0">
+        <span class="muted">成片版本：</span>
+        <select v-model="filmVersion" style="max-width: 180px">
+          <option value="">未标注</option>
+          <option value="粗剪">粗剪</option>
+          <option value="导演版">导演版</option>
+          <option value="交付版">交付版</option>
+        </select>
+        <button class="secondary" type="button" :disabled="ws.busy.value" @click="saveFilmVersion">标注成片版本</button>
+        <span v-if="ws.payload.value.film_version" class="muted">当前：{{ ws.payload.value.film_version }}</span>
+      </div>
       <p class="muted">不满意就按时间码写修改意见。系统只重做被指出的镜头。录回的客户意见不会自动改稿。</p>
       <label>当前时间码（秒）</label>
       <input v-model.number="ws.noteTime.value" type="number" step="any" min="0" />
@@ -133,6 +144,18 @@ type AudioAsset = { kind: string; name: string; folder: string; file: string; se
 
 const audioBusy = ref(false);
 const audioNote = ref("");
+const filmVersion = ref("");
+watch(
+  () => ws.payload.value.film_version,
+  (value) => {
+    if (!filmVersion.value) filmVersion.value = String(value || "");
+  },
+  { immediate: true },
+);
+async function saveFilmVersion() {
+  if (!filmVersion.value) return;
+  await ws.setFilmVersion(filmVersion.value);
+}
 const sfxStarts = reactive<Record<string, number>>({});
 
 const allAudio = computed<AudioAsset[]>(() => ws.workspace.value?.audio_assets?.items || []);

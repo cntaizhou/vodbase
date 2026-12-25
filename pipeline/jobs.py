@@ -13,7 +13,18 @@ from app.runtime_ctx import current_account
 from pipeline import project as proj
 from pipeline.cost import estimate_project_cost
 
-JOB_FIELDS = ("client", "deadline", "delivery_status", "scope", "agreed_revisions", "promo_authorized", "note")
+JOB_FIELDS = (
+    "client",
+    "deadline",
+    "delivery_status",
+    "scope",
+    "agreed_revisions",
+    "promo_authorized",
+    "note",
+    "portrait_rights",
+    "location_rights",
+    "music_rights",
+)
 DELIVERY_STATUS = {"制作中", "待客户确认", "已交付"}
 
 
@@ -32,6 +43,9 @@ def _job(payload: dict[str, Any]) -> dict[str, Any]:
     job.setdefault("agreed_revisions", None)
     job.setdefault("promo_authorized", False)
     job.setdefault("note", "")
+    job.setdefault("portrait_rights", "")
+    job.setdefault("location_rights", "")
+    job.setdefault("music_rights", "")
     job.setdefault("delivered_at", "")
     return job
 
@@ -270,6 +284,71 @@ def set_archived(pid: str, archived: bool) -> dict[str, Any]:
     return job_info(pid)
 
 
+FILM_VERSIONS = {"粗剪", "导演版", "交付版"}
+
+
+def set_film_version(pid: str, version: str) -> dict[str, Any]:
+    row = proj._payload(pid)
+    payload = row["payload"]
+    value = str(version or "").strip()
+    if value not in FILM_VERSIONS:
+        raise RuntimeError("成片版本只能是粗剪、导演版或交付版")
+    history = list(payload.get("film_version_history") or [])
+    history.append({"version": value, "at": now()})
+    payload["film_version"] = value
+    payload["film_version_history"] = history[-20:]
+    proj._persist(row, payload, row.get("step") or "film", row.get("status") or "已标成片版本")
+    log_op(project_id=pid, action="标注成片版本", reason=f"成片版本标为{value}", target="剪辑时间线台")
+    _append_schedule(pid, "标注成片版本", f"成片版本标为{value}", "剪辑时间线台")
+    return {"film_version": value, "history": payload["film_version_history"]}
+
+
+def next_season(pid: str) -> dict[str, Any]:
+    """复用已确认的剧集圣经、连戏锁描述和已锁定角色，开一部同系列新作品。"""
+    row = proj._payload(pid)
+    if str(row.get("kind") or "") not in {"drama", "anime"}:
+        raise RuntimeError("只有剧情影像和动画动漫可以复用剧集圣经和角色开新一季")
+    payload = row.get("payload") or {}
+    if not payload.get("script_confirmed"):
+        raise RuntimeError("先把这部作品的剧本确认并锁定角色，再复用设定开下一季")
+    source_dir = proj._dir(pid)
+    created = proj.create_project(
+        {
+            "name": f"{row.get('name') or pid}-下一季",
+            "kind": row.get("kind") or "drama",
+            "subtype": row.get("subtype") or "电视剧",
+            "idea": payload.get("idea") or "",
+            "duration": payload.get("duration"),
+            "aspect": payload.get("aspect") or "",
+            "style": payload.get("style") or "",
+            "director_preset": payload.get("director_preset") or "",
+            "light_preset": payload.get("light_preset") or "",
+            "aesthetic_preset": payload.get("aesthetic_preset") or "",
+        }
+    )
+    new_pid = created["id"]
+    new_row = proj._payload(new_pid)
+    new_payload = new_row["payload"]
+    new_payload["season_of"] = pid
+    new_payload["visual_bible"] = payload.get("visual_bible") or ""
+    new_payload["locked_assets"] = json.loads(json.dumps(payload.get("locked_assets") or [], ensure_ascii=False))
+    new_payload["asset_prompts"] = json.loads(json.dumps(payload.get("asset_prompts") or {}, ensure_ascii=False))
+    character = json.loads(json.dumps(payload.get("character") or {}, ensure_ascii=False))
+    if character:
+        new_payload["character"] = character
+    new_dir = proj._dir(new_pid)
+    for rel_folder in ("角色", "角色参考"):
+        src_folder = source_dir / rel_folder
+        if src_folder.is_dir():
+            shutil.copytree(src_folder, new_dir / rel_folder, dirs_exist_ok=True)
+    if new_payload.get("visual_bible"):
+        (new_dir / "视觉设定.md").write_text(str(new_payload["visual_bible"]), encoding="utf-8")
+    proj._persist(new_row, new_payload, "script", "已复用上一季设定，待写新稿")
+    log_op(project_id=new_pid, action="复用上一季设定", reason=f"从作品 {pid} 复用剧集圣经和已锁定角色", target="编剧台")
+    _append_schedule(new_pid, "复用上一季设定", f"从 {pid} 复用", "编剧台")
+    return {"id": new_pid, "name": created.get("name") or f"{row.get('name')}-下一季", "from": pid}
+
+
 def duplicate_project(pid: str) -> dict[str, Any]:
     row = proj._payload(pid)
     payload = copy.deepcopy(row.get("payload") or {})
@@ -363,8 +442,23 @@ def export_package(pid: str) -> dict[str, Any]:
         ]
         if (payload.get("job") or {}).get("client"):
             note_lines.insert(4, f"客户或委托方：{payload['job']['client']}")
+        if payload.get("film_version"):
+            note_lines.insert(4, f"成片版本：{payload['film_version']}")
         archive.writestr("交付说明.txt", "\n".join(note_lines) + "\n")
         entries.append("交付说明.txt")
+        job_info = payload.get("job") or {}
+        rights_lines = [
+            "授权说明",
+            "",
+            f"作品：{row.get('name') or pid}",
+            "",
+            f"- 肖像使用权：{job_info.get('portrait_rights') or '待核对'}",
+            f"- 场地使用权：{job_info.get('location_rights') or '待核对'}",
+            f"- 音乐使用权：{job_info.get('music_rights') or '待核对'}",
+            "- 生成作品沿用千幕内容规则：不生成品牌字、名人肖像仿冒等内容；用户上传素材由用户确认有权使用。",
+        ]
+        archive.writestr("授权说明.txt", "\n".join(rights_lines) + "\n")
+        entries.append("授权说明.txt")
     rel = str(dest.relative_to(ROOT)).replace("\\", "/")
     log_op(project_id=pid, action="导出交付包", reason=f"{len(entries)} 个文件", target="导出台")
     _append_schedule(pid, "导出交付包", f"{len(entries)} 个文件", "导出台")

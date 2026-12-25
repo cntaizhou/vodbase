@@ -65,6 +65,9 @@ class ProjectIn(BaseModel):
     pages: int | None = None
     brand_placement: dict[str, Any] | None = None
     print_spec: dict[str, Any] | None = None
+    novel_name: str = ""
+    chapters: list[dict[str, Any]] | None = None
+    novel_chapter_index: int = 0
 
 
 class IntakeIn(BaseModel):
@@ -135,6 +138,9 @@ class JobIn(BaseModel):
     agreed_revisions: int | None = None
     promo_authorized: bool | None = None
     note: str | None = None
+    portrait_rights: str | None = None
+    location_rights: str | None = None
+    music_rights: str | None = None
 
 
 class ArchiveIn(BaseModel):
@@ -936,6 +942,76 @@ def project_units_count(pid: str, body: UnitCountIn) -> dict[str, Any]:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "段数没有保存。")) from exc
+
+
+@app.get("/api/projects/{pid}/novel-analysis")
+def project_novel_analysis(pid: str) -> dict[str, Any]:
+    from pipeline.novel_analysis import analysis_view
+
+    try:
+        return analysis_view(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+
+
+@app.post("/api/projects/{pid}/novel-analysis")
+def project_analyze_novel(pid: str, body: TextIn) -> dict[str, Any]:
+    from pipeline.novel_analysis import analyze_novel
+
+    try:
+        analysis = analyze_novel(pid, body.text or "")
+        return {"analysis": analysis, "project": proj.project_view(pid)}
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "小说没有分析完成。")) from exc
+
+
+class FilmVersionIn(BaseModel):
+    version: str = ""
+
+
+@app.post("/api/projects/{pid}/film-version")
+def project_film_version(pid: str, body: FilmVersionIn) -> dict[str, Any]:
+    try:
+        return job_lib.set_film_version(pid, body.version)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "成片版本没有标注。")) from exc
+
+
+@app.post("/api/projects/{pid}/next-season")
+def project_next_season(pid: str) -> dict[str, Any]:
+    try:
+        return job_lib.next_season(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "下一季没有建好。")) from exc
+
+
+@app.post("/api/projects/{pid}/shots/{shot_id}/live-media")
+async def project_shot_live_media(pid: str, shot_id: str, file: UploadFile = File(...)) -> dict[str, Any]:
+    temp_dir = RUNTIME / "tmp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(file.filename or "live.mp4").suffix or ".mp4"
+    temp = temp_dir / f"shot-live-{pid}-{shot_id}{suffix}"
+    try:
+        raw = await file.read()
+        if len(raw) > 500 * 1024 * 1024:
+            raise HTTPException(400, "实拍文件太大，请控制在 500 MB 以内")
+        temp.write_bytes(raw)
+        return proj.upload_shot_live_media(pid, shot_id, temp)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(400, user_message(exc, "实拍没有用到这一镜。")) from exc
+    finally:
+        if temp.exists():
+            temp.unlink()
 
 
 @app.post("/api/projects/{pid}/tables/export")

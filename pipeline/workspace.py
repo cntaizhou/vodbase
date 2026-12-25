@@ -1065,9 +1065,14 @@ def send_next(pid: str, station_id: str) -> dict[str, Any]:
 
 
 def _units_view(pid: str) -> dict[str, Any]:
-    from pipeline.units import units_view
+    from pipeline.units import ensure_units, units_view
 
     try:
+        existing = proj.project_view(pid).get("payload") or {}
+        if not existing.get("units"):
+            payload = ensure_units(pid)
+            if payload.get("units"):
+                project_view = proj.project_view(pid)
         return units_view(pid)
     except Exception:  # noqa: BLE001
         return {"enabled": False, "items": []}

@@ -45,6 +45,12 @@
           <p class="muted" v-if="current.subtitle">字幕：{{ current.subtitle }}</p>
           <p class="muted" v-if="current.camera">运镜：{{ current.camera }}</p>
           <p class="muted" v-if="current.director_note">导演预设：{{ current.director_note }}</p>
+          <div style="margin-top: 8px">
+            <label>上传实拍用于这一镜（视频文件）</label>
+            <input type="file" accept="video/*" :disabled="liveBusy" @change="onLiveUpload($event, current.id)" />
+            <p v-if="current.live_media" class="muted">这一镜使用上传的实拍：{{ current.live_media }}</p>
+            <p v-if="liveNote" class="muted">{{ liveNote }}</p>
+          </div>
           <div class="row" style="margin-top: 8px">
             <button class="secondary" type="button" :disabled="ws.busy.value" @click="applyDirector(current.id)">用导演预设润色本镜</button>
             <router-link class="btn secondary" :to="canvasPath(current.id)">在画布中看这一镜</router-link>
@@ -106,6 +112,25 @@ import { useWorkspace } from "../../workspace/context";
 const ws = useWorkspace();
 const route = useRoute();
 const cooperationNote = ref("");
+const liveBusy = ref(false);
+const liveNote = ref("");
+
+async function onLiveUpload(event: Event, shotId: string) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  liveBusy.value = true;
+  liveNote.value = "";
+  try {
+    await ws.uploadShotLive(shotId, file);
+    liveNote.value = `实拍已用于镜头 ${shotId}。请重新做试看、确认预览并看成片确认。`;
+  } catch (err) {
+    liveNote.value = err instanceof Error ? err.message : "实拍没有用到这一镜";
+  } finally {
+    liveBusy.value = false;
+    input.value = "";
+  }
+}
 
 function canvasPath(shotId: string) {
   return `/project/${route.params.id}/studio/canvas?shot=${encodeURIComponent(shotId)}`;

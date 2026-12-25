@@ -57,6 +57,38 @@
         <pre class="plain">{{ ws.payload.value.idea || "还没有填写想法。" }}</pre>
         <label>小说或参考稿</label>
         <pre class="plain">{{ ws.payload.value.novel || "还没有导入小说。" }}</pre>
+        <div v-if="(ws.payload.value.novel_chapters || []).length" style="margin-top: 10px">
+          <h3>已导入章节</h3>
+          <div class="row">
+            <button
+              v-for="item in ws.payload.value.novel_chapters"
+              :key="'wc-' + item.index"
+              type="button"
+              :class="item.index === ws.payload.value.novel_chapter_index ? '' : 'secondary'"
+              @click="ws.loadChapter(item.index)"
+            >
+              {{ item.title }}（{{ item.chars }} 字）
+            </button>
+          </div>
+        </div>
+        <div style="margin-top: 12px">
+          <h3>小说分析</h3>
+          <p class="muted">提取人物、人物关系、情节线、场景、关键事件，并给出适合先改编的章节范围。分析结果可以回看，不代替确认剧本。</p>
+          <div class="row">
+            <input v-model="rangeText" placeholder="希望先改编的章节范围（可不填）" style="max-width: 280px" />
+            <button class="secondary" type="button" :disabled="analyzing" @click="runAnalysis">{{ analyzing ? "分析中…" : "分析这部小说" }}</button>
+          </div>
+          <p v-if="analysisNote" class="muted">{{ analysisNote }}</p>
+          <div v-if="analysis" style="margin-top: 8px">
+            <p class="muted">适合先改编的范围：{{ analysis.suggested_chapters || "待指定" }}；摘要：{{ analysis.summary || "无" }}</p>
+            <p v-if="analysis.fallback" class="muted">{{ analysis.fallback }}</p>
+            <div v-for="(group, gIndex) in analysisGroups" :key="'ag-' + gIndex" class="cue-row">
+              <strong>{{ group.title }}</strong>
+              <div v-if="!group.rows.length" class="muted">暂无</div>
+              <div v-for="(row, rIndex) in group.rows" :key="'ar-' + gIndex + '-' + rIndex" class="muted">{{ row }}</div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div v-else-if="tab === 'structure'">
@@ -132,6 +164,43 @@ watch(
   },
   { immediate: true },
 );
+const analyzing = ref(false);
+const rangeText = ref("");
+const analysisNote = ref("");
+const analysis = computed(() => (ws.payload.value.novel_analysis || null) as Record<string, any> | null);
+const analysisGroups = computed(() => {
+  const data = analysis.value;
+  if (!data) return [];
+  const showRow = (item: Record<string, any>, key: string, fields: [string, string][]) => {
+    const label = String(item[key] || item[fields[0][0]] || "");
+    const rest = fields
+      .filter(([name]) => name !== key && item[name])
+      .map(([name, title]) => `${title}：${item[name]}`)
+      .join("；");
+    return label + (rest ? `（${rest}）` : "");
+  };
+  return [
+    { title: "人物", rows: (data.characters || []).map((item: any) => showRow(item, "name", [["desc", "简介"], ["chapters", "章节"]])) },
+    { title: "人物关系", rows: (data.relationships || []).map((item: any) => showRow(item, "pair", [["relation", "关系"], ["note", "说明"]])) },
+    { title: "情节线", rows: (data.plot_lines || []).map((item: any) => showRow(item, "name", [["desc", "说明"]])) },
+    { title: "场景", rows: (data.scenes || []).map((item: any) => showRow(item, "name", [["desc", "说明"], ["chapters", "章节"]])) },
+    { title: "关键事件", rows: (data.key_events || []).map((item: any) => showRow(item, "event", [["chapters", "章节"]])) },
+  ];
+});
+
+async function runAnalysis() {
+  analyzing.value = true;
+  analysisNote.value = "";
+  try {
+    await ws.analyzeNovel(rangeText.value.trim());
+    analysisNote.value = "小说分析已更新。";
+  } catch (err) {
+    analysisNote.value = err instanceof Error ? err.message : "小说没有分析完成";
+  } finally {
+    analyzing.value = false;
+  }
+}
+
 const placementSummary = computed(() => {
   const p = (ws.payload.value.brand_placement || {}) as Record<string, any>;
   if (!p || !p.enabled || !String(p.brand || "").trim()) return [];

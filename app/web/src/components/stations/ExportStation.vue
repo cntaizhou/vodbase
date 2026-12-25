@@ -33,12 +33,29 @@
       </label>
       <label>备注</label>
       <input v-model="job.note" placeholder="可不填" />
+      <h3>授权说明</h3>
+      <p class="muted">填写后会写进交付包的授权说明.txt；没填写显示待核对。</p>
+      <div class="row">
+        <div style="flex: 1; min-width: 180px">
+          <label>肖像使用权</label>
+          <input v-model="job.portrait_rights" placeholder="例如：演员授权书已签，待核对" />
+        </div>
+        <div style="flex: 1; min-width: 180px">
+          <label>场地使用权</label>
+          <input v-model="job.location_rights" placeholder="例如：茶馆场地授权已取得" />
+        </div>
+        <div style="flex: 1; min-width: 180px">
+          <label>音乐使用权</label>
+          <input v-model="job.music_rights" placeholder="例如：配乐为自制，无第三方音乐" />
+        </div>
+      </div>
       <div class="row" style="margin-top: 10px">
         <button type="button" :disabled="jobBusy" @click="saveJob">保存接活信息</button>
         <button class="secondary" type="button" :disabled="jobBusy" @click="doPackage">打交付包</button>
         <button class="secondary" type="button" :disabled="jobBusy" @click="doDeliver">标记已交付</button>
         <button class="secondary" type="button" :disabled="jobBusy" @click="toggleArchive">{{ info?.archived ? "取消归档" : "归档作品" }}</button>
         <button class="secondary" type="button" :disabled="jobBusy" @click="doDuplicate">复制成新项目</button>
+        <button class="secondary" type="button" :disabled="jobBusy" @click="doNextSeason">下一季复用剧集圣经和角色</button>
         <button class="secondary" type="button" :disabled="jobBusy" @click="doCostSheet">导出费用清单</button>
       </div>
       <p v-if="jobNote" class="muted">{{ jobNote }}</p>
@@ -240,6 +257,9 @@ const job = reactive({
   scope: "",
   promo_authorized: false,
   note: "",
+  portrait_rights: "",
+  location_rights: "",
+  music_rights: "",
 });
 const agreedText = ref("");
 const jobBusy = ref(false);
@@ -369,6 +389,9 @@ function fillJob(data: JobInfo) {
   job.scope = String(source.scope || "");
   job.promo_authorized = Boolean(source.promo_authorized);
   job.note = String(source.note || "");
+  job.portrait_rights = String(source.portrait_rights || "");
+  job.location_rights = String(source.location_rights || "");
+  job.music_rights = String(source.music_rights || "");
   agreedText.value = source.agreed_revisions === null || source.agreed_revisions === undefined || source.agreed_revisions === ""
     ? ""
     : String(source.agreed_revisions);
@@ -490,6 +513,19 @@ async function doPackage() {
     packageInfo.value = await api(`/api/projects/${ws.projectId.value}/package`, { method: "POST" });
   } catch (err) {
     jobNote.value = err instanceof Error ? err.message : "交付包没有打成";
+  } finally {
+    jobBusy.value = false;
+  }
+}
+
+async function doNextSeason() {
+  jobBusy.value = true;
+  jobNote.value = "";
+  try {
+    const data = await api<{ id: string; name: string }>(`/api/projects/${ws.projectId.value}/next-season`, { method: "POST" });
+    await router.push(`/project/${data.id}/studio/writer`);
+  } catch (err) {
+    jobNote.value = err instanceof Error ? err.message : "下一季没有建好";
   } finally {
     jobBusy.value = false;
   }
