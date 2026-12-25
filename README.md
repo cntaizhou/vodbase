@@ -110,6 +110,8 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 
 所有生成文件放在 `D:\github\vodbase`。
 
+统一开发需求见 `docs/千幕-开发需求-融合版.md`（已融合扩展版、Grok Bot 主工作台/框架/PRINTFILM 补充与早期 `vodbase-开发需求.md`）；其余来源文档保留不动。
+
 ## 许可证
 
 | 名称 | 地址 | 许可证 | 这一期用法 |
