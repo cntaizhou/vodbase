@@ -148,7 +148,7 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 剪辑时间线台新增去静音（阈值 -35 dB、最短 0.6 秒、两侧留 0.2 秒，优先 ffmpeg-skill，失败回退本机 FFmpeg）和响度整理（-14 LUFS / -1 dBTP）；处理前自动留上一版，成片处理后要重新确认成片。接口 `POST /api/projects/{pid}/timeline/desilence`、`POST /api/projects/{pid}/timeline/loudness`。
 - 按场次、按集、按页推进：电影按场次、微短剧和电视剧及动画按集、连环画按页、海报按张；先完成当前段并确认再进入下一段，已确认段保留，后面失败可从失败处继续。电影和平面作品全部段确认后先合成整稿，再确认整稿、写整片分镜、看成片；各段确认不代替整片确认。各集单独保存各自画面和成片文件，切换段时自动归档和恢复。接口：`GET /api/projects/{pid}/units`、`POST .../units/switch`、`.../units/next`、`.../units/prev`、`.../units/count`。
 - 影视公司表格：可导出 `outputs/作品编号/表格/分场表.md`、`对白表.md`、`角色表.md`（`POST /api/projects/{pid}/tables/export`）。
-- 小说分析：对导入的小说分析人物、人物关系、情节线、场景、关键事件和适合先改编的章节范围，结果写入 `小说分析.md` / `小说分析.json` 和作品记录，可在编剧台回看；接口 `GET/POST /api/projects/{pid}/novel-analysis`。
+- 小说分析：按已分好的章节逐章调用模型（超长章节按 6000 字分段），抽取人物、人物关系、情节线、场景、关键事件，再合并成全书结果；记录已分析章数、失败或超上限的章节和原因，部分未分析时如实写明不冒充已分析全书，模型不可用时只列原文称呼并标待核对。结果写入 `小说分析.md` / `小说分析.json` 和作品记录，可在编剧台回看逐章明细和适合先改编的章节范围；接口 `GET/POST /api/projects/{pid}/novel-analysis`。
 - 上传实拍用于指定镜头：分镜台每一镜可上传实拍视频，按该镜画幅和时长裁切后用于这一镜（`POST /api/projects/{pid}/shots/{shot_id}/live-media`）；上传后会作废预览和成片确认，需要重新试看和确认。
 - 影视公司补充：成片可标为粗剪、导演版或交付版（`POST /api/projects/{pid}/film-version`）；接活信息增加肖像、场地、音乐使用权，交付包附 `授权说明.txt`；电视剧和动画动漫可「下一季复用剧集圣经和已锁定角色」开新作品（`POST /api/projects/{pid}/next-season`）。老作品打开工作台时会自动补建按场/集/页分段。
 - 工作台资产库：`/assets-library`（也挂顶栏「资产库」），可保存/上传品牌标识、品牌主色、字体，以及角色、场景、道具、服装、音乐；可按客户筛选避免串用；可从作品定妆、三维参考图、分镜静帧、提示词资产导入；只读列出 `library/characters` 与 `library/voices`。接口 `GET/POST /api/asset-library`、`DELETE /api/asset-library/{id}`、`GET /api/projects/{pid}/asset-sources`。

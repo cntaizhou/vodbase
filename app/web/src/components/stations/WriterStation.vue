@@ -88,8 +88,19 @@
           </div>
           <p v-if="analysisNote" class="muted">{{ analysisNote }}</p>
           <div v-if="analysis" style="margin-top: 8px">
-            <p class="muted">适合先改编的范围：{{ analysis.suggested_chapters || "待指定" }}；摘要：{{ analysis.summary || "无" }}</p>
+            <p v-if="analysis.coverage" class="banner">
+              逐章分析进度：{{ analysis.coverage.analyzed_chapters }}/{{ analysis.coverage.total_chapters }} 章；{{ analysis.coverage.note }}
+            </p>
+            <p class="muted">适合先改编的范围：{{ analysis.suggested_chapters || "待指定" }}<span v-if="analysis.suggested_reason">（{{ analysis.suggested_reason }}）</span></p>
+            <p class="muted">摘要：{{ analysis.summary || "无" }}</p>
             <p v-if="analysis.fallback" class="muted">{{ analysis.fallback }}</p>
+            <details v-if="(analysis.chapters || []).length" style="margin-bottom: 8px">
+              <summary>逐章分析明细</summary>
+              <div v-for="ch in analysis.chapters" :key="'ch-' + ch.index" class="muted">
+                {{ ch.title }} · {{ ch.status }} · {{ ch.chars || 0 }} 字<template v-if="ch.chunks"> · {{ ch.chunks }} 段</template>
+                <span v-if="ch.error"> · {{ ch.error }}</span>
+              </div>
+            </details>
             <div v-for="(group, gIndex) in analysisGroups" :key="'ag-' + gIndex" class="cue-row">
               <strong>{{ group.title }}</strong>
               <div v-if="!group.rows.length" class="muted">暂无</div>
