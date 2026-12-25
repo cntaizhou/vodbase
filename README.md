@@ -2,7 +2,7 @@
 
 千幕是在本机运行的 AI 文化产业系统平台。仓库目录仍叫 `vodbase`。
 
-当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设和防翻车纪律都已做过，可选剪映草稿导出也已接入。这一期搭「主工作台 + 分工作台」架构：步骤进度条、功能工具区、分台三栏、画布台、能力库与我的流程，以及一键生成和自定义组合入口。不做登录、公网、宣发和海外发布。
+当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设、防翻车纪律、剪映草稿导出、主工作台 + 分工作台、模型广场、TDesign 统一界面、宣发授权确认和 Postiz 海外发布都已落地。尚未完成：Casdoor 登录/多账号/公网、OpenCreative 多语言原项目、Cinetic 完整渲染、Lemo-Opuscar、AI 生视频调用、Unique3D/model-viewer 等，详见 `vodbase-开发需求.md` 第二十七部分。
 
 ## 启动
 
@@ -144,6 +144,7 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | 火宝短剧 huobao-drama | https://github.com/chatfire-AI/huobao-drama | CC BY-NC-SA 4.0 | 禁止商用，排除出产品，不做功能来源 |
 | animation-skills | https://github.com/Hmzbo/animation-skills | MIT / Apache-2.0（仅取 Motion Canvas、Three.js、Manim、WebGPU 着色器四套） | 只借鉴功能和管线思路并登记到代码动画台，不硬拷外部源码；排除 remotion（非 OSI 开源）和 gsap-motion（带竞业条款） |
 | Frame Atlas（画风预设结构参考） | — | 未复制任何代码、图片或原文案 | 只借鉴「媒介-色板-材质光影-提示词模板-动态建议-负面」的结构，全部为千幕原创 |
+| TDesign（tdesign-vue-next、tdesign-icons-vue-next） | https://github.com/Tencent/tdesign-vue-next | MIT | 腾讯开源 Vue 3 组件库与图标，全站按钮、输入、下拉、标签、步骤条、弹窗和消息提示统一使用；主题色板映射到千幕米白深绿 |
 | vue-sonner / @tanstack/vue-table / embla-carousel-vue / @floating-ui/vue / @number-flow/vue | npm | MIT | 前端组件与微交互依赖 |
 | Postiz | https://github.com/gitroomhq/postiz-app | AGPL-3.0 | 本机自托管海外发布（发帖与排期）。官方 Docker 镜像运行，不嵌入千幕前端；PostgreSQL、Redis、Temporal 数据都在 `runtime/postiz/`，没有改成 SQLite；Windows 本机实跑情况见开发日志 |
 
@@ -188,7 +189,7 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；只接通能力注册、参数配置、预检和「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」管线骨架，本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。
 - 原创画风预设库：`pipeline/art_styles.py` 内置 8 套千幕原创画风（手绘、水墨、赛璐璐、布偶微缩、3D 潮玩、绘本、纸艺拼贴、胶片摄影），含媒介、色板、材质与光影、通用提示词模板、动态建议、负面提示词和本机 Pillow 生成的色板预览图；可按媒介/标签/关键词筛选、套用到当前作品分镜与出图提示词（写入 `still_prompt_extra` 和 `画风预设.md`）、保存自定义画风。接口 `/api/art-styles`、`/api/projects/{pid}/art-style`。
 - 逐场逐集镜头路线：`POST /api/projects/{pid}/units/routes` 为每一场/每一集/每一页按镜头自动分配画面路线并写入 `unit_routes`，编剧台可查看。
-- 界面微交互：`@number-flow/vue` 数字滚动（报价、进度、磁盘）、SpinKit 风格纯 CSS 加载动画、按钮/卡片/通知的克制反馈；`vue-sonner` 通知、`@tanstack/vue-table` 列表、`embla-carousel-vue` 分镜缩略图横向预览、`@floating-ui/vue` 提示浮层。
+- 界面微交互：`@number-flow/vue` 数字滚动（报价、进度、磁盘）、SpinKit 风格纯 CSS 加载动画、按钮/卡片/通知的克制反馈；TDesign Message 通知、`@tanstack/vue-table` 列表、`embla-carousel-vue` 分镜缩略图横向预览、`@floating-ui/vue` 提示浮层。
 - 各台读写同一部作品的交接文件：`策划.md`、`剧本.md`、`视觉设定.md`、`分镜.md`、`分镜.json`、`图片提示词.md`、`视频提示词.md`、`镜头任务.json`、`画布.json`、`能力组合.json`、`剪辑单.md`。交接索引写在 `交接.json` 和 `交接.md`。修改前保留上一版。
 
 ## 风格模板库
