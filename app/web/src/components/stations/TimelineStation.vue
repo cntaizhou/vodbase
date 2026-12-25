@@ -177,7 +177,7 @@ function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("音频文件读不出来"));
+    reader.onerror = () => reject(new Error(t("tl.audioUnreadable")));
     reader.readAsDataURL(file);
   });
 }
@@ -191,9 +191,9 @@ async function onUpload(event: Event, kind: "bgm" | "sfx") {
   try {
     const dataUrl = await readAsDataUrl(file);
     await ws.saveAudioAsset(kind, file.name, dataUrl);
-    audioNote.value = `${kind === "bgm" ? "配乐" : "音效"}「${file.name}」已加入。`;
+    audioNote.value = t("tl.audioAdded", { kind: kind === "bgm" ? t("tl.audioAddedKindBgm") : t("tl.audioAddedKindSfx"), name: file.name });
   } catch (err) {
-    audioNote.value = err instanceof Error ? err.message : "音频没有保存";
+    audioNote.value = err instanceof Error ? err.message : t("tl.audioSaveFailed");
   } finally {
     audioBusy.value = false;
     input.value = "";
@@ -205,9 +205,9 @@ async function remove(kind: string, name: string) {
   audioNote.value = "";
   try {
     await ws.deleteAudioAsset(kind, name);
-    audioNote.value = `已删掉「${name}」。`;
+    audioNote.value = t("tl.audioRemoved", { name });
   } catch (err) {
-    audioNote.value = err instanceof Error ? err.message : "音频没有删除";
+    audioNote.value = err instanceof Error ? err.message : t("tl.audioDeleteFailed");
   } finally {
     audioBusy.value = false;
   }
@@ -219,10 +219,10 @@ async function saveSfx() {
   try {
     const items = sfxAssets.value.map((item) => ({ file: item.file, start: Number(sfxStarts[item.file]) || 0 }));
     await ws.saveSfxCues(items);
-    audioNote.value = "音效时间已保存。重新烧进成片时会按这些时间混入。";
+    audioNote.value = t("tl.sfxSaved");
     await ws.loadWorkspace("timeline");
   } catch (err) {
-    audioNote.value = err instanceof Error ? err.message : "音效时间没有保存";
+    audioNote.value = err instanceof Error ? err.message : t("tl.sfxSaveFailed");
   } finally {
     audioBusy.value = false;
   }
@@ -260,7 +260,7 @@ function move(index: number, delta: number) {
 
 function reset() {
   seed();
-  note.value = "已还原到当前分镜。";
+  note.value = t("tl.restored");
 }
 
 async function save() {
@@ -268,10 +268,10 @@ async function save() {
   note.value = "";
   try {
     await ws.updateTimeline(draft.value.map((shot) => ({ id: shot.id, duration: Number(shot.duration) || 2.4 })));
-    note.value = "时间线已保存。时长或顺序改动后，需要重新确认预览和成片。";
+    note.value = t("tl.savedNote");
     seed();
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "时间线没有保存";
+    note.value = err instanceof Error ? err.message : t("tl.saveFailed");
   } finally {
     saving.value = false;
   }

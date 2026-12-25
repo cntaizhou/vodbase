@@ -361,10 +361,10 @@ async function saveBrandKit() {
   adNote.value = "";
   try {
     await ws.saveAdBrand({ ...brandKit });
-    adNote.value = "品牌复用设置已保存。";
+    adNote.value = t("exp.brandSaved");
     await ws.loadWorkspace("export");
   } catch (err) {
-    adNote.value = err instanceof Error ? err.message : "品牌复用设置没有保存";
+    adNote.value = err instanceof Error ? err.message : t("exp.brandSaveFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -375,10 +375,10 @@ async function doExportAdVersions() {
   adNote.value = "";
   try {
     const result = (await ws.exportAdVersions(adDurations.value, adAspects.value, adUseBrand.value)) as { items?: unknown[]; skipped?: unknown[]; safe_zone_note?: string };
-    adNote.value = `已导出 ${(result.items || []).length} 个广告版本。${result.safe_zone_note || ""}`;
+    adNote.value = t("exp.adExported", { n: (result.items || []).length, note: result.safe_zone_note || "" });
     await ws.loadWorkspace("export");
   } catch (err) {
-    adNote.value = err instanceof Error ? err.message : "广告版本没有导出";
+    adNote.value = err instanceof Error ? err.message : t("exp.adExportFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -434,10 +434,10 @@ async function savePrintSpec() {
       method: "POST",
       body: JSON.stringify({ print_spec: spec }),
     });
-    printNote.value = "印刷规格已保存。";
+    printNote.value = t("exp.printSaved");
     await ws.load(true);
   } catch (err) {
-    printNote.value = err instanceof Error ? err.message : "印刷规格没有保存";
+    printNote.value = err instanceof Error ? err.message : t("exp.printSaveFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -448,9 +448,9 @@ async function doExportPrintPdf() {
   printNote.value = "";
   try {
     await ws.exportPrintPdf();
-    printNote.value = "印刷 PDF 已导出。";
+    printNote.value = t("exp.printExported");
   } catch (err) {
-    printNote.value = err instanceof Error ? err.message : "印刷 PDF 没有导出";
+    printNote.value = err instanceof Error ? err.message : t("exp.printExportFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -462,10 +462,10 @@ async function doExportTables() {
   try {
     await ws.exportTables();
     await ws.load(true);
-    tablesNote.value = "分场表、对白表、角色表已导出。";
+    tablesNote.value = t("exp.tablesExported");
     syncTables();
   } catch (err) {
-    tablesNote.value = err instanceof Error ? err.message : "表格没有导出";
+    tablesNote.value = err instanceof Error ? err.message : t("exp.tablesExportFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -546,9 +546,9 @@ async function saveJob() {
       body: JSON.stringify({ ...job, agreed_revisions: agreed }),
     });
     fillJob(data);
-    jobNote.value = "接活信息已保存。";
+    jobNote.value = t("exp.jobSaved");
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "接活信息没有保存";
+    jobNote.value = err instanceof Error ? err.message : t("exp.jobSaveFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -564,9 +564,9 @@ async function recordConfirm() {
     });
     fillJob(data);
     confirmNote.value = "";
-    jobNote.value = "已记下客户确认。";
+    jobNote.value = t("exp.clientConfirmSaved");
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "客户确认没有记下";
+    jobNote.value = err instanceof Error ? err.message : t("exp.clientConfirmFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -578,11 +578,11 @@ async function doDeliver() {
   try {
     const data = await api<JobInfo>(`/api/projects/${ws.projectId.value}/deliver`, { method: "POST" });
     fillJob(data);
-    jobNote.value = "已标记已交付，并保存交付快照。之后再改再导出不会覆盖快照。";
+    jobNote.value = t("exp.deliveredSaved");
     await ws.load(true);
     await ws.loadWorkspace("export");
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "没有标记为已交付";
+    jobNote.value = err instanceof Error ? err.message : t("exp.deliverFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -597,9 +597,9 @@ async function toggleArchive() {
       body: JSON.stringify({ archived: !(info.value?.archived) }),
     });
     fillJob(data);
-    jobNote.value = data.archived ? "已归档。归档不是删除，也不是回收站，可以在工作台取消归档。" : "已取消归档。";
+    jobNote.value = data.archived ? t("exp.archivedSaved") : t("exp.unarchivedSaved");
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "归档状态没有保存";
+    jobNote.value = err instanceof Error ? err.message : t("exp.archiveSaveFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -612,7 +612,7 @@ async function doDuplicate() {
     const data = await api<{ id: string; name: string }>(`/api/projects/${ws.projectId.value}/duplicate`, { method: "POST" });
     await router.push(`/project/${data.id}/studio/home`);
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "作品没有复制";
+    jobNote.value = err instanceof Error ? err.message : t("exp.duplicateFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -624,7 +624,7 @@ async function doPackage() {
   try {
     packageInfo.value = await api(`/api/projects/${ws.projectId.value}/package`, { method: "POST" });
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "交付包没有打成";
+    jobNote.value = err instanceof Error ? err.message : t("exp.packageFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -637,7 +637,7 @@ async function doNextSeason() {
     const data = await api<{ id: string; name: string }>(`/api/projects/${ws.projectId.value}/next-season`, { method: "POST" });
     await router.push(`/project/${data.id}/studio/writer`);
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "下一季没有建好";
+    jobNote.value = err instanceof Error ? err.message : t("exp.nextSeasonFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -651,7 +651,7 @@ async function doCostSheet() {
     costInfo.value = data;
     await loadQuote();
   } catch (err) {
-    jobNote.value = err instanceof Error ? err.message : "费用清单没有导出";
+    jobNote.value = err instanceof Error ? err.message : t("exp.costExportFailed");
   } finally {
     jobBusy.value = false;
   }
@@ -662,10 +662,10 @@ async function doExportPlatforms() {
   platformNote.value = "";
   try {
     await ws.exportPlatforms(platformPicked.value);
-    platformNote.value = "多平台规格和审片页已导出。";
+    platformNote.value = t("exp.platformExported");
     await ws.load(true);
   } catch (err) {
-    platformNote.value = err instanceof Error ? err.message : "多平台规格没有导出";
+    platformNote.value = err instanceof Error ? err.message : t("exp.platformExportFailed");
   } finally {
     platformBusy.value = false;
   }

@@ -254,9 +254,9 @@ async function previewDub() {
   dubNote.value = "";
   try {
     await ws.previewMultilangDub(dubPicked.value);
-    dubNote.value = "外语试听已配好。听过满意后点「锁定试听的外语配音」，再生成外语配音版。";
+    dubNote.value = t("voice.dubPreviewReady");
   } catch (err) {
-    dubNote.value = err instanceof Error ? err.message : "外语试听没有配出来";
+    dubNote.value = err instanceof Error ? err.message : t("voice.dubPreviewFailed");
   } finally {
     dubbing.value = false;
   }
@@ -267,9 +267,9 @@ async function lockDub() {
   dubNote.value = "";
   try {
     await ws.lockMultilangDub(dubPicked.value);
-    dubNote.value = "已锁定这些语言的外语配音音色。现在可以生成外语配音版。";
+    dubNote.value = t("voice.dubLocked");
   } catch (err) {
-    dubNote.value = err instanceof Error ? err.message : "外语配音没有锁定";
+    dubNote.value = err instanceof Error ? err.message : t("voice.dubLockFailed");
   } finally {
     dubbing.value = false;
   }
@@ -283,10 +283,10 @@ async function makeDub() {
     await ws.loadWorkspace("voice");
     const errors = (ws.payload.value.multilang_dub_errors || {}) as Record<string, string>;
     dubNote.value = Object.keys(errors).length
-      ? "部分语言没有生成，其他语言和中文原版保留。"
-      : "外语配音版已生成，文件在导出台输出目录的多语言文件夹里。";
+      ? t("voice.dubPartial")
+      : t("voice.dubDone");
   } catch (err) {
-    dubNote.value = err instanceof Error ? err.message : "外语配音版没有生成";
+    dubNote.value = err instanceof Error ? err.message : t("voice.dubFailed");
   } finally {
     dubbing.value = false;
   }
@@ -315,9 +315,9 @@ async function translate() {
   langNote.value = "";
   try {
     await ws.translateSubtitles(picked.value);
-    langNote.value = "翻译完成，已写入单独的字幕文件。";
+    langNote.value = t("voice.translateDone");
   } catch (err) {
-    langNote.value = err instanceof Error ? err.message : "多语言字幕没有译出";
+    langNote.value = err instanceof Error ? err.message : t("voice.translateFailed");
   } finally {
     translating.value = false;
   }
@@ -337,7 +337,7 @@ function readDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("参考人声读不出来"));
+    reader.onerror = () => reject(new Error(t("voice.voiceUnreadable")));
     reader.readAsDataURL(file);
   });
 }
@@ -353,12 +353,12 @@ async function uploadVoice() {
       body: JSON.stringify({ name: voiceName.value || voiceFile.value.name, prompt_text: voicePrompt.value, data }),
     });
     voiceItems.value = res.items || [];
-    voiceNote.value = "参考人声已加入音色库。";
+    voiceNote.value = t("voice.voiceAdded");
     voicePrompt.value = "";
     voiceName.value = "";
     voiceFile.value = null;
   } catch (err) {
-    voiceNote.value = err instanceof Error ? err.message : "参考人声没有保存";
+    voiceNote.value = err instanceof Error ? err.message : t("voice.voiceSaveFailed");
   } finally {
     voiceBusy.value = false;
   }
@@ -372,9 +372,9 @@ async function removeVoice(name: string) {
       method: "DELETE",
     });
     voiceItems.value = res.items || [];
-    voiceNote.value = `已删掉音色「${name}」。`;
+    voiceNote.value = t("voice.voiceRemoved", { name });
   } catch (err) {
-    voiceNote.value = err instanceof Error ? err.message : "音色没有删除";
+    voiceNote.value = err instanceof Error ? err.message : t("voice.voiceDeleteFailed");
   } finally {
     voiceBusy.value = false;
   }
@@ -387,9 +387,9 @@ async function saveVoiceChoice() {
     const current = ws.workspace.value?.combo;
     const options = { ...(current?.options || {}), voice_name: voicePicked.value } as Record<string, unknown>;
     await ws.saveCombo(current?.enabled || [], current?.mode || "oneclick", current?.flow_name || "", options);
-    voiceNote.value = voicePicked.value ? `本次配音改用「${voicePicked.value}」。` : "本次配音使用默认音色。";
+    voiceNote.value = voicePicked.value ? t("voice.voicePicked", { name: voicePicked.value }) : t("voice.voiceDefault");
   } catch (err) {
-    voiceNote.value = err instanceof Error ? err.message : "音色选择没有保存";
+    voiceNote.value = err instanceof Error ? err.message : t("voice.voicePickFailed");
   } finally {
     savingVoice.value = false;
   }

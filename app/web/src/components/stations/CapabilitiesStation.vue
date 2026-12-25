@@ -353,7 +353,7 @@ async function loadOptions() {
 
 async function saveProjectCombo() {
   await ws.saveCombo(enabled.value, "custom", flowName.value, collectOptions());
-  note.value = "组合已交给调度器。确认点和质检仍然开着。";
+  note.value = t("caps.comboSaved");
   syncOptions(ws.workspace.value?.combo?.options || {});
 }
 
@@ -368,20 +368,20 @@ async function saveFlow() {
       aspect: String(ws.payload.value?.aspect || ""),
     }),
   });
-  note.value = "已保存为我的流程。";
+  note.value = t("caps.flowSaved");
   await reload();
 }
 
 async function useFlow(item: FlowItem) {
   enabled.value = [...item.enabled];
   await ws.saveCombo(item.enabled, "custom", item.name, item.options || {});
-  note.value = "已按我的流程交给这部作品。";
+  note.value = t("caps.flowApplied");
   syncOptions(ws.workspace.value?.combo?.options || item.options || {});
 }
 
 async function removeFlow(id: string) {
   await api(`/api/workspace/flows/${id}`, { method: "DELETE" });
-  note.value = "已删掉这个流程。";
+  note.value = t("caps.flowRemoved");
   await reload();
 }
 

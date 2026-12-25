@@ -156,16 +156,16 @@ async function load() {
 
 async function apply(styleId: string) {
   if (!ws) {
-    note.value = "请进入一部作品的分工作台后再套用画风预设。";
+    note.value = t("art.needWork");
     return;
   }
   busy.value = styleId;
   note.value = "";
   try {
     await ws.applyArtStyle(styleId);
-    note.value = "已套用到当前作品的分镜与出图提示词，并写入画风预设.md。";
+    note.value = t("art.appliedNote");
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "画风预设没有套用";
+    note.value = err instanceof Error ? err.message : t("art.applyFailed");
   } finally {
     busy.value = "";
   }
@@ -176,10 +176,10 @@ async function removeCustom(styleId: string) {
   note.value = "";
   try {
     await api(`/api/art-styles/${styleId}`, { method: "DELETE" });
-    note.value = "已删除自定义画风。";
+    note.value = t("art.deleted");
     await load();
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "自定义画风没有删除";
+    note.value = err instanceof Error ? err.message : t("art.deleteFailed");
   } finally {
     busy.value = "";
   }
@@ -214,7 +214,7 @@ async function saveCustom() {
         preview_data: previewData.value,
       }),
     });
-    note.value = "自定义画风已保存。";
+    note.value = t("art.saved");
     custom.name = "";
     custom.tags = "";
     custom.material_light = "";
@@ -224,7 +224,7 @@ async function saveCustom() {
     previewData.value = "";
     await load();
   } catch (err) {
-    note.value = err instanceof Error ? err.message : "自定义画风没有保存";
+    note.value = err instanceof Error ? err.message : t("art.saveFailed");
   } finally {
     savingCustom.value = false;
   }

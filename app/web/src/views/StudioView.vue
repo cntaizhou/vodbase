@@ -134,7 +134,7 @@ async function sendToNext() {
     await router.push(`/project/${projectId.value}/studio/${target}`);
     await ws.loadWorkspace(target);
   } catch (err) {
-    ws.error.value = err instanceof Error ? err.message : "这一步没有送出。";
+    ws.error.value = err instanceof Error ? err.message : t("studio.nextFailed");
   }
 }
 
