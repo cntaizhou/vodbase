@@ -154,6 +154,14 @@ def main() -> int:
     )
     check("备份停服包含 Casdoor 且数据库在 data 目录", "_stop_casdoor" in read("pipeline/backup.py") and "casdoor" in read("pipeline/backup.py") and '"data"' in read("pipeline/backup.py") and "casdoor.pid" in read("stop.bat") if (ROOT / "stop.bat").is_file() else False)
     check("设置页显示 Casdoor 状态且登录页说明 Casdoor", "/api/casdoor/status" in read("app/web/src/views/SettingsView.vue") and "Casdoor" in read("app/web/src/locales.json"))
+    check(
+        "Casdoor 单点登录与登录页入口",
+        all(t in casdoor_src for t in ("def authorize_url", "def exchange_code", "def ensure_callback_registered"))
+        and all(t in server_src for t in ("/api/auth/casdoor/login", "/api/auth/casdoor/callback", "auth.sso_login"))
+        and "sso_login" in auth_src2
+        and "/api/auth/casdoor/login" in read("app/web/src/views/LoginView.vue"),
+    )
+    check("设置页可页内打开 Casdoor 后台", "showCasdoorFrame" in read("app/web/src/views/SettingsView.vue") and "<iframe" in read("app/web/src/views/SettingsView.vue"))
 
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):

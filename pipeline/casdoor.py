@@ -63,10 +63,17 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "super_user": "admin",
     "super_password": "qianmu123",
     "init_admin_password": "qianmu123",
+    "qianmu_base_url": "http://127.0.0.1:8765",
     "db_path": "data/casdoor.db",
     "version": VERSION,
     "source_url": SOURCE_URL,
 }
+
+APP_FORM_CSS = """body { background: #f4f1ea !important; }
+.login-panel, .login-panel-content { border-radius: 14px; }
+.login-button { background: #1f4d3a !important; border-color: #1f4d3a !important; }
+.login-logo { display: none; }
+"""
 
 _daemon_lock = threading.Lock()
 _admin_lock = threading.Lock()
@@ -143,6 +150,49 @@ def installed() -> bool:
 
 def default_admin_password() -> str:
     return str(load_config().get("init_admin_password") or "qianmu123")
+
+
+def callback_url(cfg: dict[str, Any] | None = None) -> str:
+    cfg = cfg or load_config()
+    base = str(cfg.get("qianmu_base_url") or "http://127.0.0.1:8765").rstrip("/")
+    return base + "/api/auth/casdoor/callback"
+
+
+def _allowed_redirects(cfg: dict[str, Any]) -> list[str]:
+    url = callback_url(cfg)
+    result = [url]
+    if "127.0.0.1" in url:
+        alt = url.replace("127.0.0.1", "localhost")
+        if alt not in result:
+            result.append(alt)
+    return result
+
+
+def _apply_app_branding(app: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
+    """让 Casdoor 登录页与千幕风格一致，并登记千幕 OAuth 回调地址。"""
+    updated = dict(app)
+    redirects = list(updated.get("redirectUris") or [])
+    changed = False
+    for uri in _allowed_redirects(cfg):
+        if uri not in redirects:
+            redirects.append(uri)
+            changed = True
+    targets = {
+        "redirectUris": redirects,
+        "displayName": "千幕",
+        "homepageUrl": str(cfg.get("qianmu_base_url") or "http://127.0.0.1:8765").rstrip("/"),
+        "enableSignUp": False,
+        "enableSigninSession": True,
+        "enablePassword": True,
+        "cookieExpireInHours": 720,
+        "enableAutoSignin": True,
+        "formCss": APP_FORM_CSS,
+    }
+    for key, value in targets.items():
+        if updated.get(key) != value:
+            updated[key] = value
+            changed = True
+    return {"app": updated, "changed": changed}
 
 
 def _port_open(port: int) -> bool:
@@ -502,22 +552,28 @@ def ensure_provisioned() -> dict[str, Any]:
                 "cert": base.get("cert") or "cert-built-in",
                 "clientId": client_id,
                 "clientSecret": client_secret,
-                "redirectUris": [],
+                "redirectUris": _allowed_redirects(cfg),
+                "homepageUrl": str(cfg.get("qianmu_base_url") or "http://127.0.0.1:8765").rstrip("/"),
                 "enableSignUp": False,
                 "enableSigninSession": True,
                 "enablePassword": True,
                 "cookieExpireInHours": 720,
                 "enableAutoSignin": True,
+                "formCss": APP_FORM_CSS,
             }
         )
         _admin_post("/api/add-application", json_body=new_app)
         cfg["client_id"] = client_id
         cfg["client_secret"] = client_secret
         save_config(cfg)
-    elif not cfg.get("client_id"):
-        cfg["client_id"] = str(app.get("clientId") or "")
-        cfg["client_secret"] = str(app.get("clientSecret") or "")
-        save_config(cfg)
+    else:
+        if not cfg.get("client_id") or not cfg.get("client_secret"):
+            cfg["client_id"] = str(app.get("clientId") or "")
+            cfg["client_secret"] = str(app.get("clientSecret") or "")
+            save_config(cfg)
+        branding = _apply_app_branding(app, cfg)
+        if branding["changed"]:
+            _admin_post("/api/update-application", params={"id": f"admin/{app_name}"}, json_body=branding["app"])
 
     existing = _roles_map(org_name)
     for role_name, label in ROLE_LABELS.items():
@@ -750,6 +806,110 @@ def verify_login(username: str, password: str) -> dict[str, Any]:
             "username": str(user.get("name") or username),
             "role": _role_from_user(user),
             "is_admin": bool(user.get("isAdmin")),
+            "display_name": str(user.get("displayName") or ""),
+            "email": str(user.get("email") or ""),
+            "avatar": str(user.get("avatar") or ""),
         }
     finally:
         client.close()
+
+
+# ---------------------------------------------------------------------------
+# OAuth2 / OIDC 授权码单点登录（Casdoor 托管登录页）
+# ---------------------------------------------------------------------------
+
+
+def ensure_callback_registered(redirect_uri: str) -> None:
+    """把当前访问来源的回调地址补登记到 Casdoor 应用，避免换主机名/端口后被拒。"""
+    cfg = load_config()
+    app = _get_optional("/api/get-application", {"id": f"admin/{cfg['application']}"})
+    if not app:
+        return
+    redirects = list(app.get("redirectUris") or [])
+    if redirect_uri and redirect_uri not in redirects:
+        redirects.append(redirect_uri)
+        branding = _apply_app_branding(app, cfg)["app"]
+        branding["redirectUris"] = redirects
+        _admin_post("/api/update-application", params={"id": f"admin/{cfg['application']}"}, json_body=branding)
+
+
+def authorize_url(state: str, redirect_uri: str = "") -> str:
+    """生成 Casdoor 托管登录页地址（授权码模式）。"""
+    cfg = load_config()
+    if not installed():
+        raise CasdoorUnavailable("Casdoor 服务尚未安装。")
+    ensure_provisioned()
+    cfg = load_config()
+    redirect = str(redirect_uri or callback_url(cfg))
+    from urllib.parse import urlencode
+
+    query = urlencode(
+        {
+            "client_id": cfg["client_id"],
+            "response_type": "code",
+            "redirect_uri": redirect,
+            "scope": "openid profile email",
+            "state": state,
+        }
+    )
+    return f"{str(cfg['base_url']).rstrip('/')}/login/oauth/authorize?{query}"
+
+
+def exchange_code(code: str, redirect_uri: str = "") -> dict[str, Any]:
+    """用授权码换 token，再读取用户资料与角色。"""
+    cfg = load_config()
+    if not installed():
+        raise CasdoorUnavailable("Casdoor 服务尚未安装。")
+    if not is_running():
+        ensure_daemon(timeout=20)
+    redirect = str(redirect_uri or callback_url(cfg))
+    base = str(cfg["base_url"]).rstrip("/")
+    try:
+        with httpx.Client(base_url=base, timeout=20, trust_env=False) as client:
+            res = client.post(
+                "/api/login/oauth/access_token",
+                data={
+                    "client_id": cfg["client_id"],
+                    "client_secret": cfg["client_secret"],
+                    "code": code,
+                    "grant_type": "authorization_code",
+                    "redirect_uri": redirect,
+                },
+            )
+            token_payload = res.json()
+            access_token = str(token_payload.get("access_token") or "")
+            if not access_token:
+                data = token_payload.get("data") if isinstance(token_payload.get("data"), dict) else {}
+                access_token = str(data.get("access_token") or "")
+            if not access_token:
+                raise CasdoorError("Casdoor 授权码换取令牌失败：" + str(token_payload.get("error_description") or token_payload.get("msg") or token_payload.get("error") or "未知原因"))
+            info_payload: dict[str, Any] = {}
+            try:
+                info_res = client.get("/api/userinfo", headers={"Authorization": f"Bearer {access_token}"})
+                info_json = info_res.json()
+                if isinstance(info_json, dict):
+                    info_payload = info_json
+            except Exception:  # noqa: BLE001
+                info_payload = {}
+            username = str(info_payload.get("preferred_username") or info_payload.get("name") or "")
+            if not username:
+                acc_res = client.get("/api/get-account", headers={"Authorization": f"Bearer {access_token}"})
+                acc_json = acc_res.json()
+                if str(acc_json.get("status")) == "ok" and isinstance(acc_json.get("data"), dict):
+                    username = str(acc_json["data"].get("name") or "")
+    except (CasdoorUnavailable, CasdoorError):
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise CasdoorUnavailable(f"Casdoor 单点登录换取令牌失败：{str(exc)[:120]}") from exc
+    if not username:
+        raise CasdoorError("Casdoor 没有返回登录用户名。")
+    user = get_user(username) or {}
+    role = _role_from_user(user) if user else "user"
+    return {
+        "status": "disabled" if bool(user.get("isForbidden")) else "ok",
+        "username": username,
+        "role": role,
+        "display_name": str(user.get("displayName") or info_payload.get("name") or ""),
+        "email": str(user.get("email") or info_payload.get("email") or ""),
+        "avatar": str(user.get("avatar") or info_payload.get("picture") or ""),
+    }

@@ -20,7 +20,7 @@
           <router-link to="/settings" active-class="active">{{ t("nav.settings") }}</router-link>
         </nav>
         <div class="top-actions">
-          <t-tag v-if="me" variant="light" theme="default" class="status-pill" :title="me.username">{{ me.username }} · {{ roleLabel }}</t-tag>
+          <t-tag v-if="me" variant="light" theme="default" class="status-pill" :title="meTitle">{{ me.username }} · {{ roleLabel }}</t-tag>
           <t-button variant="outline" class="bell" @click="panelOpen = !panelOpen">
             {{ t("top.notifications") }}<span v-if="unread" class="bell-count">{{ unread }}</span>
           </t-button>
@@ -110,13 +110,18 @@ type NotificationItem = {
   created_at: string;
 };
 
-type Me = { id: string; username: string; role: string };
+type Me = { id: string; username: string; role: string; display_name?: string; email?: string; avatar?: string };
 const router = useRouter();
 const route = useRoute();
 const onLogin = computed(() => route.path === "/login");
 const me = ref<Me | null>(null);
 const isAdmin = computed(() => me.value?.role === "admin");
 const roleLabel = computed(() => (isAdmin.value ? t("auth.roleAdmin") : t("auth.roleUser")));
+const meTitle = computed(() => {
+  const item = me.value;
+  if (!item) return "";
+  return [item.display_name && item.display_name !== item.username ? item.display_name : "", item.email || ""].filter(Boolean).join(" · ") || item.username;
+});
 const status = ref<Status | null>(null);
 const notifications = ref<NotificationItem[]>([]);
 const unread = ref(0);

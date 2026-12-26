@@ -64,17 +64,25 @@ def init_auth() -> None:
         );
         """
     )
+    columns = {str(item["name"]) for item in conn.execute("PRAGMA table_info(accounts)").fetchall()}
+    for column in ("display_name", "email", "avatar"):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE accounts ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     conn.commit()
     conn.close()
 
 
 def _public(row: Any) -> dict[str, Any]:
+    keys = set(row.keys()) if hasattr(row, "keys") else set()
     return {
         "id": str(row["id"]),
         "username": str(row["username"]),
         "role": str(row["role"]),
         "disabled": bool(row["disabled"]),
         "created_at": str(row["created_at"]),
+        "display_name": str(row["display_name"]) if "display_name" in keys and row["display_name"] else str(row["username"]),
+        "email": str(row["email"]) if "email" in keys and row["email"] else "",
+        "avatar": str(row["avatar"]) if "avatar" in keys and row["avatar"] else "",
     }
 
 
@@ -110,13 +118,23 @@ def _row_by_username(username: str) -> Any:
     return row
 
 
-def _sync_local_account(username: str, role: str, disabled: bool = False, password: str = "") -> dict[str, Any]:
+def _sync_local_account(
+    username: str,
+    role: str,
+    disabled: bool = False,
+    password: str = "",
+    profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """按 Casdoor 的结果维护本地账号镜像（作品归属与目录隔离仍按本地 id）。"""
     init_auth()
     name = str(username or "").strip()
     role_value = str(role or "user")
     if role_value not in ROLES:
         role_value = "user"
+    profile = profile or {}
+    display_name = str(profile.get("display_name") or name)
+    email = str(profile.get("email") or "")
+    avatar = str(profile.get("avatar") or "")
     conn = connect()
     try:
         row = conn.execute("SELECT * FROM accounts WHERE username = ?", (name,)).fetchone()
@@ -132,6 +150,15 @@ def _sync_local_account(username: str, role: str, disabled: bool = False, passwo
             if password:
                 updates.append("password_hash = ?")
                 params.append(hash_password(password))
+            if str(row["display_name"] or "") != display_name:
+                updates.append("display_name = ?")
+                params.append(display_name)
+            if str(row["email"] or "") != email:
+                updates.append("email = ?")
+                params.append(email)
+            if str(row["avatar"] or "") != avatar:
+                updates.append("avatar = ?")
+                params.append(avatar)
             if updates:
                 params.append(str(row["id"]))
                 conn.execute(f"UPDATE accounts SET {', '.join(updates)} WHERE id = ?", params)
@@ -141,14 +168,29 @@ def _sync_local_account(username: str, role: str, disabled: bool = False, passwo
             aid = f"u-{uuid.uuid4().hex[:8]}"
             pwd = password or secrets.token_urlsafe(18)
             conn.execute(
-                "INSERT INTO accounts (id, username, password_hash, role, disabled, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (aid, name, hash_password(pwd), role_value, 1 if disabled else 0, now()),
+                "INSERT INTO accounts (id, username, password_hash, role, disabled, created_at, display_name, email, avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (aid, name, hash_password(pwd), role_value, 1 if disabled else 0, now(), display_name, email, avatar),
             )
             conn.commit()
         updated = conn.execute("SELECT * FROM accounts WHERE username = ?", (name,)).fetchone()
         return _public(updated)
     finally:
         conn.close()
+
+
+def sso_login(profile: dict[str, Any]) -> dict[str, Any]:
+    """Casdoor 单点登录回调成功后同步本地账号并返回（停用账号抛 ValueError）。"""
+    if str(profile.get("status") or "") == "disabled":
+        raise ValueError("这个账号已停用。")
+    username = str(profile.get("username") or "").strip()
+    if not username:
+        raise ValueError("Casdoor 没有返回登录用户名。")
+    info = {
+        "display_name": profile.get("display_name") or username,
+        "email": profile.get("email") or "",
+        "avatar": profile.get("avatar") or "",
+    }
+    return _sync_local_account(username, str(profile.get("role") or "user"), False, profile=info)
 
 
 def _check_password(password: str) -> str:
@@ -232,8 +274,8 @@ def create_account(username: str, password: str, role: str = "user", account_id:
         if exists:
             raise ValueError("这个账号名已经存在")
         conn.execute(
-            "INSERT INTO accounts (id, username, password_hash, role, disabled, created_at) VALUES (?, ?, ?, ?, 0, ?)",
-            (aid, name, hash_password(pwd), role_value, now()),
+            "INSERT INTO accounts (id, username, password_hash, role, disabled, created_at, display_name) VALUES (?, ?, ?, ?, 0, ?, ?)",
+            (aid, name, hash_password(pwd), role_value, now(), name),
         )
         conn.commit()
     finally:
@@ -276,6 +318,11 @@ def authenticate(username: str, password: str) -> dict[str, Any] | None:
                 str(casdoor_result.get("role") or "user"),
                 False,
                 password=pwd,
+                profile={
+                    "display_name": casdoor_result.get("display_name") or uname,
+                    "email": casdoor_result.get("email") or "",
+                    "avatar": casdoor_result.get("avatar") or "",
+                },
             )
             return account
         if status == "disabled":

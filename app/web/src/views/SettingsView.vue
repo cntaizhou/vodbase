@@ -174,8 +174,16 @@
       <p v-if="casdoor" class="muted" style="font-size: 12px">{{ t("settings.casdoorDb", { path: casdoor.db || "data/casdoor.db" }) }}</p>
       <div v-if="casdoor?.running" class="row" style="margin-top: 8px">
         <a class="btn secondary" :href="casdoor.base_url || 'http://127.0.0.1:8000'" target="_blank" rel="noreferrer">{{ t("settings.casdoorOpen") }}</a>
+        <t-button theme="default" variant="outline" type="button" @click="showCasdoorFrame = !showCasdoorFrame">{{ showCasdoorFrame ? t("settings.casdoorEmbedHide") : t("settings.casdoorEmbed") }}</t-button>
         <t-button theme="default" variant="outline" type="button" @click="loadCasdoor">{{ t("common.refresh") }}</t-button>
       </div>
+      <p v-if="showCasdoorFrame && casdoor?.running" class="muted" style="font-size: 12px; margin-top: 8px">{{ t("settings.casdoorEmbedHint") }}</p>
+      <iframe
+        v-if="showCasdoorFrame && casdoor?.running"
+        :src="casdoor.base_url || 'http://127.0.0.1:8000'"
+        :title="t('settings.casdoorTitle')"
+        style="width: 100%; height: 620px; border: 1px solid #dcd6c8; border-radius: 12px; margin-top: 8px; background: #fff"
+      ></iframe>
     </section>
     <section class="card" id="mypassword">
       <h2>{{ t("auth.changeTitle") }}</h2>
@@ -415,6 +423,7 @@ const pwdMessage = ref("");
 const resetTarget = ref<AccountItem | null>(null);
 const resetOpen = ref(false);
 const resetInput = ref("");
+const showCasdoorFrame = ref(false);
 const casdoor = ref<{
   installed?: boolean;
   running?: boolean;

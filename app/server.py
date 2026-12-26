@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
+import secrets
 from pathlib import Path
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 from typing import Any
 
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -112,6 +115,8 @@ PUBLIC_API_PATHS = {
     "/api/auth/setup",
     "/api/auth/login",
     "/api/auth/logout",
+    "/api/auth/casdoor/login",
+    "/api/auth/casdoor/callback",
     "/api/agent/message",
     "/api/agent/status",
 }
@@ -654,7 +659,32 @@ def types() -> dict[str, Any]:
 
 
 def _account_payload(account: dict[str, Any]) -> dict[str, Any]:
-    return {"id": account.get("id"), "username": account.get("username"), "role": account.get("role"), "disabled": bool(account.get("disabled"))}
+    return {
+        "id": account.get("id"),
+        "username": account.get("username"),
+        "role": account.get("role"),
+        "disabled": bool(account.get("disabled")),
+        "display_name": account.get("display_name") or account.get("username"),
+        "email": account.get("email") or "",
+        "avatar": account.get("avatar") or "",
+    }
+
+
+CASDOOR_STATE_COOKIE = "qianmu_casdoor_state"
+
+
+def _public_origin(request: Request) -> str:
+    """按当前请求还原对外地址（尊重反代头），用于 OAuth 回调地址。"""
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return f"{proto}://{host}"
+
+
+def _safe_next(raw: str) -> str:
+    value = str(raw or "").strip()
+    if not value.startswith("/") or value.startswith("//"):
+        return "/"
+    return value
 
 
 def _set_session_cookie(response: Any, token: str) -> None:
@@ -665,9 +695,74 @@ def _set_session_cookie(response: Any, token: str) -> None:
 def auth_me(request: Request) -> dict[str, Any]:
     token = request.cookies.get("qianmu_session", "")
     account = auth.lookup_session(token) if token else None
+    casdoor_sso = False
+    try:
+        from pipeline import casdoor
+
+        casdoor_sso = casdoor.installed()
+    except Exception:  # noqa: BLE001
+        casdoor_sso = False
     if account:
-        return {"authenticated": True, "setup": auth.accounts_exist(), "account": _account_payload(account)}
-    return {"authenticated": False, "setup": auth.accounts_exist(), "account": None}
+        return {"authenticated": True, "setup": auth.accounts_exist(), "casdoor_sso": casdoor_sso, "account": _account_payload(account)}
+    return {"authenticated": False, "setup": auth.accounts_exist(), "casdoor_sso": casdoor_sso, "account": None}
+
+
+@app.get("/api/auth/casdoor/login")
+def auth_casdoor_login(request: Request, next: str = "/") -> RedirectResponse:
+    """跳转到 Casdoor 托管登录页（OAuth2 授权码），回调后建立千幕会话。"""
+    from pipeline import casdoor
+
+    next_path = _safe_next(next)
+    origin = _public_origin(request)
+    redirect_uri = origin + "/api/auth/casdoor/callback"
+    try:
+        state = secrets.token_urlsafe(24)
+        url = casdoor.authorize_url(state, redirect_uri=redirect_uri)
+        # 回调地址可能因主机名与配置不同，确保 Casdoor 应用已登记当前来源
+        casdoor.ensure_callback_registered(redirect_uri)
+    except Exception as exc:  # noqa: BLE001
+        detail = quote(user_message(exc, "Casdoor 单点登录暂时不可用。"))
+        return RedirectResponse(f"/login?casdoor_error={detail}", status_code=302)
+    bundle = base64.urlsafe_b64encode(json.dumps({"state": state, "next": next_path, "redirect": redirect_uri}).encode("utf-8")).decode("ascii")
+    res = RedirectResponse(url, status_code=302)
+    res.set_cookie(CASDOOR_STATE_COOKIE, bundle, max_age=600, httponly=True, samesite="lax")
+    return res
+
+
+@app.get("/api/auth/casdoor/callback")
+def auth_casdoor_callback(request: Request, code: str = "", state: str = "", error: str = "", error_description: str = "") -> RedirectResponse:
+    """Casdoor 登录后回调：校验 state，用授权码换 token，建立千幕会话并跳回原页面。"""
+    from pipeline import casdoor
+
+    def fail(message: str) -> RedirectResponse:
+        res = RedirectResponse(f"/login?casdoor_error={quote(message)}", status_code=302)
+        res.delete_cookie(CASDOOR_STATE_COOKIE)
+        return res
+
+    if error:
+        return fail(error_description or error)
+    if not code:
+        return fail("Casdoor 没有返回授权码。")
+    raw = request.cookies.get(CASDOOR_STATE_COOKIE, "")
+    saved: dict[str, Any] = {}
+    if raw:
+        try:
+            saved = json.loads(base64.urlsafe_b64decode(raw.encode("ascii")).decode("utf-8"))
+        except Exception:  # noqa: BLE001
+            saved = {}
+    if not saved or str(saved.get("state") or "") != state:
+        return fail("登录状态校验失败，请重新点一次 Casdoor 登录。")
+    redirect_uri = str(saved.get("redirect") or (_public_origin(request) + "/api/auth/casdoor/callback"))
+    try:
+        profile = casdoor.exchange_code(code, redirect_uri=redirect_uri)
+        account = auth.sso_login(profile)
+        token, account = auth.create_session(account["id"])
+    except Exception as exc:  # noqa: BLE001
+        return fail(user_message(exc, "Casdoor 登录没有完成。"))
+    res = RedirectResponse(_safe_next(str(saved.get("next") or "/")), status_code=302)
+    res.delete_cookie(CASDOOR_STATE_COOKIE)
+    _set_session_cookie(res, token)
+    return res
 
 
 @app.post("/api/auth/setup")

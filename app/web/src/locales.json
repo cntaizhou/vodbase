@@ -1701,7 +1701,13 @@
     "settings.casdoorMissing": "未安装",
     "settings.casdoorOpen": "打开 Casdoor 后台",
     "settings.casdoorDb": "数据库：{path}",
-    "settings.casdoorOrg": "组织 {org} · 应用 {app} · 端口 {port}"
+    "settings.casdoorOrg": "组织 {org} · 应用 {app} · 端口 {port}",
+    "auth.ssoBtn": "通过 Casdoor 单点登录",
+    "auth.ssoHint": "跳转到本机 Casdoor 登录页（与千幕同一套账号、密码和角色），登录后自动回到千幕。",
+    "auth.ssoOr": "或使用账号密码登录",
+    "settings.casdoorEmbed": "在页内打开 Casdoor 后台",
+    "settings.casdoorEmbedHide": "收起 Casdoor 后台",
+    "settings.casdoorEmbedHint": "下面是本机 Casdoor 管理后台（首次进入用超级管理员 admin / qianmu123 登录，仅供管理员管理组织、应用与角色）。"
   },
   "en": {
     "brand": "Qianmu",
@@ -3405,6 +3411,12 @@
     "settings.casdoorMissing": "Not installed",
     "settings.casdoorOpen": "Open Casdoor console",
     "settings.casdoorDb": "Database: {path}",
-    "settings.casdoorOrg": "Org {org} · App {app} · Port {port}"
+    "settings.casdoorOrg": "Org {org} · App {app} · Port {port}",
+    "auth.ssoBtn": "Sign in with Casdoor SSO",
+    "auth.ssoHint": "Redirects to the local Casdoor sign-in page (same accounts, passwords and roles) and returns to Qianmu automatically.",
+    "auth.ssoOr": "or sign in with username and password",
+    "settings.casdoorEmbed": "Open Casdoor console inline",
+    "settings.casdoorEmbedHide": "Hide Casdoor console",
+    "settings.casdoorEmbedHint": "This is the local Casdoor admin console (first entry uses super admin admin / qianmu123; admin only, for managing orgs, apps and roles)."
   }
 }
