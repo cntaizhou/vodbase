@@ -681,14 +681,23 @@ def voices_payload() -> dict[str, Any]:
     from pipeline.voice import list_voices
 
     return {
-        "items": [{"name": item.get("name"), "prompt_text": item.get("prompt_text"), "file": Path(str(item.get("wav") or "")).name} for item in list_voices()]
+        "items": [
+            {
+                "name": item.get("name"),
+                "prompt_text": item.get("prompt_text"),
+                "language": item.get("language") or "zh",
+                "file": Path(str(item.get("wav") or "")).name,
+            }
+            for item in list_voices()
+        ],
+        "languages": ["zh", "en", "ja", "ko", "yue"],
     }
 
 
-def add_voice(name: str, prompt_text: str, data: str) -> dict[str, Any]:
+def add_voice(name: str, prompt_text: str, data: str, language: str = "") -> dict[str, Any]:
     from pipeline.voice import add_voice as _add
 
-    _add(name, prompt_text, data)
+    _add(name, prompt_text, data, language=language)
     return voices_payload()
 
 

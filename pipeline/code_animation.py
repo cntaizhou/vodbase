@@ -61,7 +61,7 @@ ENGINES: list[dict[str, Any]] = [
         "runtime_hint": "本机 Manim Community（runtime/manim-venv，0.22.1）+ ffmpeg 真实渲染；缺运行时只登记方案不假装出片。",
         "params": {
             "topic": {"label": "科普主题", "type": "text", "default": "勾股定理"},
-            "duration": {"label": "时长（秒）", "type": "number", "default": 60},
+            "duration": {"label": "时长（秒）", "type": "number", "default": 30},
             "resolution": {"label": "清晰度", "type": "text", "default": "1080p"},
             "fps": {"label": "帧率", "type": "number", "default": 30},
             "quality": {"label": "渲染档", "type": "text", "default": "预览"},
@@ -296,23 +296,33 @@ def _render_manim(pid: str, engine_id: str, record: dict[str, Any], mode: str) -
     topic = str(params.get("topic") or "勾股定理")
     palette = _clean_palette(str(params.get("palette") or "#1f4d3a"))
     requested = max(2.0, float(params.get("duration") or 8))
-    limit = 6.0 if mode == "draft" else 16.0
+    limit = 6.0 if mode == "draft" else 30.0
     seconds = min(requested, limit)
     capped = requested > limit
-    fps = 15 if mode == "draft" else min(int(params.get("fps") or 30), 30)
-    width, height = (854, 480) if mode == "draft" else (1280, 720)
+    fps = 15 if mode == "draft" else min(max(12, int(params.get("fps") or 24)), 24)
+    if mode == "draft":
+        width, height = 854, 480
+    else:
+        quality = str(params.get("resolution") or "1080p").lower()
+        if quality.startswith("1080"):
+            width, height = 1920, 1080
+        elif quality.startswith("480"):
+            width, height = 854, 480
+        else:
+            width, height = 1280, 720
     folder = proj._dir(pid) / "代码动画" / engine_id
     folder.mkdir(parents=True, exist_ok=True)
     scene_path = folder / "scene.py"
     safe_topic = json.dumps(topic, ensure_ascii=False)
     base_total = 6.8
     scale = min(1.0, seconds / base_total)
-    wait = max(0.2, seconds - base_total * scale)
+    remaining = max(0.0, seconds - base_total * scale)
     scene_code = f"""import os
 os.environ.setdefault("MANIM_DISABLE_OPENTELEMETRY", "1")
 from manim import *
 
 PALETTE = "{palette}"
+TOTAL = {seconds:.3f}
 
 class QianmuScene(Scene):
     def construct(self):
@@ -330,8 +340,18 @@ class QianmuScene(Scene):
         self.play(Transform(circle, hexagon), run_time={1.5 * scale:.3f})
         formula = Text("a² + b² = c²", font="Microsoft YaHei", color="#1a2a24", font_size=34).next_to(title, DOWN, buff=0.22)
         self.play(Write(formula), run_time={1.0 * scale:.3f})
-        self.play(Rotate(circle, angle=PI / 2), run_time={wait * 0.55:.3f})
-        self.wait(max(0.15, {wait * 0.45:.3f}))
+        remaining = {remaining:.3f}
+        if remaining > 0.05:
+            cycle = 0
+            while remaining > 0.05:
+                chunk = min(3.0, remaining)
+                target = [square, hexagon, Circle(radius=1.35, color=PALETTE, stroke_width=7).shift(DOWN * 0.35)][cycle % 3]
+                self.play(Transform(circle, target), run_time=chunk * 0.62)
+                self.play(Rotate(circle, angle=PI / 2), run_time=chunk * 0.38)
+                remaining -= chunk
+                cycle += 1
+        else:
+            self.wait(0.2)
 """
     scene_path.write_text(scene_code, encoding="utf-8")
     python = _manim_python()
@@ -358,7 +378,7 @@ class QianmuScene(Scene):
         str(scene_path),
         "QianmuScene",
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=900, cwd=str(folder))
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=1200, cwd=str(folder))
     produced = sorted(media_dir.rglob(dest.name), key=lambda item: item.stat().st_mtime, reverse=True) if media_dir.is_dir() else []
     if proc.returncode != 0 or not produced or produced[0].stat().st_size < 1000:
         tail = (proc.stderr or proc.stdout or "")[-300:]
@@ -382,7 +402,7 @@ class QianmuScene(Scene):
 def _render_node(pid: str, engine_id: str, record: dict[str, Any], mode: str) -> dict[str, Any]:
     params = record.get("params") or {}
     requested = max(1.0, float(params.get("duration") or 8))
-    limit = 3.0 if mode == "draft" else 10.0
+    limit = 6.0 if mode == "draft" else 60.0
     seconds = min(requested, limit)
     capped = requested > limit
     fps = min(max(8, int(params.get("fps") or 24)), 12 if mode == "draft" else 24)
@@ -391,75 +411,121 @@ def _render_node(pid: str, engine_id: str, record: dict[str, Any], mode: str) ->
     if mode == "draft":
         width = min(width, 960)
         height = min(height, 540)
+    else:
+        width = min(width, 1920)
+        height = min(height, 1080)
     width = max(320, width - width % 2)
     height = max(180, height - height % 2)
     frames = max(8, int(round(seconds * fps)))
     folder = proj._dir(pid) / "代码动画" / engine_id
     frames_dir = folder / "frames"
+    seg_dir = folder / "_segments"
     folder.mkdir(parents=True, exist_ok=True)
-    cfg_path = folder / "render.json"
-    chrome = _chrome_exe()
-    cfg_path.write_text(
-        json.dumps(
-            {
-                "engine": engine_id,
-                "frames_dir": str(frames_dir),
-                "width": width,
-                "height": height,
-                "fps": fps,
-                "frames": frames,
-                "duration": seconds,
-                "params": params,
-                "chrome_path": str(chrome) if chrome else "",
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
     node = _node()
     if not node:
         raise RuntimeError("本机没有 Node.js")
-    proc = subprocess.run(
-        [node, str(NODE_RENDER_SCRIPT), str(cfg_path)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="ignore",
-        timeout=900,
-        cwd=str(ROOT),
-    )
-    rendered = sorted(frames_dir.glob("frame-*.png"))
-    if proc.returncode != 0 or len(rendered) < frames:
-        tail = (proc.stderr or proc.stdout or "")[-400:]
-        raise RuntimeError("无头逐帧渲染失败：" + tail.strip()[:300])
-    dest = folder / ("草稿.mp4" if mode == "draft" else "成片.mp4")
     ffmpeg = _ffmpeg()
-    cmd = [
-        ffmpeg,
-        "-y",
-        "-framerate",
-        str(fps),
-        "-i",
-        str(frames_dir / "frame-%04d.png"),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "21",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        str(dest),
-    ]
-    enc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=600)
-    if enc.returncode != 0 or not dest.is_file() or dest.stat().st_size < 1000:
-        tail = (enc.stderr or "")[-300:]
-        raise RuntimeError("ffmpeg 导出 MP4 失败：" + tail.strip()[:260])
-    rel = str(dest.relative_to(proj._dir(pid))).replace("\\", "/")
+    chrome = _chrome_exe()
+    chunk_size = 240  # 每段最多 240 帧（24fps 下的 10 秒），分段渲染后拼接，避免长时长占满磁盘或内存
+    shutil.rmtree(seg_dir, ignore_errors=True)
+    seg_dir.mkdir(parents=True, exist_ok=True)
+    segments: list[Path] = []
+    seg_index = 0
+    total_segments = max(1, (frames + chunk_size - 1) // chunk_size)
+    for start in range(0, frames, chunk_size):
+        seg_frames = min(chunk_size, frames - start)
+        cfg_path = folder / "render.json"
+        cfg_path.write_text(
+            json.dumps(
+                {
+                    "engine": engine_id,
+                    "frames_dir": str(frames_dir),
+                    "width": width,
+                    "height": height,
+                    "fps": fps,
+                    "start_frame": start,
+                    "frames": seg_frames,
+                    "total_frames": frames,
+                    "duration": seconds,
+                    "params": params,
+                    "chrome_path": str(chrome) if chrome else "",
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        proc = subprocess.run(
+            [node, str(NODE_RENDER_SCRIPT), str(cfg_path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            timeout=900,
+            cwd=str(ROOT),
+        )
+        rendered = sorted(frames_dir.glob("frame-*.png"))
+        if proc.returncode != 0 or len(rendered) < seg_frames:
+            tail = (proc.stderr or proc.stdout or "")[-400:]
+            shutil.rmtree(frames_dir, ignore_errors=True)
+            shutil.rmtree(seg_dir, ignore_errors=True)
+            raise RuntimeError(f"无头逐帧渲染失败（第 {seg_index + 1}/{total_segments} 段）：" + tail.strip()[:300])
+        seg_path = seg_dir / f"seg-{seg_index:03d}.mp4"
+        enc = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-framerate",
+                str(fps),
+                "-i",
+                str(frames_dir / "frame-%04d.png"),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "21",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(seg_path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            timeout=600,
+        )
+        if enc.returncode != 0 or not seg_path.is_file() or seg_path.stat().st_size < 500:
+            tail = (enc.stderr or "")[-300:]
+            shutil.rmtree(frames_dir, ignore_errors=True)
+            shutil.rmtree(seg_dir, ignore_errors=True)
+            raise RuntimeError(f"ffmpeg 导出分段失败（第 {seg_index + 1}/{total_segments} 段）：" + tail.strip()[:260])
+        segments.append(seg_path)
+        seg_index += 1
+        shutil.rmtree(frames_dir, ignore_errors=True)
+    dest = folder / ("草稿.mp4" if mode == "draft" else "成片.mp4")
+    if len(segments) == 1:
+        shutil.move(str(segments[0]), str(dest))
+    else:
+        concat_list = seg_dir / "concat.txt"
+        concat_list.write_text("".join(f"file '{seg.name}'\n" for seg in segments), encoding="utf-8")
+        cat = subprocess.run(
+            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(dest)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            timeout=600,
+        )
+        if cat.returncode != 0 or not dest.is_file() or dest.stat().st_size < 1000:
+            tail = (cat.stderr or "")[-300:]
+            shutil.rmtree(seg_dir, ignore_errors=True)
+            raise RuntimeError("ffmpeg 拼接分段失败：" + tail.strip()[:260])
     shutil.rmtree(frames_dir, ignore_errors=True)
+    shutil.rmtree(seg_dir, ignore_errors=True)
+    rel = str(dest.relative_to(proj._dir(pid))).replace("\\", "/")
     impl = {
         "threejs": "千幕 Three.js/WebGL 场景 + Chrome 无头逐帧",
         "motion-canvas": "千幕 Canvas 2D 数据故事 + Chrome 无头逐帧",
@@ -472,9 +538,10 @@ def _render_node(pid: str, engine_id: str, record: dict[str, Any], mode: str) ->
         "height": height,
         "fps": fps,
         "frames": frames,
+        "segments": len(segments),
         "capped": capped,
         "requested_seconds": requested,
-        "engine_impl": impl,
+        "engine_impl": impl + (f"（分 {len(segments)} 段渲染后拼接）" if len(segments) > 1 else ""),
     }
 
 
@@ -512,7 +579,7 @@ def run_skeleton(pid: str, engine_id: str, mode: str = "draft") -> dict[str, Any
     ]
     note = f"已用 {info['engine_impl']} 出片：{info['file']}，{info['seconds']:.1f} 秒 {info['width']}×{info['height']}。"
     if info["capped"]:
-        note += f" 原设定 {info['requested_seconds']:.0f} 秒超过本次渲染上限，按 {info['seconds']:.0f} 秒生成预览片段；需要更长时长可调低分辨率/帧率再渲染。"
+        note += f" 原设定 {info['requested_seconds']:.0f} 秒超过本次渲染上限（{info['seconds']:.0f} 秒），已按上限生成；需要更长时长可调低分辨率/帧率或分段渲染。"
     record["pipeline"] = pipeline
     record["status"] = "已出片"
     record["updated_at"] = now()

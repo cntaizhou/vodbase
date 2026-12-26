@@ -26,13 +26,23 @@
       <h3>{{ t("voice.libraryTitle") }}</h3>
       <p class="muted">{{ t("voice.libraryHint") }}</p>
       <div v-for="item in voiceItems" :key="'v-' + item.name" class="row" style="justify-content: space-between; margin: 4px 0">
-        <span>{{ item.name }} <span class="muted">（{{ (item.prompt_text || "").slice(0, 24) }}）</span></span>
+        <span>{{ item.name }} <span class="muted">（{{ voiceLangLabel(item.language) }} · {{ (item.prompt_text || "").slice(0, 24) }}）</span></span>
         <t-button theme="default" variant="outline" type="button" :disabled="voiceBusy" @click="removeVoice(item.name)">{{ t("common.delete") }}</t-button>
       </div>
       <label>{{ t("voice.name") }}</label>
       <t-input v-model="voiceName" :placeholder="t('voice.namePh')" />
       <label>{{ t("voice.promptText") }}</label>
       <t-input v-model="voicePrompt" :placeholder="t('voice.promptPh')" />
+      <label>{{ t("voice.langLabel") }}</label>
+      <t-select v-model="voiceLang" style="max-width: 220px">
+        <t-option value="">{{ t("voice.langAuto") }}</t-option>
+        <t-option value="zh">{{ t("voice.langZh") }}</t-option>
+        <t-option value="en">{{ t("voice.langEn") }}</t-option>
+        <t-option value="ja">{{ t("voice.langJa") }}</t-option>
+        <t-option value="ko">{{ t("voice.langKo") }}</t-option>
+        <t-option value="yue">{{ t("voice.langYue") }}</t-option>
+      </t-select>
+      <p class="muted" style="font-size: 12px">{{ t("voice.langHint") }}</p>
       <label>{{ t("voice.file") }}</label>
       <input type="file" accept="audio/wav,audio/mpeg,audio/*" :disabled="voiceBusy" @change="onVoiceFile" />
       <div class="row" style="margin-top: 8px">
@@ -157,8 +167,9 @@ import { useWorkspace } from "../../workspace/context";
 
 const ws = useWorkspace();
 const languages = ref<Record<string, string>>({});
-const voiceItems = ref<{ name: string; prompt_text?: string; file?: string }[]>([]);
+const voiceItems = ref<{ name: string; prompt_text?: string; language?: string; file?: string }[]>([]);
 const voicePicked = ref("");
+const voiceLang = ref("");
 const voiceName = ref("");
 const voicePrompt = ref("");
 const voiceFile = ref<File | null>(null);
@@ -324,8 +335,17 @@ async function translate() {
 }
 
 async function loadVoices() {
-  const data = await api<{ items: { name: string; prompt_text?: string; file?: string }[] }>("/api/voices");
+  const data = await api<{ items: { name: string; prompt_text?: string; language?: string; file?: string }[] }>("/api/voices");
   voiceItems.value = data.items || [];
+}
+
+function voiceLangLabel(code?: string) {
+  const key = String(code || "zh");
+  if (key === "ja") return t("voice.langJa");
+  if (key === "ko") return t("voice.langKo");
+  if (key === "yue") return t("voice.langYue");
+  if (key === "en") return t("voice.langEn");
+  return t("voice.langZh");
 }
 
 function onVoiceFile(event: Event) {
@@ -348,13 +368,14 @@ async function uploadVoice() {
   voiceNote.value = "";
   try {
     const data = await readDataUrl(voiceFile.value);
-    const res = await api<{ items: { name: string; prompt_text?: string; file?: string }[] }>("/api/voices", {
+    const res = await api<{ items: { name: string; prompt_text?: string; language?: string; file?: string }[] }>("/api/voices", {
       method: "POST",
-      body: JSON.stringify({ name: voiceName.value || voiceFile.value.name, prompt_text: voicePrompt.value, data }),
+      body: JSON.stringify({ name: voiceName.value || voiceFile.value.name, prompt_text: voicePrompt.value, data, language: voiceLang.value }),
     });
     voiceItems.value = res.items || [];
     voiceNote.value = t("voice.voiceAdded");
     voicePrompt.value = "";
+    voiceLang.value = "";
     voiceName.value = "";
     voiceFile.value = null;
   } catch (err) {

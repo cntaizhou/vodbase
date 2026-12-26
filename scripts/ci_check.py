@@ -163,6 +163,25 @@ def main() -> int:
     )
     check("设置页可页内打开 Casdoor 后台", "showCasdoorFrame" in read("app/web/src/views/SettingsView.vue") and "<iframe" in read("app/web/src/views/SettingsView.vue"))
     check(
+        "快捷入口接续到确认处",
+        "quickTarget" in read("app/web/src/views/Workbench.vue")
+        and "film_confirmed" in read("pipeline/project.py")
+        and "/studio/export?focus=lang" in read("app/web/src/views/Workbench.vue"),
+    )
+    check(
+        "代码动画长时长分段渲染",
+        "chunk_size" in read("pipeline/code_animation.py")
+        and "segments" in read("pipeline/code_animation.py")
+        and "start_frame" in read("app/web/scripts/code_anim_render.mjs"),
+    )
+    check(
+        "配音参考音色语种标注与自动匹配",
+        "detect_language" in read("pipeline/voice.py")
+        and "find_voice(voice_name, lang=lang)" in read("pipeline/voice.py")
+        and "voiceLang" in read("app/web/src/components/stations/VoiceStation.vue")
+        and '"language": item.get("language")' in read("pipeline/workspace.py"),
+    )
+    check(
         "代码动画四套引擎真实出片",
         (ROOT / "app" / "web" / "scripts" / "code_anim_render.mjs").is_file()
         and "def _render_manim" in read("pipeline/code_animation.py")

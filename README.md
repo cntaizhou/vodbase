@@ -174,7 +174,7 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 能力库按环节分组浏览、筛选，显示每项能力的环节、来源、许可证、是否可用及原因、备用做法和不能关闭的项目，内置清单补上数字资产、预演、画布、时间线、字幕、多语言和交付。
 - 画布用 Vue Flow：节点绑定能力、资产或镜头，连线表示引用，保存到作品目录 `画布.json`，与分镜同源；支持剧本/角色/场景/道具/镜头/试看图/视频片段/配音/字幕/风格模板/导演预设/导出任务节点；从分镜台可以带镜头号定位高亮；点选或选中全部镜头节点可以整组重跑；画布助手先出提案，确认应用后才写进画布。
 - 顶栏显示环境就绪灯、磁盘剩余和费用上限摘要，来自 `/api/status`。
-- 作品支持移到回收站、恢复和彻底删除：回收站条目在 `/api/trash`，作品文件在彻底删除前保留。首页「多语言版本」入口可直接选择作品进入配音字幕台。
+- 作品支持移到回收站、恢复和彻底删除：回收站条目在 `/api/trash`，作品文件在彻底删除前保留。工作台快捷入口会自动接续：有停在确认处的同类型/相关作品时直接继续（剧本→编剧确认、预览/成片→相应分台、确认成片的作品→导出台 `?focus=lang` 外语版本卡片），按钮提示写明接到哪部作品、停在哪一步；没有时再走新建/导入/选作品入口。
 - 作品类型扩展：剧情影像支持微短剧、电影、电视剧；动画动漫可进入；立体内容的 3D 角色在确认剧本后走现有角色三维流程，场景和产品展示由 Blender 生成三个展示视角（没有 Blender 时用平面示意并写明回退）；声音与译制从「剪辑已有素材」导入后进入配音字幕台；画布支持按住 Shift 框选镜头节点。
 - 配乐与音效：剪辑时间线台可上传配乐（循环压低音量铺满成片）和音效（按设定秒数放入），确认校对后重新烧进成片时自动混入；支持 wav、mp3、m4a、ogg、aac、flac。
 - 外语配音版：配音字幕台可把已翻译的字幕（当前本机验证支持中文和英文）用本机 GPT-SoVITS 逐句配音，合成 `outputs/作品编号/multilang/成片-{语言}.mp4` 并附 SRT；其他语言先出翻译字幕并明确说明。陈景天和指挥接口支持「在画布上加上……连到分镜」先生成画布提案，回复「确认画布提案」才写进画布。
@@ -196,7 +196,7 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 工作台首页：新增「待我确认」「进行中的作品」「按客户分组」；我的作品使用 `@tanstack/vue-table` 列表，支持搜索及按类型、进度、接活状态、客户筛选，显示客户或委托方与截止日期，点继续回到停住的分台（`continue_station`）。
 - 通知：`notifications` 表按账号保存，长任务完成/失败时写入；页面用 TDesign `MessagePlugin`（`src/ui.ts`）弹出，顶栏通知面板可查看和标为已读，离开后回来仍在。接口 `GET /api/notifications`、`POST /api/notifications/read-all`、`POST /api/notifications/{id}/read`、`DELETE /api/notifications/{id}`。
 - 广告公司补充：`GET /api/clients` 按客户分组；`POST /api/projects/{pid}/ad-brand` 保存已确认的品牌标识/片尾/行动号召复用；`POST /api/projects/{pid}/ad-versions` 一次导出 15 秒和 30 秒 × 横/竖/方画幅，成片不够长时跳过并说明；竖屏版本导出前按画面中央 80%×80% 比例检查安全区（只写比例，不写具体平台像素）。
-- 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；四套均已接通真实出片（Manim 用本机 `runtime/manim-venv` 0.22.1 渲染，Motion Canvas / Three.js / WebGPU 着色器由 `app/web/scripts/code_anim_render.mjs` + playwright-core 驱动本机 Chrome/Edge 无头逐帧渲染后 ffmpeg 编码，统一走「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」，草稿/成片两档，输出在作品 `代码动画/<引擎>/`），本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。
+- 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；四套均已接通真实出片（Manim 用本机 `runtime/manim-venv` 0.22.1 渲染，Motion Canvas / Three.js / WebGPU 着色器由 `app/web/scripts/code_anim_render.mjs` + playwright-core 驱动本机 Chrome/Edge 无头逐帧渲染后 ffmpeg 编码，统一走「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」，草稿（最多 6 秒 / 12fps / 960×540）与成片（最多 60 秒 / 24fps，Manim 成片最多 30 秒）两档，长片段按每段 240 帧自动分段渲染后拼接，输出在作品 `代码动画/<引擎>/`），本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。
 - 原创画风预设库：`pipeline/art_styles.py` 内置 8 套千幕原创画风（手绘、水墨、赛璐璐、布偶微缩、3D 潮玩、绘本、纸艺拼贴、胶片摄影），含媒介、色板、材质与光影、通用提示词模板、动态建议、负面提示词和本机 Pillow 生成的色板预览图；可按媒介/标签/关键词筛选、套用到当前作品分镜与出图提示词（写入 `still_prompt_extra` 和 `画风预设.md`）、保存自定义画风。接口 `/api/art-styles`、`/api/projects/{pid}/art-style`。
 - 逐场逐集镜头路线：`POST /api/projects/{pid}/units/routes` 为每一场/每一集/每一页按镜头自动分配画面路线并写入 `unit_routes`，编剧台可查看。
 - 界面微交互：`@number-flow/vue` 数字滚动（报价、进度、磁盘）、SpinKit 风格纯 CSS 加载动画、按钮/卡片/通知的克制反馈；TDesign Message 通知、`@tanstack/vue-table` 列表、`embla-carousel-vue` 分镜缩略图横向预览、`@floating-ui/vue` 提示浮层。

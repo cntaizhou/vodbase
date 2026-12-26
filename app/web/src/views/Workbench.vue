@@ -32,15 +32,16 @@
         </div>
         <div class="eyebrow" style="margin-top: 18px; color: var(--muted)">{{ t("workbench.quickTitle") }}</div>
         <div class="quick-links">
-          <button class="quick-link" type="button" @click="goQuickWriter">{{ t("workbench.writer") }}</button>
-          <button class="quick-link" type="button" @click="goKind('promo')">{{ t("workbench.promo") }}</button>
-          <button class="quick-link" type="button" @click="goKind('graphic')">{{ t("workbench.graphic") }}</button>
-          <button class="quick-link" type="button" @click="goKind('social')">{{ t("workbench.social") }}</button>
-          <button class="quick-link" type="button" @click="router.push('/cut')">{{ t("workbench.cut") }}</button>
-          <button class="quick-link" type="button" @click="router.push('/multilang')">{{ t("workbench.multilang") }}</button>
+          <button class="quick-link" type="button" :title="quickHint('writer')" @click="goQuick('writer')">{{ t("workbench.writer") }}</button>
+          <button class="quick-link" type="button" :title="quickHint('promo')" @click="goQuick('promo')">{{ t("workbench.promo") }}</button>
+          <button class="quick-link" type="button" :title="quickHint('graphic')" @click="goQuick('graphic')">{{ t("workbench.graphic") }}</button>
+          <button class="quick-link" type="button" :title="quickHint('social')" @click="goQuick('social')">{{ t("workbench.social") }}</button>
+          <button class="quick-link" type="button" :title="quickHint('cut')" @click="goQuick('cut')">{{ t("workbench.cut") }}</button>
+          <button class="quick-link" type="button" :title="quickHint('multilang')" @click="goQuick('multilang')">{{ t("workbench.multilang") }}</button>
           <button class="quick-link" type="button" @click="router.push('/templates')">{{ t("workbench.templates") }}</button>
           <button class="quick-link" type="button" @click="router.push('/assets-library')">{{ t("nav.assets") }}</button>
         </div>
+        <p class="muted" style="font-size: 12px; margin-top: 6px">{{ t("wb.quickTrail") }}：{{ quickHint('writer') }}；{{ quickHint('promo') }}；{{ quickHint('cut') }}；{{ quickHint('multilang') }}</p>
       </section>
 
       <div class="wb-side">
@@ -242,6 +243,7 @@ type ProjectItem = {
   deadline?: string;
   waiting_for?: string;
   continue_station?: string;
+  film_confirmed?: boolean;
 };
 type FlowItem = { id: string; name: string; enabled: string[] };
 type TrashItem = { id: string; name: string; kind?: string; status: string; deleted_at: string };
@@ -351,20 +353,47 @@ function go(item: TypeItem) {
   router.push({ path: "/create", query: { kind: item.id } });
 }
 
-function goKind(kind: string) {
-  router.push({ path: "/create", query: { kind } });
+type QuickKey = "writer" | "promo" | "graphic" | "social" | "cut" | "multilang";
+
+function quickTarget(kind: QuickKey): { path: string; label: string } {
+  const waiting = waitingProjects.value;
+  if (kind === "writer") {
+    // 已有待确认稿 → 直接回编剧台的确认处；否则先写稿，写完后仍停在确认剧本
+    const target = waiting.find(
+      (item) => item.continue_station === "writer" || /剧本|脚本|文案/.test(String(item.waiting_for || "")),
+    );
+    if (target) return { path: `/project/${target.id}/studio/writer`, label: t("wb.quickContinue", { kind: t("workbench.writer"), name: target.name, step: target.waiting_for || t("workbench.writer") }) };
+    return { path: "/create?kind=promo", label: t("wb.quickNewWriter") };
+  }
+  if (kind === "promo" || kind === "graphic" || kind === "social") {
+    // 同类型已有停在确认处（剧本 / 预览 / 成片）的作品 → 直接继续；否则新建对应类型
+    const target = waiting.find(
+      (item) => item.kind === kind && (item.continue_station === "writer" || /确认/.test(String(item.waiting_for || ""))),
+    );
+    const labelKind = kind === "promo" ? t("workbench.promo") : kind === "graphic" ? t("workbench.graphic") : t("workbench.social");
+    if (target) return { path: continuePath(target), label: t("wb.quickContinue", { kind: labelKind, name: target.name, step: target.waiting_for || "" }) };
+    return { path: `/create?kind=${kind}`, label: t("wb.quickNewKind", { kind: labelKind }) };
+  }
+  if (kind === "cut") {
+    // 已有停在预览 / 成片确认或需要重剪的作品 → 直接回时间线台；否则导入已有素材
+    const target = waiting.find(
+      (item) => ["timeline", "storyboard"].includes(String(item.continue_station || "")) && /确认预览|确认成片|重新粗剪|确认字幕/.test(String(item.waiting_for || "")),
+    );
+    if (target) return { path: continuePath(target), label: t("wb.quickCutContinue", { name: target.name, step: target.waiting_for || "" }) };
+    return { path: "/cut", label: t("wb.quickCutNew") };
+  }
+  // 多语言版本：已有确认成片的作品 → 直接进导出台选语言；否则先进多语言入口选作品
+  const target = activeProjects.value.find((item) => item.film_confirmed);
+  if (target) return { path: `/project/${target.id}/studio/export?focus=lang`, label: t("wb.quickLangContinue", { name: target.name }) };
+  return { path: "/multilang", label: t("wb.quickLangNew") };
 }
 
-function goQuickWriter() {
-  // 快捷入口「编剧」：已有待确认的剧本时直接回到确认处，否则先从宣传广告开始写稿
-  const target = waitingProjects.value.find(
-    (item) => item.continue_station === "writer" || String(item.waiting_for || "").includes("剧本"),
-  );
-  if (target) {
-    router.push(`/project/${target.id}/studio/writer`);
-    return;
-  }
-  router.push({ path: "/create", query: { kind: "promo" } });
+function quickHint(kind: QuickKey): string {
+  return quickTarget(kind).label;
+}
+
+function goQuick(kind: QuickKey) {
+  router.push(quickTarget(kind).path);
 }
 
 function goMode(mode: string) {

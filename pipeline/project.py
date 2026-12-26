@@ -2939,6 +2939,7 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
                 "deadline": str(job.get("deadline") or ""),
                 "waiting_for": waiting_for,
                 "continue_station": continue_station,
+                "film_confirmed": bool(payload.get("film_confirmed")),
             }
         )
     return rows

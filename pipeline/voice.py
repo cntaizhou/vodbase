@@ -69,27 +69,98 @@ def _find_weights() -> dict[str, Path] | None:
     return None
 
 
+LANG_CODES = ("zh", "en", "ja", "ko", "yue")
+LANG_NAMES = {"zh": "中文", "en": "英语", "ja": "日语", "ko": "韩语", "yue": "粤语"}
+
+
+def detect_language(text: str, fallback: str = "zh") -> str:
+    """按参考人声原文判断语种：假名 → 日语、谚文 → 韩语、汉字 → 中文、拉丁字母 → 英语。"""
+    value = str(text or "")
+    if any("\u3040" <= ch <= "\u30ff" for ch in value):
+        return "ja"
+    if any("\uac00" <= ch <= "\ud7af" for ch in value):
+        return "ko"
+    if any("\u4e00" <= ch <= "\u9fff" for ch in value):
+        return "zh"
+    if any(ch.isascii() and ch.isalpha() for ch in value):
+        return "en"
+    return fallback if fallback in LANG_CODES else "zh"
+
+
+def _read_sidecar_meta(wav: Path) -> dict[str, str]:
+    """读取参考人声旁边的元数据（同名 .json 或 .txt）；兼容旧的 default.json。"""
+    prompt = ""
+    name = ""
+    language = ""
+    sidecar_json = wav.with_suffix(".json")
+    if sidecar_json.exists():
+        try:
+            data = json.loads(sidecar_json.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                prompt = str(data.get("prompt_text") or "").strip()
+                name = str(data.get("name") or "").strip()
+                language = str(data.get("language") or "").strip()
+        except Exception:  # noqa: BLE001
+            pass
+    if not prompt:
+        sidecar_txt = wav.with_suffix(".txt")
+        if sidecar_txt.exists():
+            prompt = sidecar_txt.read_text(encoding="utf-8").strip()
+    if language not in LANG_CODES:
+        language = detect_language(prompt) if prompt else "zh"
+    return {"prompt_text": prompt, "name": name, "language": language}
+
+
 def list_voices() -> list[dict[str, str]]:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     result: list[dict[str, str]] = []
+    seen: set[str] = set()
     meta = VOICE_DIR / "default.json"
     if meta.exists():
-        data = json.loads(meta.read_text(encoding="utf-8"))
-        wav = Path(data.get("wav") or "")
+        try:
+            data = json.loads(meta.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            data = {}
+        wav = Path(str(data.get("wav") or ""))
         if not wav.is_absolute():
             wav = VOICE_DIR / wav
         prompt = str(data.get("prompt_text") or "").strip()
+        language = str(data.get("language") or "").strip()
+        if language not in LANG_CODES:
+            language = detect_language(prompt) if prompt else "zh"
         if wav.exists() and wav.stat().st_size > 1000 and prompt:
-            result.append({"wav": str(wav.resolve()), "prompt_text": prompt, "name": str(data.get("name") or "默认音色")})
+            result.append(
+                {
+                    "wav": str(wav.resolve()),
+                    "prompt_text": prompt,
+                    "name": str(data.get("name") or "默认音色"),
+                    "language": language,
+                    "default": "1",
+                }
+            )
+            seen.add(str(wav.resolve()))
     for wav in sorted(VOICE_DIR.glob("*.wav")) + sorted(VOICE_DIR.glob("*.mp3")):
-        sidecar = wav.with_suffix(".txt")
-        prompt = sidecar.read_text(encoding="utf-8").strip() if sidecar.exists() else ""
-        if wav.stat().st_size > 1000 and prompt and all(item["name"] != wav.stem for item in result):
-            result.append({"wav": str(wav.resolve()), "prompt_text": prompt, "name": wav.stem})
+        resolved = str(wav.resolve())
+        if resolved in seen or wav.stat().st_size <= 1000:
+            continue
+        info = _read_sidecar_meta(wav)
+        prompt = info["prompt_text"]
+        if not prompt:
+            continue
+        result.append(
+            {
+                "wav": resolved,
+                "prompt_text": prompt,
+                "name": info["name"] or wav.stem,
+                "language": info["language"],
+            }
+        )
+        seen.add(resolved)
     return result
 
 
-def find_voice(name: str = "") -> dict[str, str] | None:
+def find_voice(name: str = "", lang: str = "") -> dict[str, str] | None:
+    """找参考音色：指定名称时优先用指定音色；否则优先挑与目标语种一致的音色，再退回默认。"""
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     voices = list_voices()
     if not voices:
@@ -98,21 +169,30 @@ def find_voice(name: str = "") -> dict[str, str] | None:
         picked = next((item for item in voices if str(item.get("name") or "") == name), None)
         if picked:
             return picked
-    return voices[0]
+    target = str(lang or "").strip()
+    if target:
+        same = next((item for item in voices if str(item.get("language") or "") == target), None)
+        if same:
+            return same
+    default_picked = next((item for item in voices if item.get("default") == "1"), None)
+    return default_picked or voices[0]
 
-
-def save_voice(wav: Path, prompt_text: str, name: str = "默认音色") -> None:
+def save_voice(wav: Path, prompt_text: str, name: str = "默认音色", language: str = "") -> None:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     dest = VOICE_DIR / "default.wav"
     dest.write_bytes(wav.read_bytes())
+    lang = language if language in LANG_CODES else detect_language(prompt_text)
     (VOICE_DIR / "default.json").write_text(
-        json.dumps({"wav": dest.name, "prompt_text": prompt_text, "name": name}, ensure_ascii=False, indent=2),
+        json.dumps({"wav": dest.name, "prompt_text": prompt_text, "name": name, "language": lang}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
 
-def add_voice(name: str, prompt_text: str, data: str) -> dict[str, Any]:
-    """保存一段参考人声和对应原文，供本机 GPT-SoVITS 试听和正式配音使用。"""
+def add_voice(name: str, prompt_text: str, data: str, language: str = "") -> dict[str, Any]:
+    """保存一段参考人声和对应原文，供本机 GPT-SoVITS 试听和正式配音使用。
+
+    language 是这段参考人声（prompt_text）的语种，留空时按原文自动判断；配音时会按目标语种优先选同语种音色。
+    """
     import base64
     import re as _re
 
@@ -120,6 +200,11 @@ def add_voice(name: str, prompt_text: str, data: str) -> dict[str, Any]:
     prompt = str(prompt_text or "").strip()
     if not prompt:
         raise RuntimeError("请填写这段参考人声里说的原文，否则不能用来配音。")
+    lang = str(language or "").strip()
+    if lang and lang not in LANG_CODES:
+        raise RuntimeError("参考人声语种只能是中文、英语、日语、韩语或粤语")
+    if not lang:
+        lang = detect_language(prompt)
     raw = str(data or "").strip()
     if not raw:
         raise RuntimeError("请先选择参考人声文件")
@@ -140,11 +225,15 @@ def add_voice(name: str, prompt_text: str, data: str) -> dict[str, Any]:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     dest = VOICE_DIR / f"{safe}{suffix}"
     for old in VOICE_DIR.glob(f"{safe}.*"):
-        if old.suffix.lower() in {".wav", ".mp3", ".txt"}:
+        if old.suffix.lower() in {".wav", ".mp3", ".txt", ".json"}:
             old.unlink()
     dest.write_bytes(content)
     dest.with_suffix(".txt").write_text(prompt, encoding="utf-8")
-    return {"name": dest.stem, "file": dest.name, "wav": str(dest.resolve()), "prompt_text": prompt}
+    dest.with_suffix(".json").write_text(
+        json.dumps({"prompt_text": prompt, "language": lang, "name": display}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return {"name": dest.stem, "file": dest.name, "wav": str(dest.resolve()), "prompt_text": prompt, "language": lang}
 
 
 def delete_voice(name: str) -> list[dict[str, str]]:
@@ -170,6 +259,9 @@ def delete_voice(name: str) -> list[dict[str, str]]:
     sidecar = wav.with_suffix(".txt")
     if sidecar.exists():
         sidecar.unlink()
+    sidecar_json = wav.with_suffix(".json")
+    if sidecar_json.exists() and sidecar_json.name != "default.json":
+        sidecar_json.unlink()
     return list_voices()
 
 
@@ -236,23 +328,26 @@ TTS_LANGS = {"zh", "en"}
 
 
 def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh") -> dict[str, Any]:
-    voice = find_voice(voice_name)
-    if not voice:
-        raise RuntimeError(NO_VOICE)
-    ensure_api()
-    dest.parent.mkdir(parents=True, exist_ok=True)
     available = tts_langs()
     lang = text_lang if text_lang in available else "zh"
     if text_lang and text_lang not in available and text_lang != "zh":
         raise RuntimeError(
             f"本机配音暂不支持 {text_lang} 语音合成（当前支持：{'、'.join(sorted(available))}）。可以先生成该语言的翻译字幕。"
         )
+    voice = find_voice(voice_name, lang=lang)
+    if not voice:
+        raise RuntimeError(NO_VOICE)
+    ensure_api()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    prompt_lang = str(voice.get("language") or "zh")
+    if prompt_lang not in LANG_CODES:
+        prompt_lang = detect_language(str(voice.get("prompt_text") or ""))
     body = {
         "text": text,
         "text_lang": lang,
         "ref_audio_path": voice["wav"],
         "prompt_text": voice["prompt_text"],
-        "prompt_lang": "zh",
+        "prompt_lang": prompt_lang,
         "text_split_method": "cut5",
         "batch_size": 1,
         "media_type": "wav",
@@ -269,7 +364,13 @@ def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh
     dest.write_bytes(response.content)
     if dest.stat().st_size < 500:
         raise RuntimeError("配音文件是空的，没有假装已经配音。")
-    return {"path": str(dest), "seconds": media_duration(dest), "voice": voice["name"], "engine": "GPT-SoVITS"}
+    return {
+        "path": str(dest),
+        "seconds": media_duration(dest),
+        "voice": voice["name"],
+        "voice_language": prompt_lang,
+        "engine": "GPT-SoVITS",
+    }
 
 
 def preview_line(text: str, dest: Path, voice_name: str = "") -> dict[str, Any]:

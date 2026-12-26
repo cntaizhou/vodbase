@@ -412,6 +412,7 @@ class VoiceIn(BaseModel):
     name: str = ""
     prompt_text: str = ""
     data: str = ""
+    language: str = ""
 
 
 class AssetIn(BaseModel):
@@ -1257,7 +1258,7 @@ def voices_list() -> dict[str, Any]:
 @app.post("/api/voices")
 def voices_add(body: VoiceIn) -> dict[str, Any]:
     try:
-        return ws.add_voice(body.name, body.prompt_text, body.data)
+        return ws.add_voice(body.name, body.prompt_text, body.data, language=body.language)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "参考人声没有保存。")) from exc
 

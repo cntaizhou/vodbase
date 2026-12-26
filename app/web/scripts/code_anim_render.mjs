@@ -24,12 +24,14 @@ const width = Number(cfg.width || 1280);
 const height = Number(cfg.height || 720);
 const fps = Math.max(1, Number(cfg.fps || 24));
 const frames = Math.max(2, Number(cfg.frames || 24));
-const duration = Math.max(0.5, Number(cfg.duration || frames / fps));
+const startFrame = Math.max(0, Number(cfg.start_frame || 0));
+const totalFrames = Math.max(frames, Number(cfg.total_frames || frames));
+const duration = Math.max(0.5, Number(cfg.duration || totalFrames / fps));
 const params = cfg.params || {};
 const engine = String(cfg.engine || "");
 
 function htmlFor(engineId) {
-  const data = JSON.stringify({ width, height, fps, frames, duration, params, engine: engineId }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ width, height, fps, frames: totalFrames, totalFrames, duration, params, engine: engineId }).replace(/</g, "\\u003c");
   if (engineId === "threejs") {
     return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#111;overflow:hidden}canvas{display:block;width:${width}px;height:${height}px}</style></head>
 <body><canvas id="c" width="${width}" height="${height}"></canvas>
@@ -290,13 +292,14 @@ try {
     throw err;
   }
   for (let i = 0; i < frames; i += 1) {
-    const dataUrl = await page.evaluate((f) => window.renderFrame(f), i);
+    const globalFrame = startFrame + i;
+    const dataUrl = await page.evaluate((f) => window.renderFrame(f), globalFrame);
     const comma = dataUrl.indexOf(",");
     const buf = Buffer.from(dataUrl.slice(comma + 1), "base64");
     fs.writeFileSync(path.join(framesDir, `frame-${String(i + 1).padStart(4, "0")}.png`), buf);
   }
   if (logs.length) console.error("页面错误:", logs.slice(0, 3).join(" | "));
-  console.log(JSON.stringify({ ok: true, frames, width, height, fps }));
+  console.log(JSON.stringify({ ok: true, frames, start_frame: startFrame, total_frames: totalFrames, width, height, fps }));
 } finally {
   if (browser) await browser.close().catch(() => {});
   server.close();
