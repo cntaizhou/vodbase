@@ -972,7 +972,7 @@ def builtin_items() -> list[dict[str, Any]]:
             "kind": "功能",
             "can": "本机 Casdoor 服务（127.0.0.1:8000）统一管理账号、密码与角色（管理员 / 普通用户 / 审阅人）：登录页可走 Casdoor 单点登录（OAuth2 授权码跳转 Casdoor 托管登录页再回千幕）或账号密码登录，首次创建管理员、添加账号、停用/启用、重置密码、修改自己密码；未登录拦截制作接口，模型管理与备份/服务接口仅管理员可用；作品按账号隔离；设置页可在页内打开 Casdoor 后台",
             "fit": "登录后进入工作台、管理员 / 普通用户 / 审阅人权限",
-            "limits": "Casdoor 使用独立 SQLite 库 data/casdoor.db（与千幕业务库分开），密钥与配置在 config/casdoor.local.json（不提交 Git）；Casdoor 服务由千幕启动时自动拉起并可手动停止，备份/恢复前会先关闭；Casdoor 暂不可用时回落到千幕本机 PBKDF2 哈希；公网访问仍需路由器端口映射或隧道",
+            "limits": "Casdoor 使用独立 SQLite 库 data/casdoor.db（与千幕业务库分开），密钥与配置在 config/casdoor.local.json（不提交 Git）；Casdoor 服务由千幕启动时自动拉起并可手动停止，备份/恢复前会先关闭；Casdoor 暂不可用时回落到千幕本机 PBKDF2 哈希；本地版不做 GitHub、微信等第三方登录；公网访问仍需路由器端口映射或隧道",
             "depends": "Casdoor v4.38.0（runtime/casdoor/extracted，Apache-2.0，SQLite）；data/qianmu.sqlite（accounts、sessions 表用于作品归属与会话镜像）",
             "input": "账号、密码与角色",
             "output": "Casdoor 账号记录、登录会话 Cookie 与按账号隔离的作品目录",

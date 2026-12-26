@@ -16,6 +16,7 @@
 - Casdoor 管理后台与 API：`http://127.0.0.1:8000`
 - 千幕账号接入：`pipeline/casdoor.py`，由 `app/auth.py` 调用；千幕服务启动时会自动拉起 Casdoor
 - 单点登录（OAuth2 授权码）：`GET /api/auth/casdoor/login?next=...` 跳转 Casdoor 托管登录页，回调 `GET /api/auth/casdoor/callback` 用授权码换 token 并建立千幕会话；应用 `app-qianmu` 已登记回调地址 `http://127.0.0.1:8765/api/auth/casdoor/callback`（连同 localhost 与当前访问来源自动补登记）
+- 本地版不做 GitHub、微信等第三方账号登录（2026-12-26 用户确认）：Casdoor 只做本机账号密码登录、账号/角色管理与本地账号的单点登录，不在 Casdoor 里配置 OAuth 第三方提供商
 
 ## 千幕内的约定
 
