@@ -18,8 +18,10 @@ from pipeline.assemble import (
     concat_clips,
     edit_engine,
     fit_clip_duration,
+    media_duration,
     mux_voice,
     normalize_loudness,
+    pad_audio_to,
     probe_media,
 )
 from pipeline.delivery import (
@@ -1808,6 +1810,21 @@ def update_proofread(pid: str, cues: list[dict[str, Any]], confirmed: bool = Fal
     return _persist(row, payload, step, status)
 
 
+def _attached_code_animation_clips(payload: dict[str, Any], folder: Path) -> list[Path]:
+    """时间线台上「加入成片」的代码动画片段；文件不在列表里时跳过，不假装已加入。"""
+    clips: list[Path] = []
+    for item in payload.get("code_animation_film") or []:
+        if not isinstance(item, dict):
+            continue
+        rel = str(item.get("file") or "").replace("\\", "/")
+        if not rel:
+            continue
+        candidate = (folder / rel).resolve()
+        if folder.resolve() in candidate.parents and candidate.is_file() and candidate.stat().st_size > 1000:
+            clips.append(candidate)
+    return clips
+
+
 def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
@@ -1848,13 +1865,21 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
             clips.append(dest)
     if not clips:
         raise RuntimeError("没有做出可播放画面")
+    code_clips = _attached_code_animation_clips(payload, folder)
+    clips.extend(code_clips)
     picture = folder / "画面.mp4"
     concat_clips(clips, picture, fps=fps, width=width, height=height)
     voice = folder / "配音" / "旁白.wav"
     if not voice.exists():
         raise RuntimeError("找不到配音文件，没有假装已经配音")
     voiced = folder / "画面配音.mp4"
-    mux_voice(picture, voice, voiced)
+    if code_clips:
+        # 附加的代码动画片段在分镜之后，旁白用静音补齐到画面时长，避免 -shortest 把尾部截掉
+        padded_voice = folder / "配音" / "旁白-补尾.wav"
+        pad_audio_to(voice, padded_voice, media_duration(picture))
+        mux_voice(picture, padded_voice, voiced)
+    else:
+        mux_voice(picture, voice, voiced)
     srt = folder / "字幕" / "中文.srt"
     captioned = folder / "画面字幕.mp4"
     burn_captions(voiced, captioned, srt, style_name=str(payload.get("subtitle_style") or ""))
@@ -1877,6 +1902,7 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
     payload["picture_file"] = "画面.mp4"
     payload["film_file"] = "final.mp4"
     payload["film_confirmed"] = False
+    payload["code_animation_film_used"] = [str(item.get("file") or "") for item in (payload.get("code_animation_film") or []) if isinstance(item, dict)]
     payload["subtitles_burned"] = True
     payload["needs_recut"] = False
     payload["needs_reproofread"] = False
@@ -2294,6 +2320,8 @@ def recut_after_review(pid: str) -> dict[str, Any]:
         if src.exists():
             fit_clip_duration(src, dest, float(shot.get("duration") or 2.4), fps=fps)
             clips.append(dest)
+    code_clips = _attached_code_animation_clips(payload, folder)
+    clips.extend(code_clips)
     if not clips:
         raise RuntimeError("没有做出可播放画面")
     picture = folder / "画面.mp4"

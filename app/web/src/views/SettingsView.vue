@@ -6,6 +6,11 @@
         <p class="muted">{{ t("settings.lead") }}</p>
       </div>
     </div>
+    <div v-if="passwordIsDefault" class="banner" style="background: #fff7e6; border-color: #d9b36c; margin-bottom: 12px">
+      <strong>{{ t("settings.defaultPwdTitle") }}</strong>
+      <span>{{ t("settings.defaultPwdHint") }}</span>
+      <a href="#mypassword" class="btn small" style="margin-left: 8px">{{ t("auth.changeTitle") }}</a>
+    </div>
     <nav class="anchor-nav" :aria-label="t('settings.nav')">
       <a href="#basic">{{ t("settings.basicTitle") }}</a>
       <a v-if="isAdmin" href="#accounts">{{ t("auth.accountsTitle") }}</a>
@@ -238,11 +243,16 @@
     <section class="card" id="backup" v-if="isAdmin">
       <h2>{{ t("settings.backupTitle") }}</h2>
       <p class="muted">{{ t("settings.backupHint") }}</p>
-      <div class="row" style="margin-top: 8px">
-        <t-input v-model="backupNote" :placeholder="t('settings.backupNotePh')" style="max-width: 260px" />
+      <div class="row" style="margin-top: 8px; align-items: flex-end; flex-wrap: wrap">
+        <t-select v-model="backupMode" style="width: 200px">
+          <t-option value="full">{{ t("settings.backupModeFull") }}</t-option>
+          <t-option value="quick">{{ t("settings.backupModeQuick") }}</t-option>
+        </t-select>
+        <t-input v-model="backupNote" :placeholder="t('settings.backupNotePh')" style="max-width: 240px" />
         <t-button theme="default" variant="outline" type="button" :disabled="backupBusy" @click="createBackup">{{ t("settings.backupCreate") }}</t-button>
         <t-button theme="default" variant="outline" type="button" @click="loadBackups">{{ t("settings.backupRefresh") }}</t-button>
       </div>
+      <p class="muted" style="font-size: 12px">{{ backupMode === "quick" ? t("settings.backupQuickHint") : t("settings.backupFullHint") }}</p>
       <p class="muted">{{ backupMessage }}</p>
       <div v-if="!backups.length" class="muted">{{ t("settings.backupEmpty") }}</div>
       <div v-for="item in backups" :key="item.name" class="row" style="justify-content: space-between; gap: 12px; margin: 6px 0">
@@ -250,10 +260,14 @@
           <strong>{{ item.name }}</strong>
           <span class="muted"> · {{ Math.max(1, Math.round(item.bytes / 1024 / 1024)) }} MB</span>
           <span v-if="item.kind === 'pre-restore'" class="muted"> · {{ t("settings.backupPre") }}</span>
+          <span v-if="item.mode === 'quick' && item.kind !== 'pre-restore'" class="muted"> · {{ t("settings.backupQuickTag") }}</span>
           <span v-if="item.note" class="muted"> · {{ item.note }}</span>
           <span v-if="item.created_at" class="muted"> · {{ item.created_at }}</span>
         </span>
-        <t-button theme="default" variant="outline" type="button" :disabled="backupBusy" @click="restoreBackup(item.name)">{{ t("settings.backupRestore") }}</t-button>
+        <div class="row" style="flex-wrap: nowrap">
+          <t-button theme="default" variant="outline" type="button" :disabled="backupBusy" @click="verifyBackup(item.name)">{{ t("settings.backupVerify") }}</t-button>
+          <t-button theme="default" variant="outline" type="button" :disabled="backupBusy" @click="restoreBackup(item.name)">{{ t("settings.backupRestore") }}</t-button>
+        </div>
       </div>
     </section>
     <section class="card" id="fonts">
@@ -319,7 +333,20 @@
     <section class="card" id="service" v-if="isAdmin">
       <h2>{{ t("settings.serviceTitle") }}</h2>
       <p class="muted">{{ t("settings.serviceHint") }}</p>
+      <div style="margin-top: 8px">
+        <div v-for="item in services" :key="'svc-' + item.id" class="list-row">
+          <div class="list-row-main">
+            <strong>{{ item.name }}</strong>
+            <span class="muted"> · {{ item.note }} · {{ item.port }}</span>
+          </div>
+          <div class="row" style="flex-wrap: nowrap; gap: 8px">
+            <span class="status-pill" :class="item.running ? 'ok' : ''">{{ item.running ? t("settings.svcRunning") : (item.installed ? t("settings.svcStopped") : t("settings.svcMissing")) }}</span>
+            <t-button v-if="item.startable && !item.running" theme="default" variant="outline" size="small" type="button" :disabled="serviceBusy" @click="startService(item.id)">{{ t("settings.svcStart") }}</t-button>
+          </div>
+        </div>
+      </div>
       <div class="row" style="margin-top: 8px">
+        <t-button theme="default" variant="outline" type="button" :disabled="serviceBusy" @click="loadServices">{{ t("common.refresh") }}</t-button>
         <t-button theme="default" variant="outline" type="button" :disabled="serviceBusy" @click="restartService">{{ t("settings.serviceRestart") }}</t-button>
         <t-button theme="default" variant="outline" type="button" :disabled="serviceBusy" @click="stopService">{{ t("settings.serviceStop") }}</t-button>
       </div>
@@ -329,8 +356,20 @@
       <h2>{{ t("settings.diskTitle") }}</h2>
       <p>{{ t("settings.diskFree", { n: diskFree }) }}</p>
       <p class="muted">{{ diskSuggest }}</p>
+      <div v-if="cacheItems.length" style="margin-top: 10px">
+        <div class="muted" style="font-size: 12px">{{ t("settings.cacheListTitle", { mb: cacheTotalMb }) }}</div>
+        <div v-for="item in cacheItems" :key="'cache-' + item.id" class="muted" style="font-size: 12px">
+          {{ item.label }} · {{ item.path }} · {{ item.bytes > 0 ? Math.round(item.bytes / 1024 / 1024 * 10) / 10 + " MB" : t("settings.cacheEmpty") }}
+        </div>
+      </div>
+      <div v-if="cacheKeep.length" style="margin-top: 8px">
+        <div v-for="item in cacheKeep" :key="'keep-' + item.path" class="muted" style="font-size: 12px">
+          {{ t("settings.cacheKeep", { label: item.label, path: item.path, mb: Math.round(item.bytes / 1024 / 1024) }) }}
+        </div>
+      </div>
       <div class="row" style="margin-top: 12px">
-        <t-button theme="default" variant="outline" @click="cleanup">{{ t("settings.cleanup") }}</t-button>
+        <t-button theme="default" variant="outline" :disabled="cleanupBusy" @click="cleanup">{{ cleanupBusy ? t("common.loading") : t("settings.cleanup") }}</t-button>
+        <t-button theme="default" variant="outline" :disabled="cleanupBusy" @click="loadCache">{{ t("common.refresh") }}</t-button>
       </div>
       <p class="muted">{{ cleanupMessage }}</p>
     </section>
@@ -394,10 +433,17 @@ const envResult = ref<{
   gpu?: string;
   gpu_detail?: string;
 } | null>(null);
-const backups = ref<{ name: string; bytes: number; created_at?: string; note?: string; kind?: string }[]>([]);
+const backups = ref<{ name: string; bytes: number; created_at?: string; note?: string; kind?: string; mode?: string }[]>([]);
 const backupNote = ref("");
+const backupMode = ref("full");
 const backupBusy = ref(false);
 const backupMessage = ref("");
+const passwordIsDefault = ref(false);
+const services = ref<{ id: string; name: string; port: number; installed: boolean; running: boolean; startable: boolean; note: string }[]>([]);
+const cacheItems = ref<{ id: string; label: string; path: string; bytes: number; exists: boolean }[]>([]);
+const cacheKeep = ref<{ path: string; label: string; bytes: number; exists: boolean }[]>([]);
+const cacheTotalMb = ref(0);
+const cleanupBusy = ref(false);
 const fontItems = ref<
   { id: string; name: string; uses: string; license: string; installed: boolean; license_exists: boolean; license_file: string; license_text: string; notice_text: string }[]
 >([]);
@@ -559,7 +605,7 @@ async function createBackup() {
   try {
     const data = await api<{ scheduled?: boolean; note?: string }>("/api/backups", {
       method: "POST",
-      body: JSON.stringify({ note: backupNote.value }),
+      body: JSON.stringify({ note: backupNote.value, mode: backupMode.value }),
     });
     backupMessage.value = data.note || t("settings.backupStarted");
     backupNote.value = "";
@@ -567,6 +613,55 @@ async function createBackup() {
     backupMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
   } finally {
     backupBusy.value = false;
+  }
+}
+
+async function verifyBackup(name: string) {
+  backupBusy.value = true;
+  backupMessage.value = t("settings.backupVerifying");
+  try {
+    const data = await api<{ ok: boolean; note?: string; entries?: number }>(`/api/backups/${encodeURIComponent(name)}/verify`, { method: "POST" });
+    backupMessage.value = data.ok ? t("settings.backupVerified", { name, n: data.entries || 0 }) : (data.note || t("error.requestFailed"));
+  } catch (err) {
+    backupMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
+async function loadServices() {
+  if (!isAdmin.value) return;
+  try {
+    const data = await api<{ items: typeof services.value }>("/api/services/status");
+    services.value = data.items || [];
+  } catch {
+    services.value = [];
+  }
+}
+
+async function startService(id: string) {
+  serviceBusy.value = true;
+  serviceMessage.value = t("settings.svcStarting");
+  try {
+    const data = await api<{ note?: string; services?: typeof services.value }>(`/api/services/${encodeURIComponent(id)}/start`, { method: "POST" });
+    if (data.services?.length) services.value = data.services;
+    serviceMessage.value = data.note || t("settings.svcStarted");
+  } catch (err) {
+    serviceMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    serviceBusy.value = false;
+  }
+}
+
+async function loadCache() {
+  if (!isAdmin.value) return;
+  try {
+    const data = await api<{ items: typeof cacheItems.value; total_bytes: number; keep: typeof cacheKeep.value }>("/api/maintenance/cache");
+    cacheItems.value = data.items || [];
+    cacheKeep.value = data.keep || [];
+    cacheTotalMb.value = Math.round((data.total_bytes || 0) / 1024 / 1024 * 10) / 10;
+  } catch {
+    cacheItems.value = [];
   }
 }
 
@@ -680,7 +775,7 @@ onMounted(async () => {
   await loadWatermarks();
   await loadFonts();
   if (isAdmin.value) {
-    await Promise.all([loadBackups(), loadPostiz(), loadAccounts(), loadCasdoor()]);
+    await Promise.all([loadBackups(), loadPostiz(), loadAccounts(), loadCasdoor(), loadServices(), loadCache()]);
   }
   habits.value = await api("/api/habits");
   void scrollToHash();
@@ -711,8 +806,9 @@ async function removeHabit(id: number) {
 
 async function loadMe() {
   try {
-    const data = await api<{ authenticated?: boolean; account?: { role?: string } }>("/api/auth/me");
+    const data = await api<{ authenticated?: boolean; password_is_default?: boolean; account?: { role?: string } }>("/api/auth/me");
     isAdmin.value = data.account?.role === "admin";
+    passwordIsDefault.value = Boolean(data.password_is_default) && isAdmin.value;
   } catch {
     isAdmin.value = false;
   }
@@ -939,8 +1035,20 @@ async function restartService() {
 }
 
 async function cleanup() {
-  const data = await api<{ note?: string; disk?: { free_mb?: number } }>("/api/settings/cleanup-temp", { method: "POST" });
-  cleanupMessage.value = data.note || t("settings.cleanupDone");
-  if (data.disk?.free_mb != null) diskFree.value = data.disk.free_mb;
+  cleanupBusy.value = true;
+  cleanupMessage.value = "";
+  try {
+    const data = await api<{ note?: string; freed_bytes?: number; status?: { items: typeof cacheItems.value; total_bytes: number; keep: typeof cacheKeep.value } }>("/api/maintenance/cleanup", { method: "POST" });
+    cleanupMessage.value = data.note || t("settings.cleanupDone");
+    if (data.status) {
+      cacheItems.value = data.status.items || [];
+      cacheKeep.value = data.status.keep || [];
+      cacheTotalMb.value = Math.round((data.status.total_bytes || 0) / 1024 / 1024 * 10) / 10;
+    }
+  } catch (err) {
+    cleanupMessage.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    cleanupBusy.value = false;
+  }
 }
 </script>

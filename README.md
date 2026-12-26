@@ -65,9 +65,9 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 
 `vodbase run` 和网页向导走同一套调度函数，按 开始→剧本→定妆→分镜→预览→生成→配音→字幕→成片→导出 推进；仍停在确认剧本、确认预览、锁定音色、确认字幕校对、确认成片这些确认点，不会跳过成片确认，也不会在剧本未确认时继续。
 
-`vodbase backup` 和设置页的「本机备份与恢复」会先关闭本机服务，再备份作品、数据库、水印、库文件、模板和非密钥设置到开发目录的 `backups/`，完成后按需重启服务；恢复前自动留一份当前状态。密钥文件不读取、不写入，也不放进备份。
+`vodbase backup` 和设置页的「本机备份与恢复」会先关闭本机服务，再备份作品、数据库、水印、库文件、模板和非密钥设置到开发目录的 `backups/`，完成后按需重启服务；恢复前自动留一份当前状态。密钥文件不读取、不写入，也不放进备份。备份支持两种模式：**完整备份**打包全部作品文件（含 `shots` 逐镜中间文件与 `versions` 历史版本，较慢）；**快速备份**（`--mode quick` 或设置页选择）保留成片、剧本、配音、数据库、水印、库文件与设置，跳过 `shots`/`versions` 等中间产物，适合日常备份。设置页每个备份可点「校验」做 zip CRC、清单与必需文件（`data/qianmu.sqlite`、`data/casdoor.db`）完整性检查，不覆盖现有文件。
 
-设置页还可以改输出目录（默认开发目录下的 `outputs/`，必须在开发目录内）、默认画幅和平台规格、回收站保留时长（0 表示不自动清理），并查看本机环境检查和六套自带字体的版权声明与许可证全文。
+设置页还可以改输出目录（默认开发目录下的 `outputs/`，必须在开发目录内）、默认画幅和平台规格、回收站保留时长（0 表示不自动清理），并查看本机环境检查和六套自带字体的版权声明与许可证全文。设置页的「本机服务状态」显示千幕 / Casdoor / ACE-Step / Postiz 四个服务的运行与安装状态，未运行且可启动的服务可一键启动；「磁盘与清理」列出可清理的临时文件与缓存（`runtime/tmp`、pip/npm 缓存和测试残留）并支持一键清理（不动模型权重、数据库、作品和输出）；管理员仍使用初始密码 `qianmu123` 时，设置页顶部会给出改密提醒（`/api/auth/me` 返回 `password_is_default`）。
 
 用量与费用：顶栏「用量与费用」或 `/usage`（接口 `GET /api/usage`，可带 `project_id`）按项目汇总 `usage_log` 的调用次数、成功与失败、耗时和费用估算，并可展开每个作品的模型明细、按模型和环节汇总以及最近调用；标明是估算，价格待核对或按量计费的模型只记次数不写金额，密钥只显示已有掩码。顶栏还显示本机访问地址（`http://127.0.0.1:8765`）和显卡是否正在用（来自本机检查，不做公网地址）。
 
@@ -196,7 +196,7 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 工作台首页：新增「待我确认」「进行中的作品」「按客户分组」；我的作品使用 `@tanstack/vue-table` 列表，支持搜索及按类型、进度、接活状态、客户筛选，显示客户或委托方与截止日期，点继续回到停住的分台（`continue_station`）。
 - 通知：`notifications` 表按账号保存，长任务完成/失败时写入；页面用 TDesign `MessagePlugin`（`src/ui.ts`）弹出，顶栏通知面板可查看和标为已读，离开后回来仍在。接口 `GET /api/notifications`、`POST /api/notifications/read-all`、`POST /api/notifications/{id}/read`、`DELETE /api/notifications/{id}`。
 - 广告公司补充：`GET /api/clients` 按客户分组；`POST /api/projects/{pid}/ad-brand` 保存已确认的品牌标识/片尾/行动号召复用；`POST /api/projects/{pid}/ad-versions` 一次导出 15 秒和 30 秒 × 横/竖/方画幅，成片不够长时跳过并说明；竖屏版本导出前按画面中央 80%×80% 比例检查安全区（只写比例，不写具体平台像素）。
-- 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；四套均已接通真实出片（Manim 用本机 `runtime/manim-venv` 0.22.1 渲染，Motion Canvas / Three.js / WebGPU 着色器由 `app/web/scripts/code_anim_render.mjs` + playwright-core 驱动本机 Chrome/Edge 无头逐帧渲染后 ffmpeg 编码，统一走「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」，草稿（最多 6 秒 / 12fps / 960×540）与成片（最多 60 秒 / 24fps，Manim 成片最多 30 秒）两档，长片段按每段 240 帧自动分段渲染后拼接，输出在作品 `代码动画/<引擎>/`），本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。
+- 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；四套均已接通真实出片（Manim 用本机 `runtime/manim-venv` 0.22.1 渲染，Motion Canvas / Three.js / WebGPU 着色器由 `app/web/scripts/code_anim_render.mjs` + playwright-core 驱动本机 Chrome/Edge 无头逐帧渲染后 ffmpeg 编码，统一走「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」，草稿（最多 6 秒 / 12fps / 960×540）与成片（最多 60 秒 / 24fps，Manim 成片最多 30 秒）两档，长片段按每段 240 帧自动分段渲染后拼接，输出在作品 `代码动画/<引擎>/`），本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。 渲染出的片段可在代码动画台或剪辑时间线台「加入成片」：片段排在分镜之后，成片按片段延长、旁白尾部用静音补齐，加入/移出后需要到时间线台重新粗剪并重新确认成片。
 - 原创画风预设库：`pipeline/art_styles.py` 内置 8 套千幕原创画风（手绘、水墨、赛璐璐、布偶微缩、3D 潮玩、绘本、纸艺拼贴、胶片摄影），含媒介、色板、材质与光影、通用提示词模板、动态建议、负面提示词和本机 Pillow 生成的色板预览图；可按媒介/标签/关键词筛选、套用到当前作品分镜与出图提示词（写入 `still_prompt_extra` 和 `画风预设.md`）、保存自定义画风。接口 `/api/art-styles`、`/api/projects/{pid}/art-style`。
 - 逐场逐集镜头路线：`POST /api/projects/{pid}/units/routes` 为每一场/每一集/每一页按镜头自动分配画面路线并写入 `unit_routes`，编剧台可查看。
 - 界面微交互：`@number-flow/vue` 数字滚动（报价、进度、磁盘）、SpinKit 风格纯 CSS 加载动画、按钮/卡片/通知的克制反馈；TDesign Message 通知、`@tanstack/vue-table` 列表、`embla-carousel-vue` 分镜缩略图横向预览、`@floating-ui/vue` 提示浮层。
@@ -223,6 +223,10 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 「装进本机剪映」才会写入剪映草稿库。写入前检查剪映是否在运行，运行中就拒绝并提示先退出。草稿名会校验，避免写到草稿库以外。同名旧草稿先备份到作品导出目录，失败时回滚。剪映未安装、版本打不开草稿或依赖没有装上时，页面给出说明，原来的成片导出不受影响。
 
 依赖：`pip install -r requirements-jianying.txt`。`start.bat` 会尝试安装；装不上时仍可启动，只是不能导出剪映草稿。
+
+## 冒烟测试
+
+`python scripts/smoke_test.py` 会对着正在运行的本机服务走一遍关键真实接口：登录与默认密码字段、本机服务状态、模型/能力列表、代码动画四套引擎目录、创建临时作品与确认门禁、代码动画草稿真实出片、加入/移出成片、配音音色语种字段，最后把临时作品移入回收站并彻底删除；加 `--with-ace` 会额外生成一段 10 秒 ACE-Step 配乐。测试不修改已有作品，也不读取密钥。
 
 ## 迁移
 

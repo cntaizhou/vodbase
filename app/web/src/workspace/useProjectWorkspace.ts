@@ -872,6 +872,25 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     });
   }
 
+  async function attachCodeAnim(engine: string, enabled: boolean) {
+    busy.value = true;
+    error.value = "";
+    try {
+      const result = await api(`/api/projects/${projectId.value}/code-animation/attach`, {
+        method: "POST",
+        body: JSON.stringify({ engine, enabled }),
+      });
+      await load(true);
+      await loadWorkspace("timeline");
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "代码动画没有加入成片";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function planUnitRoutes() {
     return api(`/api/projects/${projectId.value}/units/routes`, { method: "POST" });
   }
@@ -1056,6 +1075,7 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     applyArtStyle,
     saveCodeAnim,
     runCodeAnim,
+    attachCodeAnim,
     planUnitRoutes,
     saveAdBrand,
     exportAdVersions,

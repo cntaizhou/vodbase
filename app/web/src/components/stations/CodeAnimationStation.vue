@@ -69,6 +69,11 @@
       <div v-if="videoUrl(engine)" style="margin-top: 10px">
         <div class="muted">{{ t("codeAnim.videoPreview") }}</div>
         <video :src="videoUrl(engine)" controls preload="metadata" style="max-width: 460px; width: 100%; border-radius: 12px; background: #111"></video>
+        <div class="row" style="margin-top: 8px; align-items: center">
+          <t-button theme="default" variant="outline" type="button" :disabled="busyEngine === engine.id || ws.busy.value" @click="attach(engine)">{{ engine.film_attached ? t("codeAnim.filmRemove") : t("codeAnim.filmAttach") }}</t-button>
+          <span class="status-pill" :class="engine.film_attached ? 'ok' : ''">{{ engine.film_attached ? t("codeAnim.filmAttached") : t("codeAnim.filmNotAttached") }}</span>
+          <span v-if="attachNotes[engine.id]" class="muted">{{ attachNotes[engine.id] }}</span>
+        </div>
       </div>
     </section>
   </div>
@@ -95,6 +100,7 @@ type Engine = {
   precheck: { ready: boolean; checks: Check[]; hint: string };
   saved?: Record<string, any>;
   output?: { file?: string; mode?: string; seconds?: number; note?: string; engine_impl?: string };
+  film_attached?: boolean;
 };
 type RunResult = { status: string; note: string; missing?: string[]; file?: string; seconds?: number; pipeline?: { step: string; status: string; note: string }[]; output?: { file?: string; note?: string } };
 
@@ -105,6 +111,7 @@ const pipeline = ref<string[]>([t("codeAnim.frameCheck"), t("codeAnim.headless")
 const drafts = reactive<Record<string, Record<string, any>>>({});
 const shotByEngine = reactive<Record<string, string>>({});
 const notes = reactive<Record<string, string>>({});
+const attachNotes = reactive<Record<string, string>>({});
 const results = reactive<Record<string, RunResult>>({});
 const busyEngine = ref("");
 const currentEngine = computed(() => String(ws.payload.value.code_animation ? Object.keys(ws.payload.value.code_animation)[0] || "" : ""));
@@ -164,6 +171,21 @@ async function save(engine: Engine) {
     await ws.loadWorkspace("code");
   } catch (err) {
     notes[engine.id] = err instanceof Error ? err.message : t("codeAnim.saveFailed");
+  } finally {
+    busyEngine.value = "";
+  }
+}
+
+async function attach(engine: Engine) {
+  busyEngine.value = engine.id;
+  attachNotes[engine.id] = "";
+  try {
+    const res = (await ws.attachCodeAnim(engine.id, !engine.film_attached)) as { note?: string };
+    const fresh = await api<any>(`/api/projects/${ws.projectId.value}/code-animation`);
+    engines.value = fresh.engines || engines.value;
+    attachNotes[engine.id] = res.note || "";
+  } catch (err) {
+    attachNotes[engine.id] = err instanceof Error ? err.message : t("error.requestFailed");
   } finally {
     busyEngine.value = "";
   }

@@ -10,6 +10,9 @@
             <div v-for="shot in draft" :key="'p-' + shot.id" class="clip" :style="{ flexGrow: Number(shot.duration) || 1 }">
               {{ shot.id }} · {{ t("tl.secShort", { n: shot.duration }) }}
             </div>
+            <div v-for="item in codeFilm" :key="'cf-' + item.engine" class="clip" :style="{ flexGrow: Number(item.seconds) || 1, background: '#1f4d3a', color: '#f4f1ea' }">
+              {{ t("tl.codeFilmClip", { name: item.name || item.engine, n: item.seconds || 0 }) }}
+            </div>
           </div>
         </div>
         <div class="track">
@@ -57,6 +60,21 @@
         <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.removeSilence()">{{ t("tl.desilence") }}</t-button>
         <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.normalizeLoudness()">{{ t("tl.loudness") }}</t-button>
       </div>
+    </section>
+    <section class="card" v-if="codeOutputs.length">
+      <h2>{{ t("tl.codeFilmTitle") }}</h2>
+      <p class="muted">{{ t("tl.codeFilmHint") }}</p>
+      <div v-for="item in codeOutputs" :key="'co-' + item.engine" class="list-row">
+        <div class="list-row-main">
+          <strong>{{ item.name }}</strong>
+          <span class="muted"> · {{ item.mode === "final" ? t("tl.codeFilmModeFinal") : t("tl.codeFilmModeDraft") }} · {{ t("tl.secShort", { n: item.seconds }) }} · {{ item.file }}</span>
+        </div>
+        <div class="row" style="flex-wrap: nowrap; gap: 8px">
+          <span class="status-pill" :class="item.attached ? 'ok' : ''">{{ item.attached ? t("tl.codeFilmIn") : t("tl.codeFilmOut") }}</span>
+          <t-button theme="default" variant="outline" size="small" type="button" :disabled="codeBusy || ws.busy.value" @click="toggleCode(item)">{{ item.attached ? t("tl.codeFilmRemove") : t("tl.codeFilmAdd") }}</t-button>
+        </div>
+      </div>
+      <p v-if="codeNote" class="muted">{{ codeNote }}</p>
     </section>
     <section class="card">
       <h2>{{ t("tl.audioTitle") }}</h2>
@@ -180,6 +198,42 @@ const reelcueBusy = ref(false);
 const reelcueNote = ref("");
 const reelcueStats = ref("");
 const audioNote = ref("");
+const codeBusy = ref(false);
+const codeNote = ref("");
+const CODE_ENGINE_LABELS: Record<string, string> = {
+  "motion-canvas": "Motion Canvas 代码动画",
+  threejs: "Three.js 三维代码动画",
+  manim: "Manim 数学科普动画",
+  "wgpu-shaders": "WebGPU 着色器程序化视觉",
+};
+const codeFilm = computed<any[]>(() => ((ws.payload.value.code_animation_film || []) as any[]));
+const codeOutputs = computed(() => {
+  const outputs = ((ws.payload.value as any).code_animation_outputs || {}) as Record<string, any>;
+  const attached = new Set(codeFilm.value.map((item) => String(item.engine)));
+  return Object.entries(outputs)
+    .map(([engine, out]) => ({
+      engine,
+      name: CODE_ENGINE_LABELS[engine] || engine,
+      mode: String(out?.mode || "draft"),
+      seconds: Number(out?.seconds || 0),
+      file: String(out?.file || ""),
+      attached: attached.has(engine),
+    }))
+    .filter((item) => item.file || item.attached);
+});
+
+async function toggleCode(item: { engine: string; attached: boolean }) {
+  codeBusy.value = true;
+  codeNote.value = "";
+  try {
+    const res = (await ws.attachCodeAnim(item.engine, !item.attached)) as { note?: string };
+    codeNote.value = res.note || "";
+  } catch (err) {
+    codeNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    codeBusy.value = false;
+  }
+}
 const filmVersion = ref("");
 watch(
   () => ws.payload.value.film_version,

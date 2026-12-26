@@ -19,6 +19,9 @@ from app.paths import BACKUPS, CONFIG, DATA, OUTPUTS, PROJECTS, ROOT, RUNTIME, W
 INCLUDE_DIRS = ("projects", "data", "watermarks", "library", "templates", "presets", "trash")
 INCLUDE_FILES = ("config/settings.local.json",)
 SENSITIVE_FILES = ("config/models.local.json", "config/agent.local.json")
+# 快速备份跳过的中间产物目录（分镜逐镜中间文件、历史版本、逐帧渲染缓存），保留成片、剧本、数据库、配音、资产和设置
+QUICK_SKIP_PARTS = {"shots", "versions", "frames", "_segments", "_media"}
+BACKUP_REQUIRED = ("backup-manifest.json", "data/qianmu.sqlite")
 
 
 def _ensure() -> None:
@@ -123,27 +126,34 @@ def start_service() -> dict[str, Any]:
     return {"started": True, "note": "已重新启动本机服务。"}
 
 
-def _add_path(archive: zipfile.ZipFile, path: Path) -> None:
+def _add_path(archive: zipfile.ZipFile, path: Path, skip_parts: set[str] | None = None) -> None:
     if path.is_file():
         archive.write(path, str(path.relative_to(ROOT)).replace("\\", "/"))
         return
     if not path.is_dir():
         return
+    skip = skip_parts or set()
     for item in sorted(path.rglob("*")):
         if not item.is_file():
             continue
-        rel = str(item.relative_to(ROOT)).replace("\\", "/")
+        rel_path = item.relative_to(ROOT)
+        if skip and any(part in skip for part in rel_path.parts):
+            continue
+        rel = str(rel_path).replace("\\", "/")
         if any(rel == sensitive or rel.endswith("/" + sensitive) for sensitive in SENSITIVE_FILES):
             continue
         archive.write(item, rel)
 
 
-def create_backup(note: str = "", restart: bool = True, delay: float = 0.0, pre: str = "") -> dict[str, Any]:
+def create_backup(note: str = "", restart: bool = True, delay: float = 0.0, pre: str = "", mode: str = "full") -> dict[str, Any]:
     _ensure()
+    mode = "quick" if str(mode or "").strip().lower() == "quick" else "full"
     if delay > 0:
         # 由接口调用时用独立进程延迟执行，避免关闭当前服务时中断请求。
-        _spawn_helper("create", extra=["--note", note, "--delay", str(delay), "--restart"] if restart else ["--note", note, "--delay", str(delay)])
-        return {"scheduled": True, "note": "已开始一键备份：先关闭本机服务，再打包，完成后自动重启。"}
+        extra = ["--note", note, "--mode", mode, "--delay", str(delay)] + (["--restart"] if restart else [])
+        _spawn_helper("create", extra=extra)
+        label = "快速备份（不含分镜中间文件和历史版本）" if mode == "quick" else "一键完整备份"
+        return {"scheduled": True, "mode": mode, "note": f"已开始{label}：先关闭本机服务，再打包，完成后自动重启。"}
     if pre == "1":
         return _create_now(note=note, restart=False, kind="pre-restore", stop=False)
     was_running = service_running()
@@ -160,17 +170,20 @@ def _create_now(
     kind: str = "backup",
     stop: bool = True,
     stop_info: dict[str, Any] | None = None,
+    mode: str = "full",
 ) -> dict[str, Any]:
     _ensure()
+    mode = "quick" if str(mode or "").strip().lower() == "quick" else "full"
+    skip_parts = QUICK_SKIP_PARTS if mode == "quick" and kind != "pre-restore" else None
     was_running = False
     if stop:
         was_running = service_running()
         stop_info = stop_service() if was_running else {"stopped": False}
     stamp = now().replace("-", "").replace(":", "").replace(" ", "-")
-    name = f"{'qianmu-prerestore' if kind == 'pre-restore' else 'qianmu-backup'}-{stamp}.zip"
+    prefix = "qianmu-prerestore" if kind == "pre-restore" else ("qianmu-quick" if mode == "quick" else "qianmu-backup")
+    name = f"{prefix}-{stamp}.zip"
     target = BACKUPS / name
     counter = 1
-    prefix = "qianmu-prerestore" if kind == "pre-restore" else "qianmu-backup"
     while target.exists():
         name = f"{prefix}-{stamp}-{counter}.zip"
         target = BACKUPS / name
@@ -182,7 +195,7 @@ def _create_now(
             path = ROOT / folder_name
             if path.exists():
                 before = len(archive.namelist())
-                _add_path(archive, path)
+                _add_path(archive, path, skip_parts=skip_parts)
                 if len(archive.namelist()) > before:
                     included.append(folder_name)
         for rel in INCLUDE_FILES:
@@ -196,11 +209,14 @@ def _create_now(
         manifest = {
             "format": 1,
             "kind": kind,
+            "mode": mode,
             "created_at": now(),
             "note": note,
             "included": included,
             "skipped_sensitive": skipped_sensitive,
+            "skipped_parts": sorted(skip_parts) if skip_parts else [],
             "excluded_note": "密钥文件不读取、不打包；恢复时也不会覆盖现有密钥文件。",
+            "quick_note": "快速备份不含分镜中间文件（shots）、历史版本（versions）和逐帧渲染缓存；完整备份请选「完整备份」。" if mode == "quick" and kind != "pre-restore" else "",
         }
         archive.writestr("backup-manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     result: dict[str, Any] = {
@@ -211,7 +227,12 @@ def _create_now(
         "included": included,
         "skipped_sensitive": skipped_sensitive,
         "stop": stop_info or {"stopped": False},
-        "note": "备份包括作品、数据库（千幕 data/qianmu.sqlite 与 Casdoor data/casdoor.db）和业务数据、水印、库文件、模板和预设、非密钥设置。密钥文件没有读取或写入。",
+        "mode": mode,
+        "note": (
+            "快速备份已包含作品成片与稿件、数据库（千幕 data/qianmu.sqlite 与 Casdoor data/casdoor.db）、水印、库文件、模板和预设、非密钥设置；不含分镜中间文件 shots 与历史版本 versions。密钥文件没有读取或写入。"
+            if mode == "quick" and kind != "pre-restore"
+            else "备份包括作品、数据库（千幕 data/qianmu.sqlite 与 Casdoor data/casdoor.db）和业务数据、水印、库文件、模板和预设、非密钥设置。密钥文件没有读取或写入。"
+        ),
     }
     if stop and was_running and restart:
         result["restart"] = start_service()
@@ -253,10 +274,55 @@ def list_backups() -> list[dict[str, Any]]:
                 "created_at": manifest.get("created_at") or "",
                 "note": manifest.get("note") or "",
                 "kind": manifest.get("kind") or "backup",
+                "mode": manifest.get("mode") or "full",
                 "included": manifest.get("included") or [],
             }
         )
     return result
+
+
+def verify_backup(name: str) -> dict[str, Any]:
+    """验证备份包：检查 zip CRC、清单、必需文件和条目可读，不覆盖任何现有文件。"""
+    target = _resolve_backup(name)
+    errors: list[str] = []
+    manifest: dict[str, Any] = {}
+    total_bytes = 0
+    entries = 0
+    with zipfile.ZipFile(target) as archive:
+        names = archive.namelist()
+        entries = len([item for item in names if not item.endswith("/")])
+        if "backup-manifest.json" in names:
+            try:
+                manifest = json.loads(archive.read("backup-manifest.json").decode("utf-8"))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"清单读不出来：{exc}")
+        for required in BACKUP_REQUIRED:
+            if required not in names:
+                errors.append(f"缺少 {required}")
+        bad = ""
+        try:
+            bad = archive.testzip() or ""
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"压缩包校验失败：{str(exc)[:120]}")
+        if bad:
+            errors.append(f"压缩包内文件损坏：{bad}")
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            total_bytes += info.file_size
+    ok = not errors
+    return {
+        "ok": ok,
+        "name": target.name,
+        "bytes": target.stat().st_size,
+        "entries": entries,
+        "uncompressed_bytes": total_bytes,
+        "mode": manifest.get("mode") or "full",
+        "kind": manifest.get("kind") or "backup",
+        "created_at": manifest.get("created_at") or "",
+        "errors": errors,
+        "note": "备份包已通过完整性校验（不是恢复，不会覆盖现有文件）；可以正常用于恢复。" if ok else "备份包校验没有通过：" + "；".join(errors),
+    }
 
 
 def _resolve_backup(name: str) -> Path:
@@ -327,10 +393,10 @@ def restore_backup(name: str, restart: bool = True, delay: float = 0.0) -> dict[
     return result
 
 
-def _helper_create(note: str, restart: bool) -> dict[str, Any]:
+def _helper_create(note: str, restart: bool, mode: str = "full") -> dict[str, Any]:
     was_running = service_running()
     stop_info = stop_service() if was_running else {"stopped": False}
-    result = _create_now(note=note, restart=False, kind="backup", stop=False, stop_info=stop_info)
+    result = _create_now(note=note, restart=False, kind="backup", stop=False, stop_info=stop_info, mode=mode)
     if was_running and restart:
         result["restart"] = start_service()
     return result
@@ -350,8 +416,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd")
     create = sub.add_parser("create")
     create.add_argument("--note", default="")
+    create.add_argument("--mode", choices=["full", "quick"], default="full")
     create.add_argument("--restart", action="store_true")
     create.add_argument("--delay", type=float, default=0.0)
+    verify = sub.add_parser("verify")
+    verify.add_argument("name")
     restore = sub.add_parser("restore")
     restore.add_argument("name")
     restore.add_argument("--restart", action="store_true")
@@ -363,7 +432,9 @@ def main(argv: list[str] | None = None) -> int:
         time.sleep(args.delay)
     try:
         if args.cmd == "create":
-            result = create_backup(note=args.note, restart=args.restart) if args.delay <= 0 else _helper_create(args.note, args.restart)
+            result = create_backup(note=args.note, restart=args.restart, mode=args.mode) if args.delay <= 0 else _helper_create(args.note, args.restart, args.mode)
+        elif args.cmd == "verify":
+            result = verify_backup(args.name)
         elif args.cmd == "restore":
             result = restore_backup(args.name, restart=args.restart, delay=0.0)
         elif args.cmd == "stop":

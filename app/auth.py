@@ -254,6 +254,17 @@ def sync_with_casdoor() -> dict[str, Any]:
         return {"ok": False, "note": f"Casdoor 同步失败：{str(exc)[:180]}"}
 
 
+def using_default_password() -> bool:
+    """首个管理员是否仍在使用初始密码（用于界面提醒尽快改密码）。"""
+    init_auth()
+    conn = connect()
+    row = conn.execute("SELECT * FROM accounts WHERE id = 'local'").fetchone()
+    conn.close()
+    if not row:
+        return False
+    return verify_password("qianmu123", str(row["password_hash"]))
+
+
 def create_first_admin(username: str, password: str) -> dict[str, Any]:
     if accounts_exist():
         raise ValueError("已经有管理员账号，请直接登录")

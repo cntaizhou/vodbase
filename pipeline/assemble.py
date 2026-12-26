@@ -221,6 +221,33 @@ def concat_wavs(parts: list[Path], dest: Path) -> None:
     )
 
 
+def pad_audio_to(src: Path, dest: Path, seconds: float, sample_rate: int = 32000) -> None:
+    """把旁白音频用静音补到指定时长（给附加的代码动画片段留出尾部），不截断原有人声。"""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    target = max(0.2, float(seconds))
+    subprocess.run(
+        [
+            _ffmpeg(),
+            "-y",
+            "-i",
+            str(src),
+            "-af",
+            f"apad=whole_dur={target:.3f}",
+            "-t",
+            f"{target:.3f}",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            str(dest),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
 def mux_voice(video: Path, audio: Path, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if skill_script("audio.py"):

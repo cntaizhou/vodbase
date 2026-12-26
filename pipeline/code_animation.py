@@ -623,10 +623,75 @@ def run_skeleton(pid: str, engine_id: str, mode: str = "draft") -> dict[str, Any
     }
 
 
+def attach_to_film(pid: str, engine_id: str, enabled: bool = True) -> dict[str, Any]:
+    """把某引擎已渲染出的代码动画加入/移出成片（挂在分镜之后，需到剪辑时间线台重新粗剪并确认成片）。"""
+    spec = ENGINE_MAP.get(engine_id)
+    if not spec:
+        raise RuntimeError("没有这个代码动画引擎")
+    row = proj._payload(pid)
+    payload = row["payload"]
+    folder = proj._dir(pid)
+    existing = [dict(item) for item in (payload.get("code_animation_film") or []) if isinstance(item, dict)]
+    items = [item for item in existing if str(item.get("engine")) != engine_id]
+    if enabled:
+        out = (payload.get("code_animation_outputs") or {}).get(engine_id) or {}
+        rel = str(out.get("file") or "").replace("\\", "/")
+        target = (folder / rel).resolve() if rel else None
+        if not rel or target is None or folder.resolve() not in target.parents or not target.is_file() or target.stat().st_size < 1000:
+            raise RuntimeError("这个引擎还没有生成可用的代码动画视频，先渲染草稿或成片再加入成片。")
+        items.append(
+            {
+                "engine": engine_id,
+                "name": spec["name"],
+                "file": rel,
+                "mode": str(out.get("mode") or "draft"),
+                "seconds": out.get("seconds") or 0,
+                "width": out.get("width") or 0,
+                "height": out.get("height") or 0,
+                "fps": out.get("fps") or 0,
+                "attached_at": now(),
+            }
+        )
+    changed = items != existing
+    if changed:
+        payload["code_animation_film"] = items
+        had_film = bool(payload.get("film_file")) or (folder / "final.mp4").is_file()
+        payload["film_confirmed"] = False
+        if had_film:
+            payload["needs_recut"] = True
+            payload["film_modified_note"] = (
+                f"代码动画片段已{'加入' if enabled else '移出'}成片，请到剪辑时间线台点「重新粗剪」并按提示重新确认成片。"
+            )
+        log_op(project_id=pid, action="代码动画加入成片" if enabled else "代码动画移出成片", reason=f"{spec['name']}：{len(items)} 个片段", target="剪辑时间线台")
+        try:
+            from pipeline.workspace import _append_schedule
+
+            _append_schedule(pid, "代码动画加入成片" if enabled else "代码动画移出成片", spec["name"], "剪辑时间线台")
+        except Exception:  # noqa: BLE001
+            pass
+    saved = proj._persist(row, payload, row.get("step") or "generate", row.get("status") or "")
+    return {
+        "engine": engine_id,
+        "attached": bool(enabled),
+        "film": items,
+        "film_confirmed": bool(saved.get("payload", {}).get("film_confirmed")),
+        "needs_recut": bool(saved.get("payload", {}).get("needs_recut")),
+        "note": (
+            "已加入成片：到剪辑时间线台重新粗剪后确认成片；代码动画片段排在分镜之后。"
+            if enabled
+            else "已移出成片：到剪辑时间线台重新粗剪后确认成片。"
+        )
+        if changed
+        else "成片里的代码动画片段没有变化。",
+    }
+
+
 def workspace_payload(pid: str) -> dict[str, Any]:
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
     kind = str(view.get("kind") or "promo")
+    attached_list = [item for item in (payload.get("code_animation_film") or []) if isinstance(item, dict)]
+    attached_ids = {str(item.get("engine")) for item in attached_list}
     engines = []
     for spec in catalog():
         row = dict(spec)
@@ -634,10 +699,12 @@ def workspace_payload(pid: str) -> dict[str, Any]:
         row["precheck"] = precheck(spec["id"])
         row["saved"] = (payload.get("code_animation") or {}).get(spec["id"])
         row["output"] = (payload.get("code_animation_outputs") or {}).get(spec["id"])
+        row["film_attached"] = spec["id"] in attached_ids
         engines.append(row)
     return {
         "project_kind": kind,
         "engines": engines,
+        "film": attached_list,
         "shared_pipeline": ["草稿抽帧检查", "无头渲染", "ffmpeg 导出 MP4"],
-        "note": "代码动画引擎可单独使用，也可与编剧、分镜、资产、导出等工序组合。只借鉴功能和流程，不硬拷外部源码。",
+        "note": "代码动画引擎可单独使用，也可与编剧、分镜、资产、导出等工序组合；渲染出的片段可加入成片，排在分镜之后，到剪辑时间线台重新粗剪并确认。只借鉴功能和流程，不硬拷外部源码。",
     }

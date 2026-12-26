@@ -285,6 +285,12 @@ class SettingsIn(BaseModel):
 
 class BackupIn(BaseModel):
     note: str = ""
+    mode: str = "full"
+
+
+class CodeAnimAttachIn(BaseModel):
+    engine: str = ""
+    enabled: bool = True
 
 
 class PostizConfigIn(BaseModel):
@@ -704,7 +710,13 @@ def auth_me(request: Request) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         casdoor_sso = False
     if account:
-        return {"authenticated": True, "setup": auth.accounts_exist(), "casdoor_sso": casdoor_sso, "account": _account_payload(account)}
+        return {
+            "authenticated": True,
+            "setup": auth.accounts_exist(),
+            "casdoor_sso": casdoor_sso,
+            "password_is_default": auth.using_default_password() if account.get("role") == "admin" else False,
+            "account": _account_payload(account),
+        }
     return {"authenticated": False, "setup": auth.accounts_exist(), "casdoor_sso": casdoor_sso, "account": None}
 
 
@@ -1158,7 +1170,56 @@ def backups_create(body: BackupIn, request: Request) -> dict[str, Any]:
     _require_admin(request)
     from pipeline import backup as backup_lib
 
-    return backup_lib.create_backup(note=body.note, restart=True, delay=1.5)
+    return backup_lib.create_backup(note=body.note, restart=True, delay=1.5, mode=body.mode)
+
+
+@app.post("/api/backups/{name}/verify")
+def backups_verify(name: str, request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from pipeline import backup as backup_lib
+
+    try:
+        return backup_lib.verify_backup(name)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "备份校验没有通过。")) from exc
+
+
+@app.get("/api/services/status")
+def services_status(request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from pipeline import services
+
+    return {"items": services.status_all()}
+
+
+@app.post("/api/services/{service_id}/start")
+def services_start(service_id: str, request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from pipeline import services
+
+    try:
+        return services.start_service(service_id)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "本机服务没有启动。")) from exc
+
+
+@app.get("/api/maintenance/cache")
+def maintenance_cache(request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from pipeline import maintenance
+
+    return maintenance.cache_status()
+
+
+@app.post("/api/maintenance/cleanup")
+def maintenance_cleanup(request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from pipeline import maintenance
+
+    try:
+        return maintenance.cleanup_cache()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "缓存没有清理完成。")) from exc
 
 
 @app.post("/api/backups/{name}/restore")
@@ -1535,6 +1596,15 @@ def project_platform_exports(pid: str, body: PlatformIn) -> dict[str, Any]:
         raise HTTPException(400, user_message(exc, "多平台规格没有导出。")) from exc
 
 
+def _services_quick() -> list[dict[str, Any]]:
+    try:
+        from pipeline import services
+
+        return services.status_all()
+    except Exception:  # noqa: BLE001
+        return []
+
+
 @app.get("/api/status")
 def system_status() -> dict[str, Any]:
     from app.disk import disk_status
@@ -1571,6 +1641,7 @@ def system_status() -> dict[str, Any]:
         "gpu_in_use": gpu_in_use,
         "gpu_detail": gpu_detail,
         "phase": "主工作台与分工作台",
+        "services": _services_quick(),
         **model_stats,
     }
 
@@ -1996,6 +2067,16 @@ def project_code_animation_spec(pid: str, body: CodeAnimIn) -> dict[str, Any]:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, user_message(exc, "代码动画方案没有保存。")) from exc
+
+
+@app.post("/api/projects/{pid}/code-animation/attach")
+def project_code_animation_attach(pid: str, body: CodeAnimAttachIn) -> dict[str, Any]:
+    try:
+        return code_lib.attach_to_film(pid, body.engine, body.enabled)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "代码动画没有加入成片。")) from exc
 
 
 @app.post("/api/projects/{pid}/code-animation/run")

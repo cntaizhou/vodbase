@@ -175,6 +175,32 @@ def main() -> int:
         and "start_frame" in read("app/web/scripts/code_anim_render.mjs"),
     )
     check(
+        "备份快速模式与完整性校验",
+        "QUICK_SKIP_PARTS" in read("pipeline/backup.py")
+        and "def verify_backup" in read("pipeline/backup.py")
+        and "backups_verify" in server_src
+        and "backupMode" in read("app/web/src/views/SettingsView.vue"),
+    )
+    check(
+        "本机服务状态、缓存清理与冒烟测试",
+        (ROOT / "pipeline" / "services.py").is_file()
+        and (ROOT / "pipeline" / "maintenance.py").is_file()
+        and "/api/services/status" in server_src
+        and "/api/maintenance/cleanup" in server_src
+        and (ROOT / "scripts" / "smoke_test.py").is_file()
+        and "password_is_default" in server_src
+        and "defaultPwdTitle" in read("app/web/src/views/SettingsView.vue"),
+    )
+    check(
+        "代码动画片段加入时间线与成片",
+        "def attach_to_film" in read("pipeline/code_animation.py")
+        and "_attached_code_animation_clips" in read("pipeline/project.py")
+        and "pad_audio_to" in read("pipeline/assemble.py")
+        and "/code-animation/attach" in server_src
+        and "codeFilmTitle" in read("app/web/src/components/stations/TimelineStation.vue")
+        and "filmAttach" in read("app/web/src/components/stations/CodeAnimationStation.vue"),
+    )
+    check(
         "配音参考音色语种标注与自动匹配",
         "detect_language" in read("pipeline/voice.py")
         and "find_voice(voice_name, lang=lang)" in read("pipeline/voice.py")
