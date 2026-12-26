@@ -92,6 +92,7 @@ export type WorkspaceView = {
     finished_at: string;
   }[];
   three_showcase?: { subtype?: string; frames?: string[]; engine?: string; note?: string; updated_at?: string };
+  model_showcase?: { frames?: string[]; engine?: string; model?: string; views?: string[]; note?: string; updated_at?: string };
   audio_assets?: { items: { kind: string; name: string; folder: string; file: string; seconds: number; url: string }[]; sfx: { file: string; start: number }[] };
   confirm: Record<string, boolean>;
   qc_locked: boolean;
@@ -747,6 +748,22 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     }
   }
 
+  async function renderModelShowcase() {
+    busy.value = true;
+    error.value = "";
+    try {
+      const result = await api(`/api/projects/${projectId.value}/model-showcase`, { method: "POST" });
+      await load(true);
+      await loadWorkspace("character");
+      return result;
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : "产品展示图没有渲染完成";
+      throw err;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function compressModel() {
     busy.value = true;
     error.value = "";
@@ -1025,6 +1042,7 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     uploadShotLive,
     generateShotVideo,
     compressModel,
+    renderModelShowcase,
     generateBgm,
     exportPromoSpecs,
     composeComicPages,

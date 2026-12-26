@@ -43,7 +43,8 @@
       </div>
       <div class="row" style="margin-top: 10px">
         <t-button theme="default" variant="outline" type="button" :disabled="busyEngine === engine.id" @click="save(engine)">{{ t("codeAnim.saveSpec") }}</t-button>
-        <t-button theme="primary" variant="base" type="button" :disabled="busyEngine === engine.id" @click="run(engine)">{{ t("codeAnim.runSkeleton") }}</t-button>
+        <t-button theme="primary" variant="base" type="button" :disabled="busyEngine === engine.id" @click="run(engine, 'draft')">{{ t("codeAnim.runSkeleton") }}</t-button>
+        <t-button theme="default" variant="outline" type="button" :disabled="busyEngine === engine.id" @click="run(engine, 'final')">{{ t("codeAnim.runFinal") }}</t-button>
         <label class="row" style="margin: 0">
           <span class="muted">{{ t("codeAnim.shotOptional") }}</span>
           <t-input v-model="shotByEngine[engine.id]" :placeholder="t('codeAnim.shotPh')" style="width: 110px" />
@@ -62,6 +63,13 @@
           </div>
         </details>
       </template>
+      <template v-else-if="engine.output?.file">
+        <p class="muted">{{ t("codeAnim.result") }}: {{ engine.output.note }}</p>
+      </template>
+      <div v-if="videoUrl(engine)" style="margin-top: 10px">
+        <div class="muted">{{ t("codeAnim.videoPreview") }}</div>
+        <video :src="videoUrl(engine)" controls preload="metadata" style="max-width: 460px; width: 100%; border-radius: 12px; background: #111"></video>
+      </div>
     </section>
   </div>
 </template>
@@ -86,8 +94,9 @@ type Engine = {
   params: Record<string, ParamMeta>;
   precheck: { ready: boolean; checks: Check[]; hint: string };
   saved?: Record<string, any>;
+  output?: { file?: string; mode?: string; seconds?: number; note?: string; engine_impl?: string };
 };
-type RunResult = { status: string; note: string; missing?: string[]; pipeline?: { step: string; status: string; note: string }[] };
+type RunResult = { status: string; note: string; missing?: string[]; file?: string; seconds?: number; pipeline?: { step: string; status: string; note: string }[]; output?: { file?: string; note?: string } };
 
 const ws = useWorkspace();
 const engines = ref<Engine[]>([]);
@@ -124,6 +133,17 @@ function res(engineId: string): RunResult {
   return results[engineId] || { status: "", note: "" };
 }
 
+function videoUrl(engine: Engine) {
+  const list = engines.value.find((item) => item.id === engine.id);
+  const rel = res(engine.id).file || res(engine.id).output?.file || list?.output?.file || engine.output?.file || "";
+  if (!rel) return "";
+  const project = ws.project.value as (Record<string, any> | null);
+  const account = String(project?.account || "local");
+  const pid = String(project?.id || ws.projectId.value);
+  const stamp = String(project?.updated_at || "").replace(/[ :]/g, "");
+  return `/media/projects/${account}/${pid}/${rel}?t=${stamp}`;
+}
+
 function getVal(engineId: string, key: string) {
   return drafts[engineId]?.[key] ?? "";
 }
@@ -149,12 +169,16 @@ async function save(engine: Engine) {
   }
 }
 
-async function run(engine: Engine) {
+async function run(engine: Engine, mode: "draft" | "final" = "draft") {
   busyEngine.value = engine.id;
-  notes[engine.id] = "";
+  notes[engine.id] = mode === "final" ? t("codeAnim.runningFinal") : t("codeAnim.running");
   try {
     await ws.saveCodeAnim(engine.id, drafts[engine.id], shotByEngine[engine.id] || "");
-    results[engine.id] = (await ws.runCodeAnim(engine.id)) as RunResult;
+    results[engine.id] = (await ws.runCodeAnim(engine.id, mode)) as RunResult;
+    const fresh = await api<any>(`/api/projects/${ws.projectId.value}/code-animation`);
+    engines.value = fresh.engines || engines.value;
+    notes[engine.id] = "";
+    await ws.load(true);
   } catch (err) {
     notes[engine.id] = err instanceof Error ? err.message : t("codeAnim.runFailed");
   } finally {

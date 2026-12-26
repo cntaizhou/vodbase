@@ -1,6 +1,6 @@
 # 千幕开发需求：AI 文化产业系统平台
 
-> **当前状态摘要（2026-12-26 22:10 同步）**：第一期至第四期、主/分工作台 W0–W14、Postiz 海外发布、TDesign 统一界面、模型广场、Casdoor v4.38.0 账号服务（登录/账号/角色/权限、OAuth2 单点登录、设置页页内后台）、ACE-Step 1.5 原模型配乐、Cinetic 文字动效、Lemo-Opuscar 风格化、AI 生视频（联通/火山/Vidu）、宣发预告片/切片与多规格导出、model-viewer / three-vrm / glTF-Transform、pyopenjtalk 日文配音前端、局域网访问开关均已落地；本地版不做 GitHub / 微信等第三方登录。**仍保留**：公网访问（端口映射或隧道）、Unique3D 本机生成、MuseTalk、manga-image-translator 原项目、TT_AutoManga 原项目、OpenCreator/ReelCue 原项目、Cinetic/Lemo 上游完整渲染器、已有 3D 资产单独 Blender 展示渲染。当前进度以 `README.md`、`logs/开发日志.md` 和 `vodbase-开发需求.md` 为准。
+> **当前状态摘要（2026-12-26 22:10 同步）**：第一期至第四期、主/分工作台 W0–W14、Postiz 海外发布、TDesign 统一界面、模型广场、Casdoor v4.38.0 账号服务（登录/账号/角色/权限、OAuth2 单点登录、设置页页内后台）、ACE-Step 1.5 原模型配乐、Cinetic 文字动效、Lemo-Opuscar 风格化、AI 生视频（联通/火山/Vidu）、宣发预告片/切片与多规格导出、model-viewer / three-vrm / glTF-Transform、pyopenjtalk 日文配音前端、局域网访问开关均已落地；本地版不做 GitHub / 微信等第三方登录。**仍保留**：公网访问（端口映射或隧道）、Unique3D 本机生成、MuseTalk、manga-image-translator 原项目、TT_AutoManga 原项目、OpenCreator/ReelCue 原项目、Cinetic/Lemo 上游完整渲染器、已有 3D 资产单独 Blender 展示渲染（2026-12-26 已补）。当前进度以 `README.md`、`logs/开发日志.md` 和 `vodbase-开发需求.md` 为准。
 
 同一条规则只在一处写全，其他地方只指向那一处。用户已于 2026-12-23 宣布开始开发；截至 2026-12-26，第一期至第四期、主/分工作台与完整范围大部分已完成。用户正式开始开发后，按第十一部分分期推进，每期验证试跑通过后再进入下一期，直到本文写明的完整范围做完。开发过程中不再逐步向用户确认。
 
@@ -508,7 +508,7 @@ Qwen3-TTS 和 MeloTTS 不克隆、不接入。短名单和后补再试的仓库�
 | creative-director-skill | 广告洞察和概念 | 试通后辅助 | 宣传广告策划 | 技能副本已放入 `skills/creative-director`（保留署名）；未接入自动流程 |
 | logo-design-skill | 品牌标识 | 试通后辅助 | 资产库、海报排字 | 技能副本已放入 `skills/logo-design`；未带入真实标识库，未接入自动流程 |
 | glTF-Transform | 已有 3D 模型压缩 | 试通后辅助 | Unique3D、model-viewer | 已接入（dedup / weld / quantize，保留未压缩原件） |
-| Blender | 已有 3D 资产的产品展示图 | 试通后辅助 | model-viewer | 已用于角色三维与场景/产品展示；已有 3D 资产单独导出产品展示图未单独做 |
+| Blender | 已有 3D 资产的产品展示图 | 试通后辅助 | model-viewer | 已用于角色三维与场景/产品展示；已有 GLB 可后台渲染三张产品展示图（`pipeline/model_showcase.py`） |
 | ACE-Step-1.5 | 用户没提供音乐时的本机配乐 | 已可任主责 | ReelCue、用户音乐 | 已本机安装并接入（`pipeline/ace_music.py`，剪辑时间线台主按钮「ACE-Step 原模型配乐」） |
 | TT_AutoManga | 连环画分页和嵌字 | 试通后辅助 | HyperFrames、自带字体 | 原项目未安装；千幕自带 `pipeline/comic_page.py` 分页嵌字已可用。不接整套生图流水线 |
 | ads-skills | 不使用 | 不接入 | 无 | 现在不接入 |

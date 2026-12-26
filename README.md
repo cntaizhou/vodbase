@@ -2,7 +2,7 @@
 
 千幕是在本机运行的 AI 文化产业系统平台。仓库目录仍叫 `vodbase`。
 
-当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设、防翻车纪律、剪映草稿导出、主工作台 + 分工作台、模型广场、TDesign 统一界面、宣发授权确认、Postiz 海外发布、本机 Casdoor 账号服务与 ACE-Step 1.5 原模型配乐都已落地。尚未完成：公网访问/隧道、OpenCreative 多语言原项目、Unique3D 本机生成、TT_AutoManga/MuseTalk 原项目等，详见 `vodbase-开发需求.md` 第二十七部分。
+当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设、防翻车纪律、剪映草稿导出、主工作台 + 分工作台、模型广场、TDesign 统一界面、宣发授权确认、Postiz 海外发布、本机 Casdoor 账号服务、ACE-Step 1.5 原模型配乐、代码动画四套引擎真实出片与已有 GLB 的 Blender 产品展示图都已落地。尚未完成：公网访问/隧道、OpenCreative 多语言原项目、ReelCue 原项目、Unique3D 本机生成、TT_AutoManga/MuseTalk/manga-image-translator 原项目等，详见 `vodbase-开发需求.md` 第二十七部分。
 
 ## 启动
 
@@ -151,6 +151,8 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | @gltf-transform/core / functions / extensions | https://github.com/donmccurdy/glTF-Transform | MIT | 已有 GLB 模型压缩（dedup / weld / quantize），保留未压缩原件 |
 | three / @pixiv/three-vrm | https://github.com/pixiv/three-vrm | MIT | 三维资产台 VRM 角色页面预览 |
 | @tanstack/vue-table / embla-carousel-vue / @floating-ui/vue / @number-flow/vue | npm | MIT | 前端组件与微交互依赖（`vue-sonner` 已从 package.json 移除） |
+| playwright-core | https://github.com/microsoft/playwright | Apache-2.0 | 代码动画无头逐帧渲染，驱动本机 Chrome/Edge 渲染 Canvas / Three.js / WebGL2 画面 |
+| Manim Community | https://github.com/ManimCommunity/manim | MIT | 代码动画 Manim 引擎真实渲染（装在 `runtime/manim-venv` 0.22.1） |
 | creative-director-skill | https://github.com/smixs/creative-director-skill | CC BY 4.0（保留署名 Serge Shima） | 广告洞察与概念技能副本在 `skills/creative-director`；尚未接入策划自动流程 |
 | logo-design-skill | https://github.com/kaankiziltug/logo-design-skill | MIT | 品牌标识技能副本在 `skills/logo-design`（未带入真实标识库素材）；尚未接入自动流程 |
 | Postiz | https://github.com/gitroomhq/postiz-app | AGPL-3.0 | 本机自托管海外发布（发帖与排期）。官方 Docker 镜像运行，不嵌入千幕前端；PostgreSQL、Redis、Temporal 数据都在 `runtime/postiz/`，没有改成 SQLite；Windows 本机实跑情况见开发日志 |
@@ -194,7 +196,7 @@ GPT-SoVITS 固定阅读地址是 `https://github.com/bilibili/GPT-SoVITS`。本�
 - 工作台首页：新增「待我确认」「进行中的作品」「按客户分组」；我的作品使用 `@tanstack/vue-table` 列表，支持搜索及按类型、进度、接活状态、客户筛选，显示客户或委托方与截止日期，点继续回到停住的分台（`continue_station`）。
 - 通知：`notifications` 表按账号保存，长任务完成/失败时写入；页面用 TDesign `MessagePlugin`（`src/ui.ts`）弹出，顶栏通知面板可查看和标为已读，离开后回来仍在。接口 `GET /api/notifications`、`POST /api/notifications/read-all`、`POST /api/notifications/{id}/read`、`DELETE /api/notifications/{id}`。
 - 广告公司补充：`GET /api/clients` 按客户分组；`POST /api/projects/{pid}/ad-brand` 保存已确认的品牌标识/片尾/行动号召复用；`POST /api/projects/{pid}/ad-versions` 一次导出 15 秒和 30 秒 × 横/竖/方画幅，成片不够长时跳过并说明；竖屏版本导出前按画面中央 80%×80% 比例检查安全区（只写比例，不写具体平台像素）。
-- 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；只接通能力注册、参数配置、预检和「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」管线骨架，本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。
+- 代码动画台（W13）：`pipeline/code_animation.py` 登记 animation-skills 四套纯开源功能（Motion Canvas/Three.js/Manim/WebGPU 着色器，MIT / Apache-2.0），排除 remotion 和 gsap-motion；四套均已接通真实出片（Manim 用本机 `runtime/manim-venv` 0.22.1 渲染，Motion Canvas / Three.js / WebGPU 着色器由 `app/web/scripts/code_anim_render.mjs` + playwright-core 驱动本机 Chrome/Edge 无头逐帧渲染后 ffmpeg 编码，统一走「草稿抽帧检查 → 无头渲染 → ffmpeg 导出 MP4」，草稿/成片两档，输出在作品 `代码动画/<引擎>/`），本机缺运行时不假装出片。接口 `/api/code-animation/catalog`、`/api/projects/{pid}/code-animation[/spec|/run]`。
 - 原创画风预设库：`pipeline/art_styles.py` 内置 8 套千幕原创画风（手绘、水墨、赛璐璐、布偶微缩、3D 潮玩、绘本、纸艺拼贴、胶片摄影），含媒介、色板、材质与光影、通用提示词模板、动态建议、负面提示词和本机 Pillow 生成的色板预览图；可按媒介/标签/关键词筛选、套用到当前作品分镜与出图提示词（写入 `still_prompt_extra` 和 `画风预设.md`）、保存自定义画风。接口 `/api/art-styles`、`/api/projects/{pid}/art-style`。
 - 逐场逐集镜头路线：`POST /api/projects/{pid}/units/routes` 为每一场/每一集/每一页按镜头自动分配画面路线并写入 `unit_routes`，编剧台可查看。
 - 界面微交互：`@number-flow/vue` 数字滚动（报价、进度、磁盘）、SpinKit 风格纯 CSS 加载动画、按钮/卡片/通知的克制反馈；TDesign Message 通知、`@tanstack/vue-table` 列表、`embla-carousel-vue` 分镜缩略图横向预览、`@floating-ui/vue` 提示浮层。

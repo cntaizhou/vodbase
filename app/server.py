@@ -2175,6 +2175,18 @@ def project_shot_video(pid: str, shot_id: str, body: ShotVideoIn) -> dict[str, A
     return _run(proj.generate_shot_video, pid, shot_id, body.mode)
 
 
+@app.post("/api/projects/{pid}/model-showcase")
+def project_model_showcase(pid: str) -> dict[str, Any]:
+    from pipeline import model_showcase
+
+    try:
+        return model_showcase.render_model_showcase(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "产品展示图没有渲染完成。")) from exc
+
+
 @app.post("/api/projects/{pid}/model-compress")
 def project_model_compress(pid: str) -> dict[str, Any]:
     from pipeline import gltf_compress

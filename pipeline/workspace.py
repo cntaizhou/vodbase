@@ -1146,6 +1146,7 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
         "reserved": RESERVED_ROUTES,
         "previs": previs_info(pid),
         "three_showcase": payload.get("three_showcase") or {},
+        "model_showcase": payload.get("model_showcase") or {},
         "audio_assets": _audio_assets_view(pid),
         "schedule": (_read_json(_folder(pid) / "调度记录.json", {"items": []}).get("items") or [])[:20],
         "lines": _lines_view(pid),

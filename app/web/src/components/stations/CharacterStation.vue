@@ -74,6 +74,17 @@
         {{ t("char.compress3dBefore", { name: ws.payload.value.character.model_original }) }}
       </p>
       <p v-if="compressNote" class="muted">{{ compressNote }}</p>
+      <div class="row" style="margin-top: 10px; align-items: center">
+        <t-button variant="outline" :disabled="ws.busy.value || showcaseBusy" @click="renderShowcase">{{ showcaseBusy ? t("common.loading") : t("char.modelShowcase") }}</t-button>
+        <span v-if="showcaseNote" class="muted">{{ showcaseNote }}</span>
+      </div>
+      <div v-if="modelShowcaseFrames.length" style="margin-top: 10px">
+        <div class="muted">{{ t("char.modelShowcaseTitle", { engine: ws.workspace.value?.model_showcase?.engine || "Blender" }) }}</div>
+        <div class="row" style="margin-top: 6px; flex-wrap: wrap">
+          <img v-for="(url, idx) in modelShowcaseFrames" :key="url" :src="url" :alt="(ws.workspace.value?.model_showcase?.views || [])[idx] || t('char.modelShowcaseTitle', { engine: 'Blender' })" style="max-width: 260px; border-radius: 8px; background: #f4f1ea" />
+        </div>
+        <p v-if="ws.workspace.value?.model_showcase?.note" class="muted" style="font-size: 12px">{{ ws.workspace.value.model_showcase.note }}</p>
+      </div>
     </div>
     <div style="margin-top: 12px">
       <div class="muted">{{ t("char.vrmTitle") }}</div>
@@ -111,6 +122,8 @@ const lookNote = ref("");
 const lineBusy = ref(false);
 const lineNote = ref("");
 const compressNote = ref("");
+const showcaseBusy = ref(false);
+const showcaseNote = ref("");
 const modelBusy = ref(false);
 const modelNote = ref("");
 async function onModelFile(event: Event) {
@@ -131,6 +144,28 @@ async function onModelFile(event: Event) {
 }
 const vrmBusy = ref(false);
 const vrmNote = ref("");
+
+async function renderShowcase() {
+  showcaseBusy.value = true;
+  showcaseNote.value = "";
+  try {
+    await ws.renderModelShowcase();
+    showcaseNote.value = t("char.modelShowcaseDone");
+  } catch (err) {
+    showcaseNote.value = err instanceof Error ? err.message : t("error.requestFailed");
+  } finally {
+    showcaseBusy.value = false;
+  }
+}
+
+const modelShowcaseFrames = computed(() => {
+  const frames = ((ws.workspace.value as any)?.model_showcase?.frames || []) as string[];
+  const project = ws.project.value as (Record<string, any> | null);
+  const account = String(project?.account || "local");
+  const pid = String(project?.id || ws.projectId.value);
+  const stamp = String(project?.updated_at || "").replace(/[ :]/g, "");
+  return frames.map((rel) => `/media/projects/${account}/${pid}/${rel}?t=${stamp}`);
+});
 
 async function compressModel() {
   compressNote.value = "";

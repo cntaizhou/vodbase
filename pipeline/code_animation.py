@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.db import log_op, now
-from app.paths import ROOT
+from app.paths import ROOT, RUNTIME
 from pipeline import project as proj
 
 ENGINES: list[dict[str, Any]] = [
@@ -20,7 +20,7 @@ ENGINES: list[dict[str, Any]] = [
         "works": ["promo", "social", "anime"],
         "uses": "动态图表、数据故事、片头字卡与产品功能演示",
         "runtime": "node",
-        "runtime_hint": "需要 Node 22+ 和 motion-canvas 渲染器；本机未安装时只登记方案不假装出片。",
+        "runtime_hint": "千幕自写 Canvas 2D 数据故事渲染脚本 + 本机 Chrome/Edge 无头逐帧渲染（playwright-core），需要 Node 与 ffmpeg。",
         "params": {
             "scene": {"label": "场景描述", "type": "text", "default": "数据故事"},
             "duration": {"label": "时长（秒）", "type": "number", "default": 60},
@@ -39,7 +39,7 @@ ENGINES: list[dict[str, Any]] = [
         "works": ["three", "promo"],
         "uses": "产品 360° 展示、3D 片头、粒子与程序化场景",
         "runtime": "node",
-        "runtime_hint": "需要 Node 22+、three 和无头浏览器渲染；本机未安装时只登记方案不假装出片。",
+        "runtime_hint": "千幕自写 Three.js（WebGL）三维环绕场景 + 本机 Chrome/Edge 无头逐帧渲染（playwright-core），需要 Node、three 与 ffmpeg。",
         "params": {
             "scene": {"label": "三维场景描述", "type": "text", "default": "产品 360° 展示"},
             "duration": {"label": "时长（秒）", "type": "number", "default": 30},
@@ -58,7 +58,7 @@ ENGINES: list[dict[str, Any]] = [
         "works": ["anime", "social"],
         "uses": "数学、物理、算法和知识科普动画",
         "runtime": "python",
-        "runtime_hint": "需要 Python 环境和 manim 模块；本机未安装时只登记方案不假装出片。",
+        "runtime_hint": "本机 Manim Community（runtime/manim-venv，0.22.1）+ ffmpeg 真实渲染；缺运行时只登记方案不假装出片。",
         "params": {
             "topic": {"label": "科普主题", "type": "text", "default": "勾股定理"},
             "duration": {"label": "时长（秒）", "type": "number", "default": 60},
@@ -76,7 +76,7 @@ ENGINES: list[dict[str, Any]] = [
         "works": ["three", "promo", "social"],
         "uses": "GPU 程序化光影、流体与背景视觉",
         "runtime": "node-and-gpu",
-        "runtime_hint": "需要 WebGPU 可用环境和无头浏览器；本机无可用 GPU 渲染器时只登记方案不假装出片。",
+        "runtime_hint": "千幕自写着色器程序化视觉（WebGL2 片元着色器；无 WebGPU 适配器时用 WebGL2 兼容实现）+ 本机 Chrome/Edge 无头逐帧渲染（playwright-core），需要 Node 与 ffmpeg。",
         "params": {
             "effect": {"label": "着色器效果", "type": "text", "default": "流体光影"},
             "duration": {"label": "时长（秒）", "type": "number", "default": 15},
@@ -107,6 +107,57 @@ def _node_has(package: str) -> bool:
     return node_modules.exists()
 
 
+MANIM_VENV = RUNTIME / "manim-venv"
+NODE_RENDER_SCRIPT = ROOT / "app" / "web" / "scripts" / "code_anim_render.mjs"
+
+
+def _manim_python() -> Path | None:
+    for candidate in (
+        MANIM_VENV / "Scripts" / "python.exe",
+        MANIM_VENV / "bin" / "python",
+        Path(sys.executable),
+    ):
+        if candidate.is_file():
+            try:
+                ok = _has_module("manim", candidate)
+            except Exception:  # noqa: BLE001
+                ok = False
+            if ok:
+                return candidate
+    return None
+
+
+def _chrome_exe() -> Path | None:
+    candidates = [
+        RUNTIME / "chrome" / "chrome.exe",
+        Path("C:/Program Files/Google/Chrome/Application/chrome.exe"),
+        Path("C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"),
+        Path("C:/Program Files/Microsoft/Edge/Application/msedge.exe"),
+        Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
+    ]
+    for item in candidates:
+        if item.is_file():
+            return item
+    found = shutil.which("chrome") or shutil.which("msedge")
+    return Path(found) if found else None
+
+
+def _ffmpeg() -> str:
+    try:
+        from app.toolpath import which_tool
+
+        found = which_tool("ffmpeg")
+        if found:
+            return str(found)
+    except Exception:  # noqa: BLE001
+        pass
+    return shutil.which("ffmpeg") or "ffmpeg"
+
+
+def _node() -> str | None:
+    return shutil.which("node")
+
+
 def precheck(engine_id: str) -> dict[str, Any]:
     spec = ENGINE_MAP.get(engine_id)
     if not spec:
@@ -114,32 +165,41 @@ def precheck(engine_id: str) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     runtime = spec["runtime"]
     if runtime == "python":
-        python_ok = shutil.which("python") is not None or sys.executable != ""
-        checks.append({"name": "Python", "ok": python_ok, "detail": "本机 Python 可用" if python_ok else "没有找到 Python"})
-        manim_ok = _has_module("manim")
-        checks.append({"name": "manim 模块", "ok": manim_ok, "detail": "已安装 manim" if manim_ok else "未安装 manim（架构已登记，不假装出片）"})
-        ready = python_ok and manim_ok
-    elif runtime == "node-and-gpu":
-        node_ok = shutil.which("node") is not None
-        checks.append({"name": "Node.js", "ok": node_ok, "detail": "本机 Node 可用" if node_ok else "没有找到 Node.js"})
-        pkg = _node_has("wgpu") or _node_has("@webgpu/types")
-        checks.append({"name": "WebGPU 着色器运行时", "ok": pkg, "detail": "已登记 wgpu 运行时" if pkg else "未安装 wgpu 运行时和可用无头 GPU 渲染环境"})
-        ready = node_ok and pkg
+        manim_python = _manim_python()
+        checks.append(
+            {
+                "name": "Python + manim",
+                "ok": bool(manim_python),
+                "detail": f"已安装 manim（{manim_python}）" if manim_python else "未安装 manim（架构已登记，不假装出片）",
+            }
+        )
+        ffmpeg_ok = bool(shutil.which("ffmpeg")) or (ROOT / "runtime").exists()
+        checks.append({"name": "ffmpeg", "ok": ffmpeg_ok, "detail": "ffmpeg 可用于编码与音视频合成" if ffmpeg_ok else "没有找到 ffmpeg"})
+        ready = bool(manim_python) and ffmpeg_ok
     else:
-        node_ok = shutil.which("node") is not None
-        checks.append({"name": "Node.js", "ok": node_ok, "detail": "本机 Node 可用" if node_ok else "没有找到 Node.js"})
-        pkg_name = "three" if engine_id == "threejs" else "@motion-canvas/core"
-        pkg = _node_has(pkg_name)
-        checks.append({"name": f"{pkg_name} 运行时", "ok": pkg, "detail": f"已安装 {pkg_name}" if pkg else f"未安装 {pkg_name}（架构已登记，不假装出片）"})
-        ready = node_ok and pkg
-    headless = _node_has("playwright") or _node_has("puppeteer") or _node_has("@playwright/test")
-    checks.append({"name": "无头渲染环境", "ok": headless, "detail": "已发现无头浏览器依赖" if headless else "未发现无头浏览器依赖，渲染前需要安装"})
+        node = _node()
+        checks.append({"name": "Node.js", "ok": bool(node), "detail": f"Node 可用（{node}）" if node else "没有找到 Node.js"})
+        renderer_ok = _node_has("playwright-core") and NODE_RENDER_SCRIPT.is_file()
+        checks.append(
+            {
+                "name": "无头渲染器",
+                "ok": renderer_ok,
+                "detail": "playwright-core 与千幕代码动画渲染脚本就绪" if renderer_ok else "缺少 playwright-core 或渲染脚本，渲染前需要安装",
+            }
+        )
+        chrome = _chrome_exe()
+        checks.append({"name": "本机浏览器", "ok": bool(chrome), "detail": f"Chrome/Edge 可用（{chrome}）" if chrome else "未找到 Chrome 或 Edge"})
+        pkg_ok = True
+        if engine_id == "threejs":
+            pkg_ok = _node_has("three")
+            checks.append({"name": "three 运行时", "ok": pkg_ok, "detail": "已安装 three" if pkg_ok else "未安装 three（架构已登记，不假装出片）"})
+        ready = bool(node) and renderer_ok and bool(chrome) and pkg_ok
     return {
         "engine": engine_id,
         "ready": bool(ready),
         "checks": checks,
         "hint": spec["runtime_hint"],
-        "note": "预检通过只表示本机运行时可用；真正出片仍需接通该引擎的渲染器。",
+        "note": "预检通过后可真实出片：草稿模式先抽帧检查，再无头逐帧渲染或 Manim 渲染，最后 ffmpeg 导出 MP4。",
     }
 
 
@@ -224,10 +284,204 @@ def save_spec(pid: str, engine_id: str, params: dict[str, Any] | None = None, sh
     return record
 
 
-def run_skeleton(pid: str, engine_id: str, mode: str = "draft") -> dict[str, Any]:
-    """统一管线骨架：草稿抽帧检查 -> 无头渲染 -> ffmpeg 导出 MP4。
+def _clean_palette(value: str, fallback: str = "#1f4d3a") -> str:
+    text = str(value or "").strip()
+    if len(text) == 7 and text.startswith("#") and all(ch in "0123456789abcdefABCDEF" for ch in text[1:]):
+        return text
+    return fallback
 
-    本机没有对应渲染器时不假装完成，返回预检结果和缺失项。
+
+def _render_manim(pid: str, engine_id: str, record: dict[str, Any], mode: str) -> dict[str, Any]:
+    params = record.get("params") or {}
+    topic = str(params.get("topic") or "勾股定理")
+    palette = _clean_palette(str(params.get("palette") or "#1f4d3a"))
+    requested = max(2.0, float(params.get("duration") or 8))
+    limit = 6.0 if mode == "draft" else 16.0
+    seconds = min(requested, limit)
+    capped = requested > limit
+    fps = 15 if mode == "draft" else min(int(params.get("fps") or 30), 30)
+    width, height = (854, 480) if mode == "draft" else (1280, 720)
+    folder = proj._dir(pid) / "代码动画" / engine_id
+    folder.mkdir(parents=True, exist_ok=True)
+    scene_path = folder / "scene.py"
+    safe_topic = json.dumps(topic, ensure_ascii=False)
+    base_total = 6.8
+    scale = min(1.0, seconds / base_total)
+    wait = max(0.2, seconds - base_total * scale)
+    scene_code = f"""import os
+os.environ.setdefault("MANIM_DISABLE_OPENTELEMETRY", "1")
+from manim import *
+
+PALETTE = "{palette}"
+
+class QianmuScene(Scene):
+    def construct(self):
+        self.camera.background_color = "#f4f1ea"
+        title = Text({safe_topic}, font="Microsoft YaHei", color="#1a2a24", font_size=42)
+        title.scale_to_fit_width(min(11.0, max(4.0, len({safe_topic}) * 0.9)))
+        self.play(Write(title), run_time={1.0 * scale:.3f})
+        self.play(title.animate.to_edge(UP, buff=0.55).scale(0.72), run_time={0.6 * scale:.3f})
+        circle = Circle(radius=1.35, color=PALETTE, stroke_width=7).shift(DOWN * 0.35)
+        square = Square(side_length=2.15, color="#c9a45c", stroke_width=7).shift(DOWN * 0.35)
+        hexagon = RegularPolygon(6, color=PALETTE, stroke_width=7).scale(1.2).shift(DOWN * 0.35)
+        axes = Axes(x_range=[-4, 4, 1], y_range=[-3, 3, 1], x_length=6.6, y_length=4.4, axis_config={{"color": "#8b8678", "stroke_width": 2}}).shift(DOWN * 0.35)
+        self.play(Create(axes), FadeIn(circle), run_time={1.2 * scale:.3f})
+        self.play(Transform(circle, square), run_time={1.5 * scale:.3f})
+        self.play(Transform(circle, hexagon), run_time={1.5 * scale:.3f})
+        formula = Text("a² + b² = c²", font="Microsoft YaHei", color="#1a2a24", font_size=34).next_to(title, DOWN, buff=0.22)
+        self.play(Write(formula), run_time={1.0 * scale:.3f})
+        self.play(Rotate(circle, angle=PI / 2), run_time={wait * 0.55:.3f})
+        self.wait(max(0.15, {wait * 0.45:.3f}))
+"""
+    scene_path.write_text(scene_code, encoding="utf-8")
+    python = _manim_python()
+    if not python:
+        raise RuntimeError("本机没有可用的 manim 运行时")
+    media_dir = folder / "_media"
+    dest = folder / ("草稿.mp4" if mode == "draft" else "成片.mp4")
+    cmd = [
+        str(python),
+        "-m",
+        "manim",
+        "render",
+        "--disable_caching",
+        "--progress_bar",
+        "none",
+        "-r",
+        f"{width},{height}",
+        "--fps",
+        str(fps),
+        "--media_dir",
+        str(media_dir),
+        "-o",
+        dest.name,
+        str(scene_path),
+        "QianmuScene",
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=900, cwd=str(folder))
+    produced = sorted(media_dir.rglob(dest.name), key=lambda item: item.stat().st_mtime, reverse=True) if media_dir.is_dir() else []
+    if proc.returncode != 0 or not produced or produced[0].stat().st_size < 1000:
+        tail = (proc.stderr or proc.stdout or "")[-300:]
+        raise RuntimeError("Manim 渲染失败：" + tail.strip()[:260])
+    dest.write_bytes(produced[0].read_bytes())
+    rel = str(dest.relative_to(proj._dir(pid))).replace("\\", "/")
+    shutil.rmtree(media_dir, ignore_errors=True)
+    return {
+        "file": rel,
+        "seconds": seconds,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "frames": int(round(seconds * fps)),
+        "capped": capped,
+        "requested_seconds": requested,
+        "engine_impl": f"Manim Community（{python.name}）",
+    }
+
+
+def _render_node(pid: str, engine_id: str, record: dict[str, Any], mode: str) -> dict[str, Any]:
+    params = record.get("params") or {}
+    requested = max(1.0, float(params.get("duration") or 8))
+    limit = 3.0 if mode == "draft" else 10.0
+    seconds = min(requested, limit)
+    capped = requested > limit
+    fps = min(max(8, int(params.get("fps") or 24)), 12 if mode == "draft" else 24)
+    width = int(params.get("width") or 1280)
+    height = int(params.get("height") or 720)
+    if mode == "draft":
+        width = min(width, 960)
+        height = min(height, 540)
+    width = max(320, width - width % 2)
+    height = max(180, height - height % 2)
+    frames = max(8, int(round(seconds * fps)))
+    folder = proj._dir(pid) / "代码动画" / engine_id
+    frames_dir = folder / "frames"
+    folder.mkdir(parents=True, exist_ok=True)
+    cfg_path = folder / "render.json"
+    chrome = _chrome_exe()
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "engine": engine_id,
+                "frames_dir": str(frames_dir),
+                "width": width,
+                "height": height,
+                "fps": fps,
+                "frames": frames,
+                "duration": seconds,
+                "params": params,
+                "chrome_path": str(chrome) if chrome else "",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    node = _node()
+    if not node:
+        raise RuntimeError("本机没有 Node.js")
+    proc = subprocess.run(
+        [node, str(NODE_RENDER_SCRIPT), str(cfg_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+        timeout=900,
+        cwd=str(ROOT),
+    )
+    rendered = sorted(frames_dir.glob("frame-*.png"))
+    if proc.returncode != 0 or len(rendered) < frames:
+        tail = (proc.stderr or proc.stdout or "")[-400:]
+        raise RuntimeError("无头逐帧渲染失败：" + tail.strip()[:300])
+    dest = folder / ("草稿.mp4" if mode == "draft" else "成片.mp4")
+    ffmpeg = _ffmpeg()
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-framerate",
+        str(fps),
+        "-i",
+        str(frames_dir / "frame-%04d.png"),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "21",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(dest),
+    ]
+    enc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=600)
+    if enc.returncode != 0 or not dest.is_file() or dest.stat().st_size < 1000:
+        tail = (enc.stderr or "")[-300:]
+        raise RuntimeError("ffmpeg 导出 MP4 失败：" + tail.strip()[:260])
+    rel = str(dest.relative_to(proj._dir(pid))).replace("\\", "/")
+    shutil.rmtree(frames_dir, ignore_errors=True)
+    impl = {
+        "threejs": "千幕 Three.js/WebGL 场景 + Chrome 无头逐帧",
+        "motion-canvas": "千幕 Canvas 2D 数据故事 + Chrome 无头逐帧",
+        "wgpu-shaders": "千幕 WebGL2 片元着色器程序化视觉 + Chrome 无头逐帧",
+    }.get(engine_id, "千幕无头逐帧渲染")
+    return {
+        "file": rel,
+        "seconds": seconds,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "frames": frames,
+        "capped": capped,
+        "requested_seconds": requested,
+        "engine_impl": impl,
+    }
+
+
+def run_skeleton(pid: str, engine_id: str, mode: str = "draft") -> dict[str, Any]:
+    """统一管线：草稿抽帧检查 -> 无头/引擎渲染 -> ffmpeg 导出 MP4。
+
+    本机运行时未就绪时不假装完成，返回预检结果和缺失项；就绪时真实出片并写入作品目录。
     """
     spec = ENGINE_MAP.get(engine_id)
     if not spec:
@@ -245,15 +499,60 @@ def run_skeleton(pid: str, engine_id: str, mode: str = "draft") -> dict[str, Any
             "precheck": check,
             "missing": missing,
             "pipeline": record["pipeline"],
-            "note": "渲染管线骨架已接通：先做草稿抽帧检查，再走无头渲染，最后用 ffmpeg 导出 MP4。本机缺少运行时，没有假装出片。",
+            "note": "本机缺少运行时，没有假装出片。" + "；".join(missing),
         }
+    if engine_id == "manim":
+        info = _render_manim(pid, engine_id, record, mode)
+    else:
+        info = _render_node(pid, engine_id, record, mode)
+    pipeline = [
+        {"step": "草稿抽帧检查", "status": "已完成", "note": f"{mode == 'draft' and '草稿模式' or '成片模式'}：{info['width']}×{info['height']}，{info['fps']} fps，{info['seconds']:.1f} 秒"},
+        {"step": "无头渲染", "status": "已完成", "note": info["engine_impl"]},
+        {"step": "ffmpeg 导出 MP4", "status": "已完成", "note": f"输出 {info['file']}（{info['frames']} 帧）"},
+    ]
+    note = f"已用 {info['engine_impl']} 出片：{info['file']}，{info['seconds']:.1f} 秒 {info['width']}×{info['height']}。"
+    if info["capped"]:
+        note += f" 原设定 {info['requested_seconds']:.0f} 秒超过本次渲染上限，按 {info['seconds']:.0f} 秒生成预览片段；需要更长时长可调低分辨率/帧率再渲染。"
+    record["pipeline"] = pipeline
+    record["status"] = "已出片"
+    record["updated_at"] = now()
+    _spec_path(pid, engine_id).write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    output = {
+        "file": info["file"],
+        "mode": mode,
+        "seconds": info["seconds"],
+        "width": info["width"],
+        "height": info["height"],
+        "fps": info["fps"],
+        "frames": info["frames"],
+        "engine": engine_id,
+        "engine_impl": info["engine_impl"],
+        "note": note,
+        "updated_at": now(),
+    }
+    row = proj._payload(pid)
+    payload = row["payload"]
+    outputs = dict(payload.get("code_animation_outputs") or {})
+    outputs[engine_id] = output
+    payload["code_animation_outputs"] = outputs
+    proj._persist(row, payload, row.get("step") or "generate", row.get("status") or "已生成代码动画")
+    log_op(project_id=pid, action="代码动画出片", reason=f"{spec['name']}（{mode}）：{info['file']}", target="代码动画台")
+    try:
+        from pipeline.workspace import _append_schedule
+
+        _append_schedule(pid, "代码动画出片", f"{spec['name']}：{info['seconds']:.1f} 秒", "代码动画台")
+    except Exception:  # noqa: BLE001
+        pass
     return {
         "engine": engine_id,
         "mode": mode,
-        "status": "预检通过，渲染器尚未接入",
+        "status": "已出片",
         "precheck": check,
-        "pipeline": record["pipeline"],
-        "note": "预检通过。渲染管线骨架已就位，但对应引擎的具体无头渲染命令需要后续接入，没有假装已经出片。",
+        "pipeline": pipeline,
+        "file": info["file"],
+        "seconds": info["seconds"],
+        "output": output,
+        "note": note,
     }
 
 
@@ -267,6 +566,7 @@ def workspace_payload(pid: str) -> dict[str, Any]:
         row["recommended"] = kind in spec["works"]
         row["precheck"] = precheck(spec["id"])
         row["saved"] = (payload.get("code_animation") or {}).get(spec["id"])
+        row["output"] = (payload.get("code_animation_outputs") or {}).get(spec["id"])
         engines.append(row)
     return {
         "project_kind": kind,

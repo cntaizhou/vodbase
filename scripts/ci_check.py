@@ -162,6 +162,21 @@ def main() -> int:
         and "/api/auth/casdoor/login" in read("app/web/src/views/LoginView.vue"),
     )
     check("设置页可页内打开 Casdoor 后台", "showCasdoorFrame" in read("app/web/src/views/SettingsView.vue") and "<iframe" in read("app/web/src/views/SettingsView.vue"))
+    check(
+        "代码动画四套引擎真实出片",
+        (ROOT / "app" / "web" / "scripts" / "code_anim_render.mjs").is_file()
+        and "def _render_manim" in read("pipeline/code_animation.py")
+        and "def _render_node" in read("pipeline/code_animation.py")
+        and "playwright-core" in read("app/web/package.json")
+        and "videoUrl" in read("app/web/src/components/stations/CodeAnimationStation.vue"),
+    )
+    check(
+        "已有 GLB 用 Blender 渲染产品展示图",
+        (ROOT / "pipeline" / "blender" / "showcase_model.py").is_file()
+        and (ROOT / "pipeline" / "model_showcase.py").is_file()
+        and "/api/projects/{pid}/model-showcase" in server_src
+        and "renderModelShowcase" in read("app/web/src/components/stations/CharacterStation.vue"),
+    )
 
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
