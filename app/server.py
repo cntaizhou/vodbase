@@ -131,7 +131,7 @@ def _require_admin(request: Request) -> None:
 async def auth_middleware(request: Request, call_next):
     path = request.url.path
     method = request.method.upper()
-    if method == "OPTIONS" or path in PUBLIC_API_PATHS or path.startswith("/api/auth/"):
+    if method == "OPTIONS" or path in PUBLIC_API_PATHS:
         return await call_next(request)
     is_api = path.startswith("/api/")
     is_media = path.startswith("/media/")
@@ -145,7 +145,7 @@ async def auth_middleware(request: Request, call_next):
     request.state.account = account
     if account.get("role") == "reviewer":
         # 审阅人只读：只有写审阅意见可以提交，其他制作、确认、导出、删除全部拦住
-        if method not in {"GET", "HEAD", "OPTIONS"} and not path.endswith("/review-note"):
+        if method not in {"GET", "HEAD", "OPTIONS"} and not path.endswith("/review-note") and path != "/api/auth/password":
             return JSONResponse({"detail": "审阅人只能查看和写审阅意见，不能改稿、确认或导出。"}, status_code=403)
         if path.startswith("/api/projects/") and method in {"GET", "HEAD"}:
             parts = path.strip("/").split("/")
@@ -592,7 +592,12 @@ def startup() -> None:
     RUNTIME.mkdir(parents=True, exist_ok=True)
     (RUNTIME / "qianmu.pid").write_text(str(os.getpid()), encoding="utf-8")
 
-    def _warm_ace_step() -> None:
+    def _warm_services() -> None:
+        # 账号主责 Casdoor：先拉起 Casdoor 并同步本机账号
+        try:
+            auth.sync_with_casdoor()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from pipeline import ace_music
 
@@ -603,7 +608,7 @@ def startup() -> None:
 
     import threading
 
-    threading.Thread(target=_warm_ace_step, name="ace-step-warmup", daemon=True).start()
+    threading.Thread(target=_warm_services, name="qianmu-warmup", daemon=True).start()
 
 
 @app.get("/api/health")
@@ -1030,6 +1035,14 @@ def update_settings(body: SettingsIn) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         pass
     return settings_public(saved)
+
+
+@app.get("/api/casdoor/status")
+def casdoor_status(request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from pipeline import casdoor
+
+    return casdoor.status()
 
 
 @app.get("/api/backups")

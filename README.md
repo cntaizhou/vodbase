@@ -2,13 +2,13 @@
 
 千幕是在本机运行的 AI 文化产业系统平台。仓库目录仍叫 `vodbase`。
 
-当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设、防翻车纪律、剪映草稿导出、主工作台 + 分工作台、模型广场、TDesign 统一界面、宣发授权确认和 Postiz 海外发布都已落地。尚未完成：Casdoor 登录/多账号/公网、OpenCreative 多语言原项目、Cinetic 完整渲染、Lemo-Opuscar、AI 生视频调用、Unique3D/model-viewer 等，详见 `vodbase-开发需求.md` 第二十七部分。
+当前进度：第一期、第二期、第三期、第四期、陈景天对话、看图校对、角色三维、指挥接口、社媒视频、风格模板库、AI 导演预设、防翻车纪律、剪映草稿导出、主工作台 + 分工作台、模型广场、TDesign 统一界面、宣发授权确认、Postiz 海外发布、本机 Casdoor 账号服务与 ACE-Step 1.5 原模型配乐都已落地。尚未完成：公网访问/隧道、OpenCreative 多语言原项目、Unique3D 本机生成、TT_AutoManga/MuseTalk 原项目等，详见 `vodbase-开发需求.md` 第二十七部分。
 
 ## 启动
 
 双击 `start.bat`。浏览器打开 `http://127.0.0.1:8765`。
 
-首次打开会进入登录页，先创建管理员账号；本机已经创建过管理员：账号 `admin`，初始密码 `qianmu123`，建议登录后在「设置 → 修改我的密码」里改掉。密码用 PBKDF2 加盐哈希存在 `data/qianmu.sqlite`，未登录时制作接口会返回 401。管理员在设置页「账号管理」可添加普通用户、审阅人和管理员，停用账号和重置密码；普通用户不显示模型管理、海外发布设置与备份。审阅人只能查看被指定作品并写审阅意见，不能改稿、确认或导出；作品审阅人在导出台接活信息里填写。顶栏显示局域网地址，设置环境变量 `QIANMU_HOST=0.0.0.0` 后重启服务可让同一局域网用局域网地址访问（仍需登录）；公网访问需要路由器端口映射或本机隧道。需求中的 Casdoor 服务尚未安装，本机先用这套账号体系过渡。
+首次打开会进入登录页，先创建管理员账号；本机已经创建过管理员：账号 `admin`，初始密码 `qianmu123`，建议登录后在「设置 → 修改我的密码」里改掉。账号与权限由本机 Casdoor 服务（v4.38.0，`runtime/casdoor/extracted`，`127.0.0.1:8000`）统一管理，库文件单独放在 `data/casdoor.db`；登录校验、建账号、停用、重置密码和改密都走 Casdoor，千幕的 `accounts` 表只镜像角色和作品归属（PBKDF2 哈希用于 Casdoor 不可用时的回落），未登录时制作接口会返回 401。管理员在设置页「账号管理」可添加普通用户、审阅人和管理员，停用账号和重置密码；普通用户不显示模型管理、海外发布设置与备份。审阅人只能查看被指定作品并写审阅意见，不能改稿、确认或导出；作品审阅人在导出台接活信息里填写。顶栏显示局域网地址，设置环境变量 `QIANMU_HOST=0.0.0.0` 后重启服务可让同一局域网用局域网地址访问（仍需登录）；公网访问需要路由器端口映射或本机隧道。千幕启动时会自动拉起 Casdoor 并幂等初始化组织 `qianmu`、应用 `app-qianmu` 与角色 `qianmu-admin` / `qianmu-user` / `qianmu-reviewer`，设置页「账号服务（Casdoor）」可查看运行状态并打开 Casdoor 后台；安装与排障说明见 `deploy/casdoor/README.md`。
 
 停止：运行 `stop.bat`。
 
@@ -154,6 +154,7 @@ Windows 也可以运行开发目录里的 `vodbase.bat`（例如 `vodbase.bat ru
 | creative-director-skill | https://github.com/smixs/creative-director-skill | CC BY 4.0（保留署名 Serge Shima） | 广告洞察与概念技能副本在 `skills/creative-director`；尚未接入策划自动流程 |
 | logo-design-skill | https://github.com/kaankiziltug/logo-design-skill | MIT | 品牌标识技能副本在 `skills/logo-design`（未带入真实标识库素材）；尚未接入自动流程 |
 | Postiz | https://github.com/gitroomhq/postiz-app | AGPL-3.0 | 本机自托管海外发布（发帖与排期）。官方 Docker 镜像运行，不嵌入千幕前端；PostgreSQL、Redis、Temporal 数据都在 `runtime/postiz/`，没有改成 SQLite；Windows 本机实跑情况见开发日志 |
+| Casdoor | https://github.com/casdoor/casdoor | Apache-2.0 | 本机账号与权限主责服务（v4.38.0 Windows 版，SQLite `data/casdoor.db`，端口 8000）；千幕登录、建账号、停用、改密和角色都走 Casdoor；安装与约定见 `deploy/casdoor/README.md` |
 
 六套自带字体放在 `assets/fonts/` 对应子目录，每套旁边附自己的 `NOTICE.txt` 和非密钥许可证全文（`LICENSE.txt` / `LICENSE` / `OFL.txt`）。系统按用途自动选用，导出前授权说明写 SIL Open Font License 1.1。阿里巴巴普惠体、MiSans、OPPO Sans 不随千幕分发，也不放进 `assets/fonts/` 或提交 Git。
 

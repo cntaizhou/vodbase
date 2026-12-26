@@ -1,8 +1,12 @@
-"""千幕本机账号与会话。
+"""千幕账号与会话（Casdoor 主责，本机业务表做作品归属镜像）。
 
-需求以 Casdoor 负责账号权限；本机尚未安装 Casdoor 服务，这里先用标准库实现一套最小可用的
-本机账号体系：首个管理员沿用 `local` 账号键以保留已有作品，后续账号各自独立目录与数据；
-密码用 PBKDF2 加盐哈希存储，会话存在 SQLite，以 HttpOnly Cookie 维持登录。
+需求：账号和权限由 Casdoor 负责；Casdoor 用 SQLite（`data/casdoor.db`），与千幕业务库
+`data/qianmu.sqlite` 分开。本模块：
+- 登录校验、账号创建、停用、改密、角色分配调用 `pipeline/casdoor.py` 走本机 Casdoor 服务；
+- 本地 `accounts` / `sessions` 表只保留作品归属、目录隔离与登录会话：登录成功后按 Casdoor 的
+  角色（admin/user/reviewer）同步本地记录；Casdoor 暂不可用时回落到本机 PBKDF2 哈希，
+  首次登录成功的旧本机账号会顺带补建到 Casdoor。
+- 首个管理员沿用 `local` 账号键以保留已有作品；会话存在 SQLite，以 HttpOnly Cookie 维持登录。
 """
 
 from __future__ import annotations
@@ -98,6 +102,55 @@ def get_account(account_id: str) -> dict[str, Any] | None:
     return _public(row) if row else None
 
 
+def _row_by_username(username: str) -> Any:
+    init_auth()
+    conn = connect()
+    row = conn.execute("SELECT * FROM accounts WHERE username = ?", (str(username or "").strip(),)).fetchone()
+    conn.close()
+    return row
+
+
+def _sync_local_account(username: str, role: str, disabled: bool = False, password: str = "") -> dict[str, Any]:
+    """按 Casdoor 的结果维护本地账号镜像（作品归属与目录隔离仍按本地 id）。"""
+    init_auth()
+    name = str(username or "").strip()
+    role_value = str(role or "user")
+    if role_value not in ROLES:
+        role_value = "user"
+    conn = connect()
+    try:
+        row = conn.execute("SELECT * FROM accounts WHERE username = ?", (name,)).fetchone()
+        if row:
+            updates: list[str] = []
+            params: list[Any] = []
+            if str(row["role"]) != role_value:
+                updates.append("role = ?")
+                params.append(role_value)
+            if bool(row["disabled"]) != bool(disabled):
+                updates.append("disabled = ?")
+                params.append(1 if disabled else 0)
+            if password:
+                updates.append("password_hash = ?")
+                params.append(hash_password(password))
+            if updates:
+                params.append(str(row["id"]))
+                conn.execute(f"UPDATE accounts SET {', '.join(updates)} WHERE id = ?", params)
+                conn.commit()
+            aid = str(row["id"])
+        else:
+            aid = f"u-{uuid.uuid4().hex[:8]}"
+            pwd = password or secrets.token_urlsafe(18)
+            conn.execute(
+                "INSERT INTO accounts (id, username, password_hash, role, disabled, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (aid, name, hash_password(pwd), role_value, 1 if disabled else 0, now()),
+            )
+            conn.commit()
+        updated = conn.execute("SELECT * FROM accounts WHERE username = ?", (name,)).fetchone()
+        return _public(updated)
+    finally:
+        conn.close()
+
+
 def _check_password(password: str) -> str:
     value = str(password or "")
     if len(value) < 4:
@@ -114,6 +167,51 @@ def _check_username(username: str) -> str:
     return value
 
 
+def _casdoor():
+    from pipeline import casdoor
+
+    return casdoor
+
+
+def _casdoor_sync_create(username: str, password: str, role: str, overwrite_password: bool = True) -> dict[str, Any]:
+    """把账号同步到 Casdoor。Casdoor 未安装时返回跳过；已安装但操作失败时抛 ValueError。"""
+    casdoor = _casdoor()
+    if not casdoor.installed():
+        return {"synced": False, "note": "Casdoor 未安装，暂用本机账号哈希"}
+    try:
+        casdoor.ensure_provisioned()
+        if casdoor.get_user(username):
+            casdoor.set_user_role(username, role)
+            if overwrite_password:
+                casdoor.set_password(username, password)
+            return {"synced": True, "existed": True}
+        casdoor.create_user(username, password, role)
+        return {"synced": True, "existed": False}
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"Casdoor 账号同步失败：{str(exc)[:160]}") from exc
+
+
+def sync_with_casdoor() -> dict[str, Any]:
+    """启动时幂等同步：拉起 Casdoor、初始化组织/应用/角色，并把本地账号补建到 Casdoor。"""
+    casdoor = _casdoor()
+    if not casdoor.installed():
+        return {"ok": False, "note": "Casdoor 未安装，使用本机账号哈希。"}
+    try:
+        casdoor.ensure_daemon(timeout=90)
+        info = casdoor.ensure_provisioned()
+        remote = {item["username"] for item in casdoor.list_users()}
+        synced = 0
+        for row in list_accounts():
+            if row["username"] in remote:
+                continue
+            pwd = casdoor.default_admin_password() if row["username"] == "admin" else secrets.token_urlsafe(12)
+            casdoor.create_user(row["username"], pwd, row["role"])
+            synced += 1
+        return {"ok": True, **info, "synced_legacy": synced}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "note": f"Casdoor 同步失败：{str(exc)[:180]}"}
+
+
 def create_first_admin(username: str, password: str) -> dict[str, Any]:
     if accounts_exist():
         raise ValueError("已经有管理员账号，请直接登录")
@@ -126,7 +224,7 @@ def create_account(username: str, password: str, role: str = "user", account_id:
     pwd = _check_password(password)
     role_value = str(role or "user")
     if role_value not in ROLES:
-        raise ValueError("角色只能是管理员或普通用户")
+        raise ValueError("角色只能是管理员、普通用户或审阅人")
     aid = account_id or f"u-{uuid.uuid4().hex[:8]}"
     conn = connect()
     try:
@@ -138,22 +236,69 @@ def create_account(username: str, password: str, role: str = "user", account_id:
             (aid, name, hash_password(pwd), role_value, now()),
         )
         conn.commit()
-        row = conn.execute("SELECT * FROM accounts WHERE id = ?", (aid,)).fetchone()
     finally:
         conn.close()
+    try:
+        _casdoor_sync_create(name, pwd, role_value, overwrite_password=True)
+    except ValueError:
+        # 回滚本地记录，避免两边不一致
+        conn = connect()
+        conn.execute("DELETE FROM accounts WHERE id = ?", (aid,))
+        conn.commit()
+        conn.close()
+        raise
+    conn = connect()
+    row = conn.execute("SELECT * FROM accounts WHERE id = ?", (aid,)).fetchone()
+    conn.close()
     return _public(row)
 
 
 def authenticate(username: str, password: str) -> dict[str, Any] | None:
     init_auth()
+    uname = str(username or "").strip()
+    pwd = str(password or "")
+    casdoor_result: dict[str, Any] | None = None
+    try:
+        casdoor = _casdoor()
+        if casdoor.installed():
+            try:
+                casdoor_result = casdoor.verify_login(uname, pwd)
+            except casdoor.CasdoorUnavailable:
+                casdoor_result = None
+    except Exception:  # noqa: BLE001
+        casdoor_result = None
+
+    if casdoor_result is not None:
+        status = str(casdoor_result.get("status") or "")
+        if status == "ok":
+            account = _sync_local_account(
+                uname,
+                str(casdoor_result.get("role") or "user"),
+                False,
+                password=pwd,
+            )
+            return account
+        if status == "disabled":
+            row = _row_by_username(uname)
+            if row:
+                _sync_local_account(uname, str(row["role"]), True)
+            return None
+        # Casdoor 判定密码不对：仍给旧本机账号一次本机哈希核验（便于账号尚未补建到 Casdoor 时过渡）
+
     conn = connect()
-    row = conn.execute("SELECT * FROM accounts WHERE username = ?", (str(username or "").strip(),)).fetchone()
+    row = conn.execute("SELECT * FROM accounts WHERE username = ?", (uname,)).fetchone()
     conn.close()
     if not row or row["disabled"]:
         return None
-    if not verify_password(str(password or ""), str(row["password_hash"])):
+    if not verify_password(pwd, str(row["password_hash"])):
         return None
-    return _public(row)
+    account = _public(row)
+    # 本机核验通过：补建到 Casdoor（密码相同），之后登录走 Casdoor
+    try:
+        _casdoor_sync_create(uname, pwd, account["role"], overwrite_password=False)
+    except ValueError:
+        pass
+    return account
 
 
 def is_assigned_reviewer(account: dict[str, Any] | None, project: dict[str, Any] | None) -> bool:
@@ -233,12 +378,29 @@ def change_password(account_id: str, old_password: str, new_password: str) -> No
     pwd = _check_password(new_password)
     conn = connect()
     row = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    conn.close()
     if not row:
-        conn.close()
         raise ValueError("没有这个账号")
-    if not verify_password(str(old_password or ""), str(row["password_hash"])):
-        conn.close()
+    username = str(row["username"])
+    old_ok = verify_password(str(old_password or ""), str(row["password_hash"]))
+    casdoor_old_ok = False
+    casdoor = _casdoor()
+    if casdoor.installed():
+        try:
+            result = casdoor.verify_login(username, str(old_password or ""))
+            casdoor_old_ok = str(result.get("status") or "") == "ok"
+        except Exception:  # noqa: BLE001
+            casdoor_old_ok = False
+        if not old_ok and not casdoor_old_ok:
+            raise ValueError("原密码不对")
+        try:
+            casdoor.ensure_provisioned()
+            casdoor.set_password(username, pwd)
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError(f"Casdoor 改密失败：{str(exc)[:160]}") from exc
+    elif not old_ok:
         raise ValueError("原密码不对")
+    conn = connect()
     conn.execute("UPDATE accounts SET password_hash = ? WHERE id = ?", (hash_password(pwd), account_id))
     conn.commit()
     conn.close()
@@ -247,10 +409,22 @@ def change_password(account_id: str, old_password: str, new_password: str) -> No
 def reset_password(account_id: str, new_password: str) -> None:
     pwd = _check_password(new_password)
     conn = connect()
-    row = conn.execute("SELECT id FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    row = conn.execute("SELECT id, username FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    conn.close()
     if not row:
-        conn.close()
         raise ValueError("没有这个账号")
+    username = str(row["username"])
+    casdoor = _casdoor()
+    if casdoor.installed():
+        try:
+            casdoor.ensure_provisioned()
+            if not casdoor.get_user(username):
+                casdoor.create_user(username, pwd, "user")
+            else:
+                casdoor.set_password(username, pwd)
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError(f"Casdoor 重置密码失败：{str(exc)[:160]}") from exc
+    conn = connect()
     conn.execute("UPDATE accounts SET password_hash = ? WHERE id = ?", (hash_password(pwd), account_id))
     conn.execute("DELETE FROM sessions WHERE account = ?", (account_id,))
     conn.commit()
@@ -271,6 +445,17 @@ def set_disabled(account_id: str, disabled: bool) -> dict[str, Any]:
         if int(admins) == 0:
             conn.close()
             raise ValueError("至少要保留一个可用的管理员账号")
+    username = str(row["username"])
+    casdoor = _casdoor()
+    if casdoor.installed():
+        try:
+            casdoor.ensure_provisioned()
+            if not casdoor.get_user(username):
+                raise RuntimeError("Casdoor 里没有这个账号")
+            casdoor.set_disabled(username, bool(disabled))
+        except Exception as exc:  # noqa: BLE001
+            conn.close()
+            raise ValueError(f"Casdoor 停用/启用账号失败：{str(exc)[:160]}") from exc
     conn.execute("UPDATE accounts SET disabled = ? WHERE id = ?", (1 if disabled else 0, account_id))
     if disabled:
         conn.execute("DELETE FROM sessions WHERE account = ?", (account_id,))

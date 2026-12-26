@@ -164,6 +164,19 @@
         </div>
       </div>
     </section>
+    <section class="card" id="casdoor" v-if="isAdmin">
+      <h2>{{ t("settings.casdoorTitle") }}</h2>
+      <p class="muted">{{ t("settings.casdoorHint") }}</p>
+      <p v-if="casdoor">
+        <span class="status-pill" :class="casdoor.running ? 'ok' : ''">{{ casdoor.running ? t("settings.casdoorRunning") : (casdoor.installed ? t("settings.casdoorStopped") : t("settings.casdoorMissing")) }}</span>
+        <span class="muted" style="margin-left: 8px">{{ t("settings.casdoorOrg", { org: casdoor.organization || "qianmu", app: casdoor.application || "app-qianmu", port: casdoor.port || 8000 }) }}</span>
+      </p>
+      <p v-if="casdoor" class="muted" style="font-size: 12px">{{ t("settings.casdoorDb", { path: casdoor.db || "data/casdoor.db" }) }}</p>
+      <div v-if="casdoor?.running" class="row" style="margin-top: 8px">
+        <a class="btn secondary" :href="casdoor.base_url || 'http://127.0.0.1:8000'" target="_blank" rel="noreferrer">{{ t("settings.casdoorOpen") }}</a>
+        <t-button theme="default" variant="outline" type="button" @click="loadCasdoor">{{ t("common.refresh") }}</t-button>
+      </div>
+    </section>
     <section class="card" id="mypassword">
       <h2>{{ t("auth.changeTitle") }}</h2>
       <div class="row" style="align-items: flex-end">
@@ -402,6 +415,25 @@ const pwdMessage = ref("");
 const resetTarget = ref<AccountItem | null>(null);
 const resetOpen = ref(false);
 const resetInput = ref("");
+const casdoor = ref<{
+  installed?: boolean;
+  running?: boolean;
+  version?: string;
+  base_url?: string;
+  port?: number;
+  organization?: string;
+  application?: string;
+  db?: string;
+  db_exists?: boolean;
+} | null>(null);
+
+async function loadCasdoor() {
+  try {
+    casdoor.value = await api("/api/casdoor/status");
+  } catch {
+    casdoor.value = null;
+  }
+}
 const postizStatus = ref<{
   installed?: boolean;
   running?: boolean;
@@ -639,7 +671,7 @@ onMounted(async () => {
   await loadWatermarks();
   await loadFonts();
   if (isAdmin.value) {
-    await Promise.all([loadBackups(), loadPostiz(), loadAccounts()]);
+    await Promise.all([loadBackups(), loadPostiz(), loadAccounts(), loadCasdoor()]);
   }
   habits.value = await api("/api/habits");
   void scrollToHash();

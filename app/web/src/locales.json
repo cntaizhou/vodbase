@@ -1590,7 +1590,7 @@
     "auth.logout": "退出登录",
     "auth.roleAdmin": "管理员",
     "auth.roleUser": "普通用户",
-    "auth.localNote": "这是千幕本机账号，密码只保存在本机数据库，不会上传到云端。需求中的 Casdoor 登录尚未安装，本机先用这套账号体系。",
+    "auth.localNote": "账号与权限由本机 Casdoor 服务统一管理（数据保存在 data/casdoor.db）。登录、密码和角色由 Casdoor 校验，作品仍按账号隔离；Casdoor 后台在本机 8000 端口，平常不需要打开。",
     "auth.accountsTitle": "账号管理（管理员）",
     "auth.accountsHint": "管理员可以添加普通用户、停用账号和重置密码。作品、回收站、用量和备份按账号隔离保存。",
     "auth.accountsAdd": "添加账号",
@@ -1693,7 +1693,15 @@
     "settings.lanUrls": "局域网地址：{list}",
     "tl.aceBgmGenerate": "ACE-Step 原模型配乐",
     "tl.aceBgmHint": "优先用本机 ACE-Step 1.5 原模型生成配乐（约 10–60 秒，第一次会加载模型）。下面的本机波形合成只是备用，不能替代原模型。",
-    "tl.aceBgmWorking": "ACE-Step 1.5 正在生成配乐，首次启动会加载模型，请稍候…"
+    "tl.aceBgmWorking": "ACE-Step 1.5 正在生成配乐，首次启动会加载模型，请稍候…",
+    "settings.casdoorTitle": "账号服务（Casdoor）",
+    "settings.casdoorHint": "本机 Casdoor 负责登录、账号、密码和角色（管理员 / 普通用户 / 审阅人）；它的 SQLite 库与千幕业务库分开保存，备份时一起打包，并且备份和恢复前会先关闭它。",
+    "settings.casdoorRunning": "运行中",
+    "settings.casdoorStopped": "未运行",
+    "settings.casdoorMissing": "未安装",
+    "settings.casdoorOpen": "打开 Casdoor 后台",
+    "settings.casdoorDb": "数据库：{path}",
+    "settings.casdoorOrg": "组织 {org} · 应用 {app} · 端口 {port}"
   },
   "en": {
     "brand": "Qianmu",
@@ -3286,7 +3294,7 @@
     "auth.logout": "Sign out",
     "auth.roleAdmin": "Admin",
     "auth.roleUser": "User",
-    "auth.localNote": "This is a local Qianmu account; the password hash stays in the local database and is never uploaded. Casdoor sign-in is not installed yet; this local account system bridges it.",
+    "auth.localNote": "Accounts and permissions are managed by the local Casdoor service (data stored in data/casdoor.db). Sign-in, passwords and roles are verified by Casdoor while projects stay isolated per account. The Casdoor console runs on local port 8000 and normally does not need to be opened.",
     "auth.accountsTitle": "Account management (admin)",
     "auth.accountsHint": "Admins can add users, disable accounts and reset passwords. Works, trash, usage and backups are isolated per account.",
     "auth.accountsAdd": "Add account",
@@ -3389,6 +3397,14 @@
     "settings.lanUrls": "LAN URLs: {list}",
     "tl.aceBgmGenerate": "ACE-Step model soundtrack",
     "tl.aceBgmHint": "Uses the local ACE-Step 1.5 model first (about 10–60 s; first run loads models). The local waveform synth below is only a fallback and does not replace the real model.",
-    "tl.aceBgmWorking": "ACE-Step 1.5 is generating the soundtrack; first run loads models, please wait…"
+    "tl.aceBgmWorking": "ACE-Step 1.5 is generating the soundtrack; first run loads models, please wait…",
+    "settings.casdoorTitle": "Account service (Casdoor)",
+    "settings.casdoorHint": "The local Casdoor service manages sign-in, accounts, passwords and roles (admin / user / reviewer). Its SQLite database is kept separate from the Qianmu business database, included in backups, and stopped before backup or restore.",
+    "settings.casdoorRunning": "Running",
+    "settings.casdoorStopped": "Stopped",
+    "settings.casdoorMissing": "Not installed",
+    "settings.casdoorOpen": "Open Casdoor console",
+    "settings.casdoorDb": "Database: {path}",
+    "settings.casdoorOrg": "Org {org} · App {app} · Port {port}"
   }
 }

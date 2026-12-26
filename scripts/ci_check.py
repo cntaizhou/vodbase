@@ -143,6 +143,17 @@ def main() -> int:
     check("宣发多规格一次导出", "def export_promo_specs" in read("pipeline/promo.py") and "/promo-specs" in server_src)
     check("模型管理仅管理员可见并可生成测试", "adminOnlyTitle" in read("app/web/src/views/ModelsView.vue") and "generateTestBtn" in read("app/web/src/views/ModelsView.vue") and "generate-image" in client_src)
     check("局域网访问开关可在设置页保存", "listen_host" in server_src and "listen_host" in store_src and "settings.lanTitle" in read("app/web/src/views/SettingsView.vue"))
+    casdoor_src = read("pipeline/casdoor.py")
+    auth_src2 = read("app/auth.py")
+    check(
+        "Casdoor 账号服务接入",
+        (ROOT / "pipeline" / "casdoor.py").is_file()
+        and all(t in casdoor_src for t in ("def ensure_daemon", "def ensure_provisioned", "def verify_login", "def set_password", "def set_disabled", "data/casdoor.db", "app-qianmu"))
+        and all(t in auth_src2 for t in ("verify_login", "create_user", "set_password", "set_disabled", "sync_with_casdoor"))
+        and "/api/casdoor/status" in server_src,
+    )
+    check("备份停服包含 Casdoor 且数据库在 data 目录", "_stop_casdoor" in read("pipeline/backup.py") and "casdoor" in read("pipeline/backup.py") and '"data"' in read("pipeline/backup.py") and "casdoor.pid" in read("stop.bat") if (ROOT / "stop.bat").is_file() else False)
+    check("设置页显示 Casdoor 状态且登录页说明 Casdoor", "/api/casdoor/status" in read("app/web/src/views/SettingsView.vue") and "Casdoor" in read("app/web/src/locales.json"))
 
     # 6. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):

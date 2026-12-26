@@ -9,4 +9,10 @@ if exist "runtime\qianmu.pid" (
 ) else (
   echo 没有找到运行中的千幕进程记录。
 )
+if exist "runtime\casdoor\casdoor.pid" (
+  set /p CPID=<runtime\casdoor\casdoor.pid
+  echo 正在停止 Casdoor 账号服务，进程 %CPID%
+  taskkill /PID %CPID% /F >nul 2>nul
+  del /f /q runtime\casdoor\casdoor.pid >nul 2>nul
+)
 endlocal

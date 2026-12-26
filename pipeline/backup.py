@@ -65,11 +65,27 @@ def service_running() -> bool:
     return bool(pid and _pid_alive(pid))
 
 
+def _stop_casdoor() -> dict[str, Any]:
+    """备份、恢复、停服前一起关掉 Casdoor，保证 data/casdoor.db 的 SQLite WAL 落盘一致。"""
+    try:
+        from pipeline import casdoor
+
+        if not casdoor.is_running():
+            return {"stopped": False, "running": False}
+        return casdoor.stop_daemon()
+    except Exception as exc:  # noqa: BLE001
+        return {"stopped": False, "error": str(exc)[:160]}
+
+
 def stop_service() -> dict[str, Any]:
-    """备份或恢复前关闭本机千幕服务。"""
+    """备份或恢复前关闭本机千幕服务（连同本机 Casdoor 账号服务）。"""
+    casdoor_info = _stop_casdoor()
     pid = _server_pid()
     if not pid or not _pid_alive(pid) or pid == _own_pid():
-        return {"stopped": False, "pid": pid, "note": "服务没有在运行，或备份由当前服务外的进程执行。"}
+        note = "服务没有在运行，或备份由当前服务外的进程执行。"
+        if casdoor_info.get("stopped"):
+            note += "Casdoor 账号服务已同时关闭。"
+        return {"stopped": False, "pid": pid, "casdoor": casdoor_info, "note": note}
     try:
         if os.name == "nt":
             # 只结束服务进程本身，不结束进程树：延迟执行的备份/恢复/重启助手是它的子进程，
@@ -78,12 +94,12 @@ def stop_service() -> dict[str, Any]:
         else:
             os.kill(pid, 15)
     except Exception as exc:  # noqa: BLE001
-        return {"stopped": False, "pid": pid, "note": f"关闭服务失败：{exc}"}
+        return {"stopped": False, "pid": pid, "casdoor": casdoor_info, "note": f"关闭服务失败：{exc}"}
     for _ in range(40):
         if not _pid_alive(pid):
             break
         time.sleep(0.25)
-    return {"stopped": True, "pid": pid, "note": "已关闭相关服务。"}
+    return {"stopped": True, "pid": pid, "casdoor": casdoor_info, "note": "已关闭相关服务（含 Casdoor 账号服务）。"}
 
 
 def start_service() -> dict[str, Any]:
@@ -195,7 +211,7 @@ def _create_now(
         "included": included,
         "skipped_sensitive": skipped_sensitive,
         "stop": stop_info or {"stopped": False},
-        "note": "备份包括作品、数据库和业务数据、水印、库文件、模板和预设、非密钥设置。密钥文件没有读取或写入。",
+        "note": "备份包括作品、数据库（千幕 data/qianmu.sqlite 与 Casdoor data/casdoor.db）和业务数据、水印、库文件、模板和预设、非密钥设置。密钥文件没有读取或写入。",
     }
     if stop and was_running and restart:
         result["restart"] = start_service()
