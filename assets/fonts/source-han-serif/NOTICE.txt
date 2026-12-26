@@ -1,0 +1,6 @@
+﻿思源宋体 Source Han Serif，简体中国子集 CN。
+
+版权与许可证见同目录 LICENSE.txt。
+许可证：SIL Open Font License 1.1。
+官方地址：https://github.com/adobe-fonts/source-han-serif
+用途：标题、海报和书面正文。

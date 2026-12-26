@@ -1,0 +1,26 @@
+{
+  "tests": [
+    {
+      "name": "bend",
+      "object": "Socks",
+      "bones": {
+        "LowerLeg_L": [
+          45,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "ankle",
+      "object": "Socks",
+      "bones": {
+        "Foot_L": [
+          15,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

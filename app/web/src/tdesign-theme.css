@@ -1,0 +1,76 @@
+/* Tencent TDesign theme tuned for Qianmu: warm beige canvas + deep green brand. */
+:root {
+  --td-brand-color-1: #eef4ef;
+  --td-brand-color-2: #d9e8de;
+  --td-brand-color-3: #b9d5c3;
+  --td-brand-color-4: #8fb8a1;
+  --td-brand-color-5: #61957e;
+  --td-brand-color-6: #3f735c;
+  --td-brand-color-7: #1f4d3a;
+  --td-brand-color-8: #163b2c;
+  --td-brand-color-9: #102d21;
+  --td-brand-color-10: #0a1f16;
+  --td-brand-color: #1f4d3a;
+  --td-brand-color-hover: #2a634b;
+  --td-brand-color-active: #163b2c;
+  --td-brand-color-focus: #d9e8de;
+  --td-brand-color-light: #e7efe9;
+  --td-brand-color-light-hover: #d9e8de;
+  --td-brand-color-disabled: #b9d5c3;
+  --td-font-family: "Source Han Sans CN", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  --td-radius-default: 8px;
+  --td-radius-medium: 10px;
+  --td-radius-large: 14px;
+  --td-radius-extraLarge: 18px;
+  --td-text-color-primary: #1a1a1a;
+  --td-text-color-secondary: #5f685f;
+  --td-text-color-placeholder: #9aa29a;
+  --td-bg-color-container: #ffffff;
+  --td-bg-color-page: #f4f1ea;
+}
+
+/* TDesign controls fill their grid cell and align with Qianmu inputs */
+.t-input__wrap,
+.t-select__wrap,
+.t-textarea__inner,
+.t-textarea {
+  width: 100%;
+}
+.t-input,
+.t-select,
+.t-textarea__inner {
+  font-size: 13.5px;
+}
+.t-button {
+  font-weight: 500;
+}
+.t-dialog__header {
+  font-weight: 700;
+}
+.t-dialog__body {
+  color: #3a423b;
+  line-height: 1.7;
+}
+.t-message {
+  z-index: 120;
+}
+/* 模型广场弹窗（紫色主题，挂在 body 上需单独给 token） */
+.mp-dialog {
+  --td-brand-color-1: #f3f0ff;
+  --td-brand-color-2: #e6dfff;
+  --td-brand-color-3: #cfc2ff;
+  --td-brand-color-4: #b5a1ff;
+  --td-brand-color-5: #9a80ff;
+  --td-brand-color-6: #7c5cff;
+  --td-brand-color-7: #5b3df5;
+  --td-brand-color-8: #4b2ee0;
+  --td-brand-color-9: #3a22b8;
+  --td-brand-color-10: #2a178c;
+  --td-brand-color: #5b3df5;
+  --td-brand-color-hover: #6d4df6;
+  --td-brand-color-active: #4b2ee0;
+  --td-brand-color-focus: #e6dfff;
+  --td-brand-color-light: #f1edff;
+  --td-brand-color-light-hover: #e6dfff;
+  --td-brand-color-disabled: #cfc2ff;
+}

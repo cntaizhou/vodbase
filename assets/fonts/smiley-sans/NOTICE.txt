@@ -1,0 +1,7 @@
+﻿得意黑 Smiley Sans，Oblique。
+
+Copyright (c) 2022--2024, atelierAnchor <https://atelier-anchor.com>，保留字体名 Smiley 和 得意黑。
+版权与许可证见同目录 LICENSE。
+许可证：SIL Open Font License 1.1。
+官方地址：https://github.com/atelier-anchor/smiley-sans
+用途：广告标题、视频标题、文字动效。不适合正文。
