@@ -32,13 +32,14 @@
       <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
         <div v-for="(meta, key) in engine.params" :key="key">
           <label>{{ meta.label }}</label>
-          <input
+          <t-input-number
             v-if="meta.type === 'number'"
-            :value="getVal(engine.id, String(key))"
-            type="number"
-            @input="setVal(engine.id, String(key), $event, true)"
+            :value="Number(getVal(engine.id, String(key))) || 0"
+            theme="normal"
+            style="width: 100%"
+            @change="setVal(engine.id, String(key), { value: $event }, true)"
           />
-          <input v-else :value="getVal(engine.id, String(key))" @input="setVal(engine.id, String(key), $event, false)" />
+          <t-input v-else :value="String(getVal(engine.id, String(key)))" @change="setVal(engine.id, String(key), { value: $event }, false)" />
         </div>
       </div>
       <div class="row" style="margin-top: 10px">
@@ -155,10 +156,15 @@ function getVal(engineId: string, key: string) {
   return drafts[engineId]?.[key] ?? "";
 }
 
-function setVal(engineId: string, key: string, event: Event, numeric: boolean) {
-  const input = event.target as HTMLInputElement;
+function setVal(engineId: string, key: string, event: Event | { value?: unknown } | unknown, numeric: boolean) {
   if (!drafts[engineId]) drafts[engineId] = {};
-  drafts[engineId][key] = numeric ? Number(input.value) : input.value;
+  let value: unknown = event;
+  if (value && typeof value === "object" && "target" in (value as Record<string, unknown>)) {
+    value = (value as { target?: { value?: unknown } }).target?.value;
+  } else if (value && typeof value === "object" && "value" in (value as Record<string, unknown>)) {
+    value = (value as { value?: unknown }).value;
+  }
+  drafts[engineId][key] = numeric ? Number(value ?? 0) : String(value ?? "");
 }
 
 async function save(engine: Engine) {

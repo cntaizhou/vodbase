@@ -19,14 +19,12 @@
       <div v-for="group in groups" :key="group.station" style="margin: 14px 0">
         <h3>{{ group.station }}</h3>
         <div v-for="item in group.items" :key="item.id" class="cue-row">
-          <label class="row" style="margin: 0; align-items: flex-start">
-            <input
-              type="checkbox"
-              style="width: auto; margin-top: 4px"
-              :checked="enabled.includes(item.id) || item.locked"
-              :disabled="item.locked || !item.closable"
-              @change="toggle(item.id)"
-            />
+          <t-checkbox
+            class="caps-check"
+            :checked="enabled.includes(item.id) || item.locked"
+            :disabled="item.locked || !item.closable"
+            @change="toggle(item.id)"
+          >
             <span>
               <strong>{{ item.name }}</strong>
               <span class="muted"> · {{ item.kind }} · {{ item.stage }} · {{ item.available ? t("caps.available") : t("caps.disabled") }}</span>
@@ -37,7 +35,7 @@
               <div v-if="!item.available" class="muted">{{ t("caps.reason") }}: {{ item.unavailable_reason || item.status }}. {{ t("caps.fallback") }}: {{ item.fallback || t("caps.fallbackDefault") }}</div>
               <div v-else-if="item.fallback" class="muted">{{ t("caps.fallback") }}: {{ item.fallback }}</div>
             </span>
-          </label>
+          </t-checkbox>
         </div>
       </div>
       <h3>{{ t("caps.reserved") }}</h3>
@@ -57,10 +55,16 @@
       <h2>{{ t("caps.detailsTitle") }}</h2>
       <p class="muted">{{ t("caps.detailsHint") }}</p>
       <label>{{ t("caps.writerSkills") }}</label>
-      <div class="row" style="margin-bottom: 6px">
-        <label v-for="item in skills" :key="item.id" class="row" style="margin: 0; width: auto">
-          <input type="checkbox" style="width: auto" :checked="options.writer_skills.includes(item.id)" @change="toggleList('writer_skills', item.id)" />
-          <span>{{ item.name }}</span>
+      <div class="skill-pick-grid compact">
+        <label v-for="item in skills" :key="item.id" class="skill-pick" :class="{ picked: options.writer_skills.includes(item.id) }" :title="item.id">
+          <t-checkbox :checked="options.writer_skills.includes(item.id)" @change="toggleList('writer_skills', item.id)" />
+          <span class="skill-pick-main">
+            <span class="skill-pick-title">
+              <strong>{{ item.name }}</strong>
+              <code>{{ item.short_id || item.id }}</code>
+            </span>
+            <span class="muted skill-pick-desc">{{ item.can }}</span>
+          </span>
         </label>
       </div>
       <label>{{ t("writer.templates") }}</label>
@@ -116,22 +120,18 @@
       <t-select v-model="options.subtitle_style">
         <t-option v-for="item in subtitleStyles" :key="item" :value="item">{{ item }}</t-option>
       </t-select>
-      <label class="row" style="margin-top: 10px">
-        <input v-model="options.jianying" type="checkbox" style="width: auto" />
-        {{ t("project.jianyingAlso") }}
-      </label>
-      <label class="row" style="margin-top: 6px">
-        <input v-model="options.previs" type="checkbox" style="width: auto" />
-        {{ t("caps.previs") }}
-      </label>
+      <t-checkbox v-model="options.jianying" style="margin-top: 10px">{{ t("project.jianyingAlso") }}</t-checkbox>
+      <t-checkbox v-model="options.previs" style="margin-top: 6px">{{ t("caps.previs") }}</t-checkbox>
       <label>{{ t("caps.languages") }}</label>
       <t-input v-model="languagesText" placeholder="en,ja,ko" />
       <label>{{ t("caps.platforms") }}</label>
-      <div class="row" style="margin-bottom: 6px">
-        <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
-          <input type="checkbox" style="width: auto" :checked="options.platform_exports.includes(item)" @change="toggleList('platform_exports', item)" />
-          <span>{{ item }}</span>
-        </label>
+      <t-checkbox-group v-model="options.platform_exports" style="margin-bottom: 6px">
+        <t-checkbox v-for="item in platforms" :key="item" :value="item">{{ item }}</t-checkbox>
+      </t-checkbox-group>
+      <label>{{ t("caps.models") }}</label>
+      <div class="row" style="margin-bottom: 6px; flex-wrap: wrap">
+        <t-button theme="default" variant="outline" type="button" @click="modelPickerOpen = true">{{ t("caps.pickModels") }}</t-button>
+        <span class="muted" style="font-size: 12px">{{ flowModelsSummary }}</span>
       </div>
       <label>{{ t("caps.flowName") }}</label>
       <t-input v-model="flowName" :placeholder="t('caps.flowNamePh')" />
@@ -153,6 +153,13 @@
         </div>
       </div>
     </section>
+    <ModelPickerDialog
+      v-model:visible="modelPickerOpen"
+      :project-id="String(ws.projectId.value || '')"
+      :title="t('oc.projectTitle')"
+      :confirm-text="t('oc.projectConfirm')"
+      @confirm="onModelsPicked"
+    />
   </div>
 </template>
 
@@ -161,6 +168,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../../api/client";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
+import ModelPickerDialog from "../ModelPickerDialog.vue";
 
 type CapItem = {
   id: string;
@@ -181,11 +189,13 @@ type CapItem = {
   closable: boolean;
 };
 type ReservedItem = { id: string; name: string; status: string; note: string; fallback?: string };
+type StagePick = { preview: string; final: string };
 type FlowItem = {
   id: string;
   name: string;
   enabled: string[];
   options?: Record<string, any>;
+  model_overrides?: Record<string, StagePick>;
   kind?: string;
   aspect?: string;
 };
@@ -201,7 +211,7 @@ const note = ref("");
 const query = ref("");
 const filterStation = ref("");
 
-const skills = ref<{ id: string; name: string; can: string }[]>([]);
+const skills = ref<{ id: string; name: string; can: string; short_id?: string }[]>([]);
 const templates = ref<{ id: string; titleZh: string; topic?: string; kind?: string }[]>([]);
 const directors = ref<{ id: string; nameZh: string }[]>([]);
 const lights = ref<{ id: string; nameZh: string }[]>([]);
@@ -214,6 +224,17 @@ const pictureRoutes = ref<{ id: string; name: string }[]>([]);
 const borrowDim = ref("");
 const writerTemplatesText = ref("");
 const languagesText = ref("");
+const modelPickerOpen = ref(false);
+const flowOverrides = ref<Record<string, StagePick>>({});
+const flowModelsSummary = computed(() => {
+  const caps = Object.keys(flowOverrides.value || {});
+  return caps.length ? caps.join("、") : t("caps.modelsEmpty");
+});
+
+function onModelsPicked(overrides: Record<string, StagePick>) {
+  flowOverrides.value = overrides || {};
+  note.value = t("caps.modelsPicked");
+}
 
 const options = reactive({
   writer_skills: [] as string[],
@@ -316,7 +337,7 @@ async function reload() {
     reserved: ReservedItem[];
     locked: string[];
     flows: FlowItem[];
-    writer_skills: { id: string; name: string; can: string }[];
+    writer_skills: { id: string; name: string; can: string; group?: string; short_id?: string }[];
   }>("/api/workspace/capabilities");
   items.value = data.items || [];
   reserved.value = data.reserved || [];
@@ -325,6 +346,9 @@ async function reload() {
   skills.value = data.writer_skills || [];
   enabled.value = [...(ws.workspace.value?.combo?.enabled || locked.value)];
   syncOptions(ws.workspace.value?.combo?.options || {});
+  if (!Object.keys(flowOverrides.value || {}).length) {
+    flowOverrides.value = { ...((ws.workspace.value as any)?.model_overrides || {}) };
+  }
 }
 
 async function loadOptions() {
@@ -364,6 +388,7 @@ async function saveFlow() {
       name: flowName.value || "未命名流程",
       enabled: enabled.value,
       options: collectOptions(),
+      model_overrides: flowOverrides.value,
       kind: String(ws.project.value?.kind || ""),
       aspect: String(ws.payload.value?.aspect || ""),
     }),
@@ -375,8 +400,16 @@ async function saveFlow() {
 async function useFlow(item: FlowItem) {
   enabled.value = [...item.enabled];
   await ws.saveCombo(item.enabled, "custom", item.name, item.options || {});
+  if (ws.projectId.value) {
+    await api(`/api/projects/${encodeURIComponent(String(ws.projectId.value))}/model-overrides`, {
+      method: "POST",
+      body: JSON.stringify({ overrides: item.model_overrides || {}, save_as_default: false }),
+    });
+    flowOverrides.value = { ...(item.model_overrides || {}) };
+  }
   note.value = t("caps.flowApplied");
   syncOptions(ws.workspace.value?.combo?.options || item.options || {});
+  await reload();
 }
 
 async function removeFlow(id: string) {

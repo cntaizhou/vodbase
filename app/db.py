@@ -50,6 +50,9 @@ def init_db() -> None:
             elapsed_ms INTEGER,
             ok INTEGER,
             detail TEXT,
+            tokens_in INTEGER NOT NULL DEFAULT 0,
+            tokens_out INTEGER NOT NULL DEFAULT 0,
+            seconds REAL NOT NULL DEFAULT 0,
             created_at TEXT
         );
         CREATE TABLE IF NOT EXISTS conversations (
@@ -131,6 +134,15 @@ def init_db() -> None:
     if "account" not in cols:
         conn.execute("ALTER TABLE projects ADD COLUMN account TEXT NOT NULL DEFAULT 'local'")
         conn.commit()
+    usage_cols = {item[1] for item in conn.execute("PRAGMA table_info(usage_log)").fetchall()}
+    for col, ddl in (
+        ("tokens_in", "ALTER TABLE usage_log ADD COLUMN tokens_in INTEGER NOT NULL DEFAULT 0"),
+        ("tokens_out", "ALTER TABLE usage_log ADD COLUMN tokens_out INTEGER NOT NULL DEFAULT 0"),
+        ("seconds", "ALTER TABLE usage_log ADD COLUMN seconds REAL NOT NULL DEFAULT 0"),
+    ):
+        if col not in usage_cols:
+            conn.execute(ddl)
+            conn.commit()
     conn.close()
 
 
@@ -548,8 +560,8 @@ def log_usage(**kwargs: Any) -> None:
     conn = connect()
     conn.execute(
         """
-        INSERT INTO usage_log(project_id, provider, model, capability, tier, stage, key_mask, elapsed_ms, ok, detail, created_at)
-        VALUES(:project_id, :provider, :model, :capability, :tier, :stage, :key_mask, :elapsed_ms, :ok, :detail, :created_at)
+        INSERT INTO usage_log(project_id, provider, model, capability, tier, stage, key_mask, elapsed_ms, ok, detail, tokens_in, tokens_out, seconds, created_at)
+        VALUES(:project_id, :provider, :model, :capability, :tier, :stage, :key_mask, :elapsed_ms, :ok, :detail, :tokens_in, :tokens_out, :seconds, :created_at)
         """,
         {
             "project_id": kwargs.get("project_id"),
@@ -562,6 +574,9 @@ def log_usage(**kwargs: Any) -> None:
             "elapsed_ms": kwargs.get("elapsed_ms") or 0,
             "ok": 1 if kwargs.get("ok") else 0,
             "detail": kwargs.get("detail") or "",
+            "tokens_in": int(kwargs.get("tokens_in") or 0),
+            "tokens_out": int(kwargs.get("tokens_out") or 0),
+            "seconds": float(kwargs.get("seconds") or 0),
             "created_at": now(),
         },
     )

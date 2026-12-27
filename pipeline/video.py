@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 
+from app.db import log_usage
 from models.catalog import unicom_call_id
 from models.client import ModelCallError
 from models.store import mask_key, pick_models, provider_base, provider_keys
@@ -30,11 +31,11 @@ def _call_id(model: dict[str, Any]) -> str:
     return str(model.get("call_id") or model.get("id") or "")
 
 
-def video_model_candidates(preview: bool) -> list[dict[str, Any]]:
+def video_model_candidates(preview: bool, project_id: str | None = None) -> list[dict[str, Any]]:
     tier = "试看档" if preview else "成片档"
-    ranked = pick_models("视频", tier)
+    ranked = pick_models("视频", tier, project_id=project_id)
     if not ranked:
-        ranked = pick_models("视频", "成片档" if preview else "试看档")
+        ranked = pick_models("视频", "成片档" if preview else "试看档", project_id=project_id)
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for model in ranked:
@@ -272,7 +273,7 @@ def generate_shot_video_clip(
     timeout: float = DEFAULT_TIMEOUT,
 ) -> dict[str, Any]:
     """按候选视频模型顺序生成这一镜的视频片段并裁成镜头规格。全部失败时抛出错误。"""
-    candidates = video_model_candidates(preview)
+    candidates = video_model_candidates(preview, project_id=pid)
     if not candidates:
         raise ModelCallError("没有可用的视频模型：请先在模型管理里为视频模型配置服务商密钥并启用")
     prompt = video_prompt(shot, payload or {}, kind=kind)
@@ -295,6 +296,20 @@ def generate_shot_video_clip(
                     raw.unlink(missing_ok=True)
                 except OSError:
                     pass
+                tier = "试看档" if preview else "成片档"
+                log_usage(
+                    project_id=pid,
+                    provider=provider,
+                    model=model.get("id"),
+                    capability="视频",
+                    tier=tier,
+                    stage="preview" if preview else "generate",
+                    key_mask=mask_key(key),
+                    elapsed_ms=int((time.time() - started) * 1000),
+                    seconds=seconds,
+                    ok=True,
+                    detail=f"call_id={call_id}",
+                )
                 return {
                     "ok": True,
                     "provider": provider,
@@ -312,4 +327,16 @@ def generate_shot_video_clip(
                 except OSError:
                     pass
                 continue
+    if candidates:
+        first = candidates[0]
+        log_usage(
+            project_id=pid,
+            provider=str(first.get("provider") or ""),
+            model=first.get("id"),
+            capability="视频",
+            tier="试看档" if preview else "成片档",
+            stage="preview" if preview else "generate",
+            ok=False,
+            detail=("；".join(errors[-2:]) or "视频模型调用失败")[:300],
+        )
     raise ModelCallError("视频模型都没有成功：" + "；".join(errors[-3:]) if errors else "视频模型调用失败")

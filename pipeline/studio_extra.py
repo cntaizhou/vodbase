@@ -75,6 +75,7 @@ def translate_subtitles(pid: str, languages: list[str]) -> dict[str, Any]:
                 pid,
                 use_method=False,
                 system="你是千幕字幕翻译。只输出 JSON 字符串数组，不要解释，不要改变条数和顺序。",
+                capability="翻译",
             )
             match = re.search(r"\[[\s\S]*\]", result["text"])
             translated: list[str] = []
@@ -255,6 +256,7 @@ def translate_onscreen_texts(pid: str, languages: list[str]) -> dict[str, Any]:
                 pid,
                 use_method=False,
                 system="你是千幕画面文字翻译。只输出 JSON 字符串数组，不要解释，不要改变条数和顺序。",
+                capability="翻译",
             )
             match = re.search(r"\[[\s\S]*\]", result["text"])
             translated: list[str] = []

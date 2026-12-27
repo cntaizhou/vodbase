@@ -236,8 +236,10 @@ def run_check() -> dict[str, Any]:
     results.append(_ok("竖屏成片画幅", frame_size({"aspect": "9:16"}, False)[:2] == (1080, 1920), str(frame_size({"aspect": "9:16"}, False))))
     results.append(_ok("横屏成片画幅", frame_size({"aspect": "16:9"}, False)[:2] == (1920, 1080), str(frame_size({"aspect": "16:9"}, False))))
 
-    preview = image_model(True)
-    final = image_model(False)
+    from pipeline.picture import builtin_image_model
+
+    preview = builtin_image_model(True)
+    final = builtin_image_model(False)
     results.append(
         _ok(
             "预览模型",

@@ -30,6 +30,30 @@ def _headers(provider: str, key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
 
+def _usage_from_response(provider: str, data: dict[str, Any]) -> tuple[int, int]:
+    """从各家响应里取输入 / 输出 token 数；取不到或格式不同就记 0（只记调用次数）。"""
+    if not isinstance(data, dict):
+        return 0, 0
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    if provider in {"unicom", "deepseek", "volcengine", "openai"} or usage.get("prompt_tokens") is not None:
+        try:
+            return int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
+        except (TypeError, ValueError):
+            return 0, 0
+    if provider == "anthropic":
+        try:
+            return int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0)
+        except (TypeError, ValueError):
+            return 0, 0
+    if provider == "google":
+        meta = data.get("usageMetadata") if isinstance(data.get("usageMetadata"), dict) else {}
+        try:
+            return int(meta.get("promptTokenCount") or 0), int(meta.get("candidatesTokenCount") or 0)
+        except (TypeError, ValueError):
+            return 0, 0
+    return 0, 0
+
+
 def chat(provider: str, model: dict[str, Any], messages: list[dict[str, Any]], timeout: float = 90) -> dict[str, Any]:
     keys = provider_keys(provider)
     if not keys:
@@ -43,7 +67,14 @@ def chat(provider: str, model: dict[str, Any], messages: list[dict[str, Any]], t
     started = time.time()
     for key in keys:
         try:
-            text = _chat_once(provider, call_id, key, messages, timeout)
+            out = _chat_once(provider, call_id, key, messages, timeout)
+            if isinstance(out, dict):
+                text = str(out.get("text") or "")
+                tokens_in = int(out.get("tokens_in") or 0)
+                tokens_out = int(out.get("tokens_out") or 0)
+            else:
+                text = str(out or "")
+                tokens_in = tokens_out = 0
             return {
                 "ok": True,
                 "text": text,
@@ -52,6 +83,8 @@ def chat(provider: str, model: dict[str, Any], messages: list[dict[str, Any]], t
                 "call_id": call_id,
                 "key_mask": mask_key(key),
                 "elapsed_ms": int((time.time() - started) * 1000),
+                "tokens_in": tokens_in,
+                "tokens_out": tokens_out,
             }
         except Exception as exc:  # noqa: BLE001
             last_error = str(exc)
@@ -156,7 +189,8 @@ def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, A
             res = client.post(url, headers=_headers(provider, key), json=payload)
             res.raise_for_status()
             data = res.json()
-            return _message_text(data["choices"][0]["message"].get("content"))
+            tokens_in, tokens_out = _usage_from_response(provider, data)
+            return {"text": _message_text(data["choices"][0]["message"].get("content")), "tokens_in": tokens_in, "tokens_out": tokens_out}
         if provider == "anthropic":
             url = base + "/v1/messages"
             system = ""
@@ -170,7 +204,8 @@ def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, A
             res = client.post(url, headers=_headers(provider, key), json=payload)
             res.raise_for_status()
             data = res.json()
-            return "".join(part.get("text", "") for part in data.get("content", []))
+            tokens_in, tokens_out = _usage_from_response(provider, data)
+            return {"text": "".join(part.get("text", "") for part in data.get("content", [])), "tokens_in": tokens_in, "tokens_out": tokens_out}
         if provider == "google":
             url = f"{base}/v1beta/models/{call_id}:generateContent"
             contents = []
@@ -187,7 +222,8 @@ def _chat_once(provider: str, call_id: str, key: str, messages: list[dict[str, A
             res.raise_for_status()
             data = res.json()
             parts = data["candidates"][0]["content"]["parts"]
-            return "".join(p.get("text", "") for p in parts)
+            tokens_in, tokens_out = _usage_from_response(provider, data)
+            return {"text": "".join(p.get("text", "") for p in parts), "tokens_in": tokens_in, "tokens_out": tokens_out}
     raise ModelCallError(f"未实现的服务商 {provider}")
 
 

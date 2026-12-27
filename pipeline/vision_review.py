@@ -304,10 +304,15 @@ def _local_issues(
     return issues
 
 
-def pick_vision_model(preview: bool) -> dict[str, Any] | None:
+def pick_vision_model(preview: bool, project_id: str | None = None) -> dict[str, Any] | None:
     tier = "试看档" if preview else "成片档"
     preferred = "deepseek-flash" if preview else "Doubao-Seed-Evolving"
-    ranked = pick_vision_models(tier)
+    from models.store import resolve_stage_override
+
+    override, _source = resolve_stage_override("看图", tier, project_id)
+    if override and str(override.get("id") or "") not in BLOCKED_VISION and str(override.get("call_id") or "") not in BLOCKED_VISION and provider_keys(str(override.get("provider") or "")):
+        return override
+    ranked = pick_vision_models(tier, project_id=project_id)
     usable = []
     for model in ranked:
         model_id = str(model.get("id") or "")
@@ -353,6 +358,8 @@ def _ask_vision(model: dict[str, Any], prompt: str, images: list[Path], project_
             stage=stage,
             key_mask=result.get("key_mask"),
             elapsed_ms=result.get("elapsed_ms"),
+            tokens_in=result.get("tokens_in") or 0,
+            tokens_out=result.get("tokens_out") or 0,
             ok=True,
         )
         parsed = extract_json(result.get("text") or "") or {}
@@ -403,6 +410,8 @@ def describe_images(
         stage=stage,
         key_mask=result.get("key_mask"),
         elapsed_ms=result.get("elapsed_ms"),
+        tokens_in=result.get("tokens_in") or 0,
+        tokens_out=result.get("tokens_out") or 0,
         ok=True,
     )
     return str(result.get("text") or "").strip() or "我看过附图了。"
@@ -514,7 +523,7 @@ def review_shot(
 ) -> dict[str, Any]:
     shot_id = str(shot.get("id") or "")
     stage = "preview" if preview else "generate"
-    model = pick_vision_model(preview)
+    model = pick_vision_model(preview, project_id=pid)
     record: dict[str, Any] = {
         "shot_id": shot_id,
         "stage": stage,
@@ -801,7 +810,7 @@ def review_project(
     shots = payload.get("storyboard") or []
     results = []
     skipped_note = ""
-    model = pick_vision_model(preview)
+    model = pick_vision_model(preview, project_id=pid)
     if not model:
         skipped_note = NO_VISION_NOTE
     previous_ok = True

@@ -6,27 +6,15 @@
       <p v-else-if="!ws.payload.value.script_confirmed" class="muted">{{ t("sb.needScript") }}</p>
       <div v-if="ws.payload.value.storyboard?.length" class="card" style="padding: 12px">
         <h3>{{ t("sb.list") }}</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>{{ t("sb.shot") }}</th><th>{{ t("sb.visual") }}</th><th>{{ t("sb.duration") }}</th><th>{{ t("sb.status") }}</th><th>{{ t("sb.review") }}</th></tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="shot in ws.payload.value.storyboard"
-                :key="'row-' + shot.id"
-                :style="shot.id === current?.id ? 'background:#e7efe9;cursor:pointer' : 'cursor:pointer'"
-                @click="ws.selectedShot.value = shot.id"
-              >
-                <td>{{ shot.id }}</td>
-                <td>{{ shot.visual }}</td>
-                <td>{{ t("sb.seconds", { n: shot.duration }) }}</td>
-                <td>{{ ws.shotStatus(shot.id) }}</td>
-                <td>{{ reviewFor(shot.id) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <t-table
+          :row-key="'id'"
+          :data="shotRows"
+          :columns="shotColumns"
+          size="small"
+          :row-class-name="shotRowClass"
+          table-layout="auto"
+          @row-click="onShotRowClick"
+        />
       </div>
       <div v-if="ws.payload.value.storyboard?.length" class="storyboard-board">
         <aside class="board-col">
@@ -110,6 +98,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
+import type { PrimaryTableCol } from "tdesign-vue-next";
 import useEmblaCarousel from "embla-carousel-vue";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
@@ -120,6 +109,20 @@ const [emblaRef] = useEmblaCarousel({ dragFree: true, containScroll: "trimSnaps"
 const cooperationNote = ref("");
 const liveBusy = ref(false);
 const liveNote = ref("");
+const shotRows = computed(() => (ws.payload.value.storyboard || []) as Record<string, any>[]);
+const shotColumns: PrimaryTableCol[] = [
+  { colKey: "id", title: () => t("sb.shot") },
+  { colKey: "visual", title: () => t("sb.visual") },
+  { colKey: "duration", title: () => t("sb.duration"), cell: (_h: any, { row }: any) => t("sb.seconds", { n: row.duration }) },
+  { colKey: "status", title: () => t("sb.status"), cell: (_h: any, { row }: any) => ws.shotStatus(row.id) },
+  { colKey: "review", title: () => t("sb.review"), cell: (_h: any, { row }: any) => reviewFor(row.id) },
+];
+function shotRowClass({ row }: { row: Record<string, any> }) {
+  return row.id === current.value?.id ? "sb-row-active" : "";
+}
+function onShotRowClick(context: { row: Record<string, any> }) {
+  if (context?.row?.id) ws.selectedShot.value = String(context.row.id);
+}
 
 function assetKind(kind: string) {
   const key = `assetKind.${kind}`;

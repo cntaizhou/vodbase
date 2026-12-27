@@ -61,14 +61,16 @@
         <label style="margin-top: 10px">{{ t("postiz.content") }}</label>
         <t-textarea v-model="content" :autosize="{ minRows: 5 }" :placeholder="t('postiz.contentPh')" />
         <label style="margin-top: 10px">{{ t("postiz.action") }}</label>
-        <div class="row" style="flex-wrap: wrap">
-          <label class="row" style="margin: 0; width: auto"><input type="radio" name="pz-action" style="width: auto" value="draft" v-model="action" /> {{ t("postiz.actionDraft") }}</label>
-          <label class="row" style="margin: 0; width: auto"><input type="radio" name="pz-action" style="width: auto" value="now" v-model="action" /> {{ t("postiz.actionNow") }}</label>
-          <label class="row" style="margin: 0; width: auto"><input type="radio" name="pz-action" style="width: auto" value="schedule" v-model="action" /> {{ t("postiz.actionSchedule") }}</label>
-        </div>
-        <div v-if="action === 'schedule'" class="row" style="margin-top: 8px">
-          <label style="margin: 0">{{ t("postiz.scheduleAt") }}</label>
-          <input v-model="scheduleAt" type="datetime-local" style="max-width: 260px" />
+        <t-radio-group v-model="action" variant="default-filled" style="flex-wrap: wrap">
+          <t-radio-button value="draft">{{ t("postiz.actionDraft") }}</t-radio-button>
+          <t-radio-button value="now">{{ t("postiz.actionNow") }}</t-radio-button>
+          <t-radio-button value="schedule">{{ t("postiz.actionSchedule") }}</t-radio-button>
+        </t-radio-group>
+        <div v-if="action === 'schedule'" class="row" style="margin-top: 8px; align-items: flex-end">
+          <div style="max-width: 260px; width: 100%">
+            <label style="margin-top: 0">{{ t("postiz.scheduleAt") }}</label>
+            <t-date-picker v-model="scheduleAt" enable-time-picker format="YYYY-MM-DD HH:mm" value-type="YYYY-MM-DD HH:mm" style="width: 100%" />
+          </div>
         </div>
         <div class="row" style="margin-top: 10px">
           <t-button theme="primary" variant="base" type="button" :disabled="busy || !integrationId || (!content.trim() && !media) || (action === 'schedule' && !scheduleAt)" @click="submit">

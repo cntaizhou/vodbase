@@ -52,21 +52,21 @@
 
       <div v-if="inputMode === 'novel'">
         <label>{{ t("create.novelFile") }}</label>
-        <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
+        <input type="file" accept=".txt,.md,.docx,.doc" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
         <div v-if="chapters.length">
           <p class="muted">{{ t("create.novelChapters", { n: chapters.length }) }}</p>
           <div class="row" style="max-height: 190px; overflow: auto">
-            <button
+            <t-button
               v-for="item in chapters"
               :key="'ch-' + item.index"
-              type="button"
-              class="small"
-              :class="item.index === chapterIndex ? '' : 'secondary'"
+              size="small"
+              :theme="item.index === chapterIndex ? 'primary' : 'default'"
+              :variant="item.index === chapterIndex ? 'base' : 'outline'"
               @click="pickChapter(item.index)"
             >
               {{ item.title }} ({{ item.chars }} chars)
-            </button>
+            </t-button>
           </div>
         </div>
         <label>{{ t("create.novel") }}</label>
@@ -75,14 +75,14 @@
 
       <div v-if="inputMode === 'script'">
         <label>{{ t("create.scriptLabel") }}</label>
-        <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
+        <input type="file" accept=".txt,.md,.docx,.doc" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
         <t-textarea v-model="importedScript" :autosize="{ minRows: 8 }" :placeholder="t('create.scriptPh')" />
       </div>
 
       <div v-if="inputMode === 'brief'">
         <label>{{ t("create.briefLabel") }}</label>
-        <input type="file" accept=".txt,.md,.docx" @change="onTextFile" />
+        <input type="file" accept=".txt,.md,.docx,.doc" @change="onTextFile" />
         <p class="muted">{{ fileNote }}</p>
         <t-textarea v-model="clientBrief" :autosize="{ minRows: 6 }" :placeholder="t('create.briefPh')" />
         <label>{{ t("create.moreIdea") }}</label>
@@ -96,24 +96,24 @@
         <template v-if="typeId === 'drama' && subtype === '电影'">
           <div>
             <label>{{ t("create.scenesLabel") }}</label>
-            <input v-model="scenes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+            <t-input-number v-model="scenes" min="1" max="60" theme="normal" :placeholder="t('create.scenesPh')" />
           </div>
         </template>
         <template v-if="(typeId === 'drama' && subtype !== '电影') || typeId === 'anime'">
           <div>
             <label>{{ t("create.episodesLabel") }}</label>
-            <input v-model="episodes" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+            <t-input-number v-model="episodes" min="1" max="60" theme="normal" :placeholder="t('create.scenesPh')" />
           </div>
         </template>
         <template v-if="typeId === 'graphic'">
           <div>
             <label>{{ subtype === "连环画" ? t("create.pagesLabel") : t("create.sheetsLabel") }}</label>
-            <input v-model="pages" type="number" min="1" max="60" :placeholder="t('create.scenesPh')" />
+            <t-input-number v-model="pages" min="1" max="60" theme="normal" :placeholder="t('create.scenesPh')" />
           </div>
         </template>
         <div>
           <label>{{ t("create.duration") }}</label>
-          <input v-model="duration" type="number" min="6" max="180" :placeholder="t('create.durationPh')" />
+          <t-input-number v-model="duration" min="6" max="180" theme="normal" :placeholder="t('create.durationPh')" />
         </div>
         <div>
           <label>{{ t("create.aspect") }}</label>
@@ -130,15 +130,15 @@
         <div class="form-grid three" style="max-width: 560px">
           <div>
             <label>{{ t("create.widthMm") }}</label>
-            <input v-model="printWidth" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" />
+            <t-input-number v-model="printWidth" min="0.1" step="0.1" theme="normal" :placeholder="t('exp.optional')" />
           </div>
           <div>
             <label>{{ t("create.heightMm") }}</label>
-            <input v-model="printHeight" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" />
+            <t-input-number v-model="printHeight" min="0.1" step="0.1" theme="normal" :placeholder="t('exp.optional')" />
           </div>
           <div>
             <label>{{ t("create.bleedMm") }}</label>
-            <input v-model="printBleed" type="number" min="0" step="0.1" :placeholder="t('exp.optional')" />
+            <t-input-number v-model="printBleed" min="0" step="0.1" theme="normal" :placeholder="t('exp.optional')" />
           </div>
         </div>
       </template>
@@ -146,10 +146,7 @@
       <template v-if="typeId === 'drama' || typeId === 'anime'">
         <h3>{{ t("create.placementTitle") }}</h3>
         <p class="muted">{{ t("create.placementHint") }}</p>
-        <label class="field-check">
-          <input v-model="placement.enabled" type="checkbox" style="width: auto" />
-          {{ t("create.placementEnable") }}
-        </label>
+        <t-checkbox v-model="placement.enabled">{{ t("create.placementEnable") }}</t-checkbox>
         <div v-if="placement.enabled" class="form-grid">
           <div>
             <label>{{ t("create.placementBrand") }}</label>
@@ -223,10 +220,7 @@
           </t-select>
         </div>
       </div>
-      <label v-if="typeId === 'social'" class="field-check">
-        <input v-model="keepSingle" type="checkbox" />
-        {{ t("create.keepSingle") }}
-      </label>
+      <t-checkbox v-if="typeId === 'social'" v-model="keepSingle">{{ t("create.keepSingle") }}</t-checkbox>
       <p v-if="error" class="banner" style="margin-top: 14px; border-left-color: var(--danger)">{{ error }}</p>
       <div class="actions-bar">
         <t-button theme="primary" variant="base" @click="submit" :disabled="!canEnter || busy">{{ busy ? t("create.submitting") : t("create.submit") }}</t-button>
@@ -394,9 +388,19 @@ async function submit() {
       (typeId.value === "drama" || typeId.value === "anime") && placement.value.enabled && placement.value.brand.trim()
         ? placement.value
         : undefined;
+    let modelOverrides: Record<string, { preview: string; final: string }> | undefined;
+    if (String(route.query.mode || "") === "oneclick") {
+      try {
+        const raw = sessionStorage.getItem("qianmu_oneclick_overrides");
+        if (raw) modelOverrides = JSON.parse(raw);
+      } catch {
+        modelOverrides = undefined;
+      }
+    }
     const created = await api<{ id: string }>("/api/projects", {
       method: "POST",
       body: JSON.stringify({
+        model_overrides: modelOverrides || undefined,
         name: name.value,
         kind: typeId.value,
         subtype: subtype.value,
@@ -437,7 +441,12 @@ async function submit() {
     const mode = String(route.query.mode || "");
     const flowId = String(route.query.flow || "");
     if (mode === "oneclick") {
-      await api(`/api/projects/${created.id}/one-click`, { method: "POST" });
+      try {
+        sessionStorage.removeItem("qianmu_oneclick_overrides");
+      } catch {
+        /* ignore */
+      }
+      await api(`/api/projects/${created.id}/one-click`, { method: "POST", body: JSON.stringify({ model_overrides: modelOverrides || null }) });
       router.push(`/project/${created.id}/studio/home`);
       return;
     }

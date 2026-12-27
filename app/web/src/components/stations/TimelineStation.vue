@@ -35,7 +35,7 @@
         <div v-for="(shot, index) in draft" :key="'edit-' + shot.id" class="row" style="margin: 6px 0">
           <strong style="width: 60px">{{ shot.id }}</strong>
           <span class="muted" style="flex: 1; min-width: 120px">{{ shot.visual }}</span>
-          <input v-model.number="shot.duration" type="number" min="0.5" step="0.1" style="width: 90px" />
+          <t-input-number v-model="shot.duration" min="0.5" step="0.1" theme="normal" style="width: 110px" />
           <span class="muted">{{ t("overview.sec") }}</span>
           <t-button theme="default" variant="outline" type="button" :disabled="index === 0 || saving" @click="move(index, -1)">{{ t("tl.moveUp") }}</t-button>
           <t-button theme="default" variant="outline" type="button" :disabled="index === draft.length - 1 || saving" @click="move(index, 1)">{{ t("tl.moveDown") }}</t-button>
@@ -125,7 +125,7 @@
         <span style="min-width: 160px">{{ item.name }}</span>
         <audio :src="item.url" controls style="max-width: 220px" />
         <span class="muted">{{ t("tl.sfxAt") }}</span>
-        <input v-model.number="sfxStarts[item.file]" type="number" min="0" step="0.1" style="width: 90px" />
+        <t-input-number v-model="sfxStarts[item.file]" min="0" step="0.1" theme="normal" style="width: 110px" />
         <span class="muted">{{ t("overview.sec") }}</span>
         <t-button theme="default" variant="outline" type="button" :disabled="audioBusy" @click="remove(item.kind, item.name)">{{ t("common.delete") }}</t-button>
       </div>
@@ -155,7 +155,7 @@
       </div>
       <p class="muted">{{ t("tl.reviewHint") }}</p>
       <label>{{ t("tl.timecode") }}</label>
-      <input v-model.number="ws.noteTime.value" type="number" step="any" min="0" />
+      <t-input-number v-model="ws.noteTime.value" step="0.1" min="0" theme="normal" />
       <label>{{ t("tl.note") }}</label>
       <t-textarea v-model="ws.noteText.value" :autosize="{ minRows: 3 }" />
       <div class="row" style="margin-top: 10px">

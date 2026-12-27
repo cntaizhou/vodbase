@@ -12,22 +12,33 @@
         @click="$emit('open', item.id)"
       >
         <em class="station-code">{{ item.code }}</em>
-        <span>{{ stationLabel(item.id, item.name) }}</span>
+        <span>{{ item.name }}</span>
       </button>
     </div>
   </nav>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import { t } from "../../i18n";
-import { STATION_GROUPS, TOOL_STATIONS, stationLabel, type StationGroup } from "../../workspace/stations";
+import { STATION_GROUPS, STATIONS, type StationGroup } from "../../workspace/stations";
 
-defineProps<{ current: string }>();
+type NavStation = { id: string; code: string; name: string; next?: string; group?: string };
+const props = defineProps<{ current: string; stations?: NavStation[] }>();
 defineEmits<{ open: [station: string] }>();
 
-const groups = STATION_GROUPS;
+const visible = computed<NavStation[]>(() => {
+  const list = props.stations && props.stations.length ? props.stations : (STATIONS as NavStation[]);
+  return list.filter((item) => item.id !== "home");
+});
+const groups = computed(() => STATION_GROUPS.filter((group) => visible.value.some((item) => stationGroup(item) === group.id)));
 
-function itemsOf(group: StationGroup) {
-  return TOOL_STATIONS.filter((item) => item.group === group);
+function stationGroup(item: NavStation): StationGroup {
+  if (item.group && STATION_GROUPS.some((group) => group.id === item.group)) return item.group as StationGroup;
+  return (STATIONS.find((row) => row.id === item.id)?.group || "prewrite") as StationGroup;
+}
+
+function itemsOf(group: string) {
+  return visible.value.filter((item) => stationGroup(item) === group);
 }
 </script>

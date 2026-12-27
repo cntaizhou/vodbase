@@ -9,14 +9,14 @@ from app.db import connect, now
 from app.paths import ROOT
 from app.runtime_ctx import current_account
 from models.store import load_settings
-from pipeline.cost import cost_limit_value, estimate_project_cost
-from pipeline.picture import image_model, request_still_size
+from pipeline.cost import cost_limit_value
+from pipeline.picture import image_model
 
 STYLE_DIR = ROOT / "templates" / "style"
 TEMPLATES_PATH = STYLE_DIR / "templates.json"
 INDEX_PATH = STYLE_DIR / "index.json"
 COVERS_DIR = STYLE_DIR / "covers"
-PAGE_SIZE = 12
+PAGE_SIZE = 24
 KIND_CATEGORY = {
     "social": "社媒视频",
     "promo": "宣传广告",
@@ -26,6 +26,9 @@ KIND_CATEGORY = {
     "three": "立体内容",
     "audio": "声音与译制",
 }
+CATEGORY_ORDER = ("社媒视频", "宣传广告", "剧情影像", "平面作品", "动画动漫", "立体内容", "声音与译制")
+RATIO_ORDER = ("9:16", "16:9", "4:3", "1:1", "3:4")
+CATEGORY_KIND = {name: kind for kind, name in KIND_CATEGORY.items()}
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -135,6 +138,22 @@ def find_template(template_id: str, account: str | None = None) -> dict[str, Any
     raise RuntimeError("找不到这条模板")
 
 
+def _split_values(value: Any) -> list[str]:
+    """把逗号分隔（或数组）的多选值拆成去重后的列表。"""
+    if value in (None, ""):
+        return []
+    if isinstance(value, (list, tuple, set)):
+        raw = list(value)
+    else:
+        raw = str(value).replace("，", ",").split(",")
+    seen: list[str] = []
+    for entry in raw:
+        text = str(entry or "").strip()
+        if text and text not in seen:
+            seen.append(text)
+    return seen
+
+
 def list_templates(
     *,
     category: str = "",
@@ -150,24 +169,26 @@ def list_templates(
     library = load_library()
     items = all_visible(account)
     query = (q or "").strip().lower()
-    tag_text = (tag or "").strip().lower()
+    tag_values = [text.lower() for text in _split_values(tag)]
+    category_values = [KIND_CATEGORY.get(name, name) for name in _split_values(category)]
+    topic_values = _split_values(topic)
+    kind_values = _split_values(kind)
+    ratio_values = _split_values(ratio)
     filtered = []
     for item in items:
-        if category and category not in (item.get("category") or []) and category not in {
-            KIND_CATEGORY.get(category, ""),
-            category,
-        }:
-            mapped = KIND_CATEGORY.get(category, category)
-            if mapped not in (item.get("category") or []):
-                continue
-        if topic and str(item.get("topic") or "") != topic:
+        item_categories = [str(name) for name in (item.get("category") or [])]
+        if category_values and not any(name in item_categories for name in category_values):
             continue
-        if kind and str(item.get("kind") or "") != kind:
+        if topic_values and str(item.get("topic") or "") not in topic_values:
             continue
-        if ratio and str(item.get("ratio") or "") != ratio:
+        if kind_values and str(item.get("kind") or "") not in kind_values:
+            continue
+        if ratio_values and str(item.get("ratio") or "") not in ratio_values:
             continue
         tags = [str(x).lower() for x in (item.get("tagsZh") or []) + (item.get("tagsEn") or [])]
-        if tag_text and tag_text not in tags and not any(tag_text in value for value in tags):
+        if tag_values and not any(
+            wanted == value or wanted in value for wanted in tag_values for value in tags
+        ):
             continue
         if query:
             blob = " ".join(
@@ -188,8 +209,68 @@ def list_templates(
     start = (page - 1) * page_size
     chunk = filtered[start : start + page_size]
     topics = library.get("topics") or load_index().get("topics") or []
+
+    topic_counts: dict[str, int] = {}
+    category_counts: dict[str, int] = {}
+    ratio_counts: dict[str, int] = {}
+    tag_counts: dict[str, int] = {}
+    video_count = 0
+    image_count = 0
+    for item in items:
+        topic_id = str(item.get("topic") or "")
+        topic_counts[topic_id] = topic_counts.get(topic_id, 0) + 1
+        for name in item.get("category") or []:
+            category_counts[str(name)] = category_counts.get(str(name), 0) + 1
+        ratio_name = str(item.get("ratio") or "")
+        ratio_counts[ratio_name] = ratio_counts.get(ratio_name, 0) + 1
+        if str(item.get("kind") or "") == "image":
+            image_count += 1
+        else:
+            video_count += 1
+        for name in item.get("tagsZh") or []:
+            key = str(name or "").strip()
+            if key:
+                tag_counts[key] = tag_counts.get(key, 0) + 1
+
+    categories = [
+        {
+            "id": CATEGORY_KIND.get(name, ""),
+            "name": name,
+            "count": category_counts.get(name, 0),
+        }
+        for name in CATEGORY_ORDER
+        if category_counts.get(name, 0) > 0
+    ]
+    topic_options = []
+    for entry in topics:
+        entry_data = dict(entry)
+        entry_data["count"] = topic_counts.get(str(entry.get("id") or ""), 0)
+        topic_options.append(entry_data)
+    for topic_id, count in topic_counts.items():
+        if not any(str(entry.get("id") or "") == topic_id for entry in topic_options):
+            topic_options.append({"id": topic_id, "titleZh": topic_id, "titleEn": topic_id, "reserved": False, "count": count})
+    ratio_options = [
+        {"name": name, "count": ratio_counts.get(name, 0)}
+        for name in RATIO_ORDER
+        if ratio_counts.get(name, 0) > 0
+    ]
+    for ratio_name, count in ratio_counts.items():
+        if ratio_name and not any(entry["name"] == ratio_name for entry in ratio_options):
+            ratio_options.append({"name": ratio_name, "count": count})
+    tag_options = [
+        {"name": name, "count": count}
+        for name, count in sorted(tag_counts.items(), key=lambda pair: (-pair[1], pair[0]))[:40]
+    ]
     return {
-        "topics": topics,
+        "topics": topic_options,
+        "categories": categories,
+        "tags": tag_options,
+        "ratios": ratio_options,
+        "stats": {
+            "total": len(items),
+            "video": video_count,
+            "image": image_count,
+        },
         "items": [_public_item(item) for item in chunk],
         "total": len(filtered),
         "page": page,
@@ -339,17 +420,59 @@ def cover_estimate() -> dict[str, Any]:
         model = image_model(True)
     except Exception:
         model = None
-    estimate = estimate_project_cost("_style_covers")
     limit = cost_limit_value()
+    estimate_yuan: float | None = None
+    price_text = ""
+    if model:
+        from models.store import effective_models
+        from pipeline.cost import estimate_charge
+
+        for item in effective_models():
+            if item.get("id") == model.get("id") or item.get("call_id") == model.get("call_id"):
+                price_text = str(item.get("price") or "")
+                break
+        estimate_yuan, _mode = estimate_charge(price_text, calls=len(missing))
     return {
         "missing": len(missing),
         "calls": len(missing),
         "model": (model or {}).get("id") or "",
         "tier": "试看档",
         "cost_limit": limit,
-        "known_yuan": estimate.get("known_yuan") or 0,
-        "note": "默认不自动批量生成封面。生成前会按缺少封面的条数计算预计调用次数。",
+        "known_yuan": round(estimate_yuan, 4) if estimate_yuan is not None else 0,
+        "price": price_text,
+        "note": "默认不自动批量生成封面。生成前会按缺少封面的条数和默认图片模型单价计算预计费用。",
     }
+
+
+COVER_SIZES = {
+    "9:16": "864x1536",
+    "3:4": "960x1280",
+    "1:1": "1024x1024",
+    "4:3": "1280x960",
+    "16:9": "1536x864",
+}
+
+
+def _save_cover(source: Path, target: Path, ratio: str) -> None:
+    from PIL import Image
+
+    if not source.exists() or source.stat().st_size < 1000:
+        raise RuntimeError("出图文件不完整，没有做成封面")
+    with Image.open(source) as image:
+        width, height = image.size
+        if ratio in {"9:16", "3:4"}:
+            if width >= height:
+                raise RuntimeError("出图是横画面，竖版封面没有做成")
+        elif ratio == "1:1":
+            if abs(width - height) > max(width, height) * 0.08:
+                raise RuntimeError("出图不是方构图，方版封面没有做成")
+        elif height >= width:
+            raise RuntimeError("出图是竖画面，横版封面没有做成")
+        converted = image.convert("RGB")
+    converted.thumbnail((720, 720))
+    converted.save(target, "PNG")
+    if source.resolve() != target.resolve() and source.exists():
+        source.unlink(missing_ok=True)
 
 
 def generate_covers(confirm: bool = False, limit: int = 0) -> dict[str, Any]:
@@ -359,53 +482,51 @@ def generate_covers(confirm: bool = False, limit: int = 0) -> dict[str, Any]:
     if not confirm:
         return {**info, "started": False, "note": "请先确认预计调用次数，再开始生成。"}
     cap = cost_limit_value()
-    if cap is not None and float(info.get("known_yuan") or 0) >= cap:
+    library = load_library()
+    wanted = [item for item in library.get("templates") or [] if not (COVERS_DIR / f"{item['id']}.png").exists()]
+    if limit and limit > 0:
+        wanted = wanted[:limit]
+    missing = int(info.get("missing") or 0)
+    unit_yuan = (float(info.get("known_yuan") or 0) / missing) if missing else 0.0
+    if cap is not None and unit_yuan * len(wanted) >= cap:
         raise RuntimeError("已经达到费用上限，没有生成封面。")
-    from pipeline.picture import _generate_with_size, _normalize_still
+    from pipeline.picture import _generate_with_size
 
     model = image_model(True)
     COVERS_DIR.mkdir(parents=True, exist_ok=True)
     done = 0
     failed = 0
-    library = load_library()
-    wanted = [item for item in library.get("templates") or [] if not (COVERS_DIR / f"{item['id']}.png").exists()]
-    if limit and limit > 0:
-        wanted = wanted[:limit]
+    failures: list[dict[str, str]] = []
     for item in wanted:
-        if cap is not None:
-            spent = estimate_project_cost("_style_covers")
-            if float(spent.get("known_yuan") or 0) >= cap:
-                break
+        if cap is not None and unit_yuan * (done + failed) >= cap:
+            break
         prompt = str(item.get("promptZh") or item.get("promptEn") or item.get("titleZh") or "")
         prompt = (
             f"{prompt[:400]}。只画看得见的画面，不要出现文字、字幕、水印或标志。"
             "这是风格模板的预览封面。"
         )
-        size = request_still_size(str(item.get("ratio") or "9:16"), True)
+        ratio = str(item.get("ratio") or "9:16")
+        size = COVER_SIZES.get(ratio, "1280x720")
         target = COVERS_DIR / f"{item['id']}.png"
         try:
             result = _generate_with_size(model, prompt, target, size)
-            ratio = str(item.get("ratio") or "")
-            _normalize_still(
-                Path(result["path"]),
-                target,
-                vertical=ratio in {"9:16", "3:4"},
-                preview=True,
-                square=ratio == "1:1",
-            )
-            item["cover"] = str(target.relative_to(ROOT)).replace("\\", "/")
+            _save_cover(Path(result["path"]), target, ratio)
             done += 1
-        except Exception:
+        except Exception as exc:  # noqa: BLE001
             failed += 1
+            if len(failures) < 5:
+                failures.append({"id": str(item.get("id") or ""), "error": str(exc)[:160]})
             continue
-    TEMPLATES_PATH.write_text(json.dumps(library, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {
+    result_payload: dict[str, Any] = {
         "started": True,
         "generated": done,
         "failed": failed,
         "remaining": cover_estimate()["missing"],
         "note": "失败的条目继续显示文字卡片。封面缓存在开发目录内。",
     }
+    if failures:
+        result_payload["failures"] = failures
+    return result_payload
 
 
 def adapt_prompt(item: dict[str, Any], aspect: str, language: str = "zh") -> str:

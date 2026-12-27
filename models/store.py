@@ -449,6 +449,104 @@ def provider_base(provider_id: str) -> str:
     return cfg.get("base_url") or spec["base_url"]
 
 
+
+# 流程里会用到模型的环节（默认模型设置页 + 一键生成选择模型都按这份清单）
+STAGES: list[dict[str, Any]] = [
+    {
+        "key": "text",
+        "capability": "文本推理",
+        "group": "文本",
+        "label": "文本推理",
+        "desc": "策划稿、剧本、分镜、对话改稿与字幕 / 画面文字翻译",
+        "note": "编剧、分镜和翻译都会优先用这里设的模型；不设时按档位与联通优先规则自动选。",
+    },
+    {
+        "key": "vision",
+        "capability": "看图",
+        "group": "图片",
+        "label": "看图校对",
+        "desc": "检查静帧是否符合分镜和确认稿；排除 deepseek-v4-pro",
+        "note": "看图校对不能关闭；这里只决定用哪个能看图的模型。",
+    },
+    {
+        "key": "image",
+        "capability": "图片",
+        "group": "图片",
+        "label": "出图",
+        "desc": "分镜静帧、角色定妆参考与封面底图（当前只支持火山 Seedream 接口）",
+        "note": "不设时试看档默认 Doubao-Seedream-5.0-flash，成片档默认 Doubao-Seedream-5.5。",
+        "providers": ["volcengine"],
+    },
+    {
+        "key": "video",
+        "capability": "视频",
+        "group": "视频",
+        "label": "AI 生视频",
+        "desc": "AI 生图生视频路线的镜头视频（联通元景 / 火山 Seedance / Vidu）",
+        "note": "失败时会按候选顺序回落到下一个视频模型，最后回落到首帧推拉。",
+        "providers": ["unicom", "volcengine", "vidu"],
+    },
+    {
+        "key": "speech",
+        "capability": "语音",
+        "group": "语音",
+        "label": "外部语音合成（回落备用）",
+        "desc": "外部 TTS 模型（目前接入火山语音合成）；本机配音默认仍是 GPT-SoVITS",
+        "note": "本机 GPT-SoVITS 仍是默认配音；只有当本机未就绪或合成失败、且这里选了火山语音模型并配置了火山密钥时，才会回落调用外部语音合成并记入用量。",
+    },
+    {
+        "key": "translate",
+        "capability": "翻译",
+        "group": "翻译",
+        "label": "翻译",
+        "desc": "多语言字幕 / 画面文字翻译；不设时由文本推理模型兼任",
+        "note": "选了翻译专属模型且可用时会优先用它，否则仍用文本推理模型。",
+        "fallback_capability": "文本推理",
+    },
+    {
+        "key": "embedding",
+        "capability": "向量",
+        "group": "向量",
+        "label": "向量检索",
+        "desc": "语义检索与相似匹配（预留预设）",
+        "note": "当前流程还没有自动调用向量模型；这里先保留预设和候选清单。",
+        "reserved": True,
+    },
+    {
+        "key": "3d",
+        "capability": "3D",
+        "group": "3D",
+        "label": "3D 生成",
+        "desc": "三维模型 / 产品展示生成（预留预设；本机 3D 展示走 Blender）",
+        "note": "当前三维角色与展示用 Blender / 上传 GLB；外部 3D 模型先保留预设。",
+        "reserved": True,
+    },
+    {
+        "key": "bgm",
+        "capability": "配乐",
+        "group": "配乐",
+        "label": "配乐（BGM）",
+        "desc": "本机 ACE-Step 1.5 原模型配乐与音效；不调用外部配乐模型",
+        "note": "用户没提供音乐时默认用本机 ACE-Step 1.5（已安装）；本机波形合成仅作备用。",
+        "fixed": "本机 ACE-Step 1.5 原模型",
+        "local_fixed": True,
+        "reserved": True,
+    },
+    {
+        "key": "code_animation",
+        "capability": "代码动画",
+        "group": "代码动画",
+        "label": "代码动画渲染",
+        "desc": "Three.js / Manim / Motion Canvas / WebGPU 四套本机引擎",
+        "note": "代码动画在作品里按需选择引擎并由本机渲染，不调用外部模型。",
+        "fixed": "本机引擎：Three.js / Manim / Motion Canvas / WebGPU",
+        "local_fixed": True,
+        "reserved": True,
+    },
+]
+STAGE_BY_CAP: dict[str, dict[str, Any]] = {str(item["capability"]): item for item in STAGES}
+STAGE_BY_KEY: dict[str, dict[str, Any]] = {str(item["key"]): item for item in STAGES}
+
 DEFAULT_PLATFORMS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
 
 
@@ -463,6 +561,9 @@ def load_settings() -> dict[str, Any]:
         "default_platforms": list(DEFAULT_PLATFORMS),
         "trash_retention_days": 30,
         "cost_limit": None,
+        "cost_action": "block",
+        "cost_warn_ratio": 80,
+        "stage_models": {},
         "preferred_text_models": {"preview": "", "final": ""},
         "onboarding_done": False,
         "listen_host": "127.0.0.1",
@@ -513,35 +614,125 @@ def save_settings(data: dict[str, Any]) -> dict[str, Any]:
 VISION_BLOCKED = {"deepseek-v4-pro"}
 
 
-def pick_vision_models(tier: str) -> list[dict[str, Any]]:
-    ranked = pick_models("看图", tier)
-    return [m for m in ranked if m.get("id") not in VISION_BLOCKED and m.get("call_id") not in VISION_BLOCKED]
+def _tier_key(tier: str) -> str:
+    return "preview" if str(tier) in {"试看档", "preview"} else "final"
 
 
-def pick_models(capability: str, tier: str) -> list[dict[str, Any]]:
-    models = [m for m in effective_models() if capability in m["capabilities"] and m.get("enabled", True)]
+def _norm_stage_entry(raw: Any) -> dict[str, str]:
+    entry = {"preview": "", "final": ""}
+    if isinstance(raw, dict):
+        entry["preview"] = str(raw.get("preview") or "").strip()
+        entry["final"] = str(raw.get("final") or "").strip()
+    return entry
+
+
+def settings_stage_models() -> dict[str, dict[str, str]]:
+    """全局默认模型（按环节 × 试看/成片）；兼容旧的 preferred_text_models。"""
+    settings = load_settings()
+    raw = settings.get("stage_models") if isinstance(settings.get("stage_models"), dict) else {}
+    out: dict[str, dict[str, str]] = {}
+    for cap in STAGE_BY_CAP:
+        out[cap] = _norm_stage_entry(raw.get(cap))
+    pref = settings.get("preferred_text_models") if isinstance(settings.get("preferred_text_models"), dict) else {}
+    if not out["文本推理"]["preview"]:
+        out["文本推理"]["preview"] = str(pref.get("preview") or "").strip()
+    if not out["文本推理"]["final"]:
+        out["文本推理"]["final"] = str(pref.get("final") or "").strip()
+    return out
+
+
+def sanitize_model_overrides(raw: Any) -> dict[str, dict[str, str]]:
+    """把项目 / 一键生成传入的模型覆盖整理成 {能力: {preview, final}}，只保留流程环节和有效模型 ID。"""
+    if not isinstance(raw, dict):
+        return {}
+    known = {str(m.get("id")): m for m in effective_models()}
+    out: dict[str, dict[str, str]] = {}
+    for cap, value in raw.items():
+        if str(cap) not in STAGE_BY_CAP or not isinstance(value, dict):
+            continue
+        entry = {"preview": "", "final": ""}
+        for key in ("preview", "final"):
+            mid = str(value.get(key) or "").strip()
+            if mid and mid in known and str(cap) in (known[mid].get("capabilities") or []):
+                entry[key] = mid
+        if entry["preview"] or entry["final"]:
+            out[str(cap)] = entry
+    return out
+
+
+def project_model_overrides(project_id: str = "") -> dict[str, dict[str, str]]:
+    pid = str(project_id or "").strip()
+    if not pid:
+        try:
+            from app.runtime_ctx import current_project
+
+            pid = current_project()
+        except Exception:  # noqa: BLE001
+            pid = ""
+    if not pid:
+        return {}
+    try:
+        from app.db import get_project
+
+        row = get_project(pid)
+        if not row:
+            return {}
+        payload = row.get("payload") or {}
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        return sanitize_model_overrides(payload.get("model_overrides") or {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _override_candidates(capability: str, tier_key: str, project_id: str = "") -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    proj_map = project_model_overrides(project_id)
+    item = proj_map.get(capability)
+    if isinstance(item, dict) and str(item.get(tier_key) or "").strip():
+        found.append((str(item[tier_key]).strip(), "project"))
+    stage = settings_stage_models().get(capability) or {}
+    if str(stage.get(tier_key) or "").strip():
+        found.append((str(stage[tier_key]).strip(), "global"))
+    return found
+
+
+def resolve_stage_override(
+    capability: str,
+    tier: str,
+    project_id: str | None = None,
+    providers: tuple[str, ...] = (),
+) -> tuple[dict[str, Any] | None, str]:
+    """按 项目覆盖 → 全局默认 的顺序找指定模型；不可用（停用 / 没密钥 / 能力不符 / 服务商不支持）时忽略。"""
+    pid = str(project_id or "").strip()
+    tier_key = _tier_key(tier)
+    found = _override_candidates(capability, tier_key, pid)
+    if not found:
+        return None, ""
     local = load_local()
+    by_id = {str(m.get("id")): m for m in effective_models()}
+    for wanted, source in found:
+        model = by_id.get(wanted)
+        if not model:
+            continue
+        if capability not in (model.get("capabilities") or []):
+            continue
+        if not model.get("enabled", True):
+            continue
+        cfg = local["providers"].get(str(model.get("provider"))) or {}
+        if not cfg.get("enabled", True):
+            continue
+        if not provider_keys(str(model.get("provider"))):
+            continue
+        if providers and str(model.get("provider")) not in providers:
+            continue
+        return model, source
+    return None, ""
 
-    def enabled(m: dict[str, Any]) -> bool:
-        cfg = local["providers"].get(m["provider"]) or {}
-        return cfg.get("enabled", True) and m.get("enabled", True)
 
-    models = [m for m in models if enabled(m)]
+def _auto_rank(models: list[dict[str, Any]], tier: str) -> list[dict[str, Any]]:
     preferred_tier = [m for m in models if tier in (m.get("tiers") or []) or "待核对" in (m.get("tiers") or [])]
     pool = preferred_tier or models
-
-    # 首次设置引导里选定的文本模型优先用于对应档位；仍须启用、有密钥且能力匹配。
-    if capability == "文本推理":
-        try:
-            pref = load_settings().get("preferred_text_models") or {}
-        except Exception:  # noqa: BLE001
-            pref = {}
-        wanted = str(pref.get("preview" if tier == "试看档" else "final") or "").strip()
-        if wanted:
-            preferred = [m for m in models if m.get("id") == wanted]
-            if preferred:
-                rest = [m for m in pool if m.get("id") != wanted]
-                pool = preferred + rest
 
     def rank(m: dict[str, Any]) -> tuple[int, int, int]:
         provider_rank = 0 if m["provider"] == "unicom" else (1 if m["provider"] in {"volcengine", "deepseek", "vidu"} else 2)
@@ -550,3 +741,212 @@ def pick_models(capability: str, tier: str) -> list[dict[str, Any]]:
         return (has_key, provider_rank, pending)
 
     return sorted(pool, key=rank)
+
+
+def _capability_models(capability: str) -> list[dict[str, Any]]:
+    local = load_local()
+    out: list[dict[str, Any]] = []
+    for model in effective_models():
+        if capability not in (model.get("capabilities") or []):
+            continue
+        cfg = local["providers"].get(str(model.get("provider"))) or {}
+        if not cfg.get("enabled", True) or not model.get("enabled", True):
+            continue
+        out.append(model)
+    return out
+
+
+def pick_vision_models(tier: str, project_id: str | None = None) -> list[dict[str, Any]]:
+    ranked = pick_models("看图", tier, project_id=project_id)
+    return [m for m in ranked if m.get("id") not in VISION_BLOCKED and m.get("call_id") not in VISION_BLOCKED]
+
+
+def pick_models(
+    capability: str,
+    tier: str = "试看档",
+    project_id: str | None = None,
+    fallback_capability: str = "",
+    allow_fallback: bool = True,
+) -> list[dict[str, Any]]:
+    """按 项目覆盖 → 全局默认（环节与档位） → 现有档位与排序规则 返回候选模型。
+
+    指定了覆盖模型但本机不可用（停用 / 服务商停用 / 没密钥 / 能力不符）时忽略覆盖，按默认规则回落。
+    capability 没有可用候选且给了 fallback_capability 时（如翻译回落到文本推理），用回落能力再选一次。
+    """
+    pid = str(project_id or "").strip()
+    tier_key = _tier_key(tier)
+    models = _capability_models(capability)
+    found = _override_candidates(capability, tier_key, pid)
+    picked_cap = capability
+    if not models and fallback_capability and allow_fallback:
+        fb_models = _capability_models(fallback_capability)
+        if fb_models:
+            models = fb_models
+            picked_cap = fallback_capability
+            if not found:
+                found = _override_candidates(fallback_capability, tier_key, pid)
+    ranked = _auto_rank(models, tier)
+    if fallback_capability and picked_cap == capability:
+        fb_models = _capability_models(fallback_capability)
+        if fb_models:
+            seen_ids = {str(m.get("id")) for m in ranked}
+            ranked = ranked + [m for m in _auto_rank(fb_models, tier) if str(m.get("id")) not in seen_ids]
+    for wanted, _source in found:
+        chosen = next((m for m in ranked if m.get("id") == wanted), None) or next((m for m in models if m.get("id") == wanted), None)
+        if chosen and provider_keys(str(chosen.get("provider"))):
+            rest = [m for m in ranked if m.get("id") != wanted]
+            return [chosen] + rest
+    return ranked
+
+
+def stage_model_matrix(project_id: str = "") -> dict[str, Any]:
+    """默认模型设置页的数据：每个环节的候选模型、全局默认、项目覆盖、当前生效与来源。"""
+    pid = str(project_id or "").strip()
+    settings_map = settings_stage_models()
+    proj_map = project_model_overrides(pid)
+    local = load_local()
+    all_models = effective_models()
+    rows: list[dict[str, Any]] = []
+    for stage in STAGES:
+        cap = str(stage["capability"])
+        providers = tuple(stage.get("providers") or ())
+        options: list[dict[str, Any]] = []
+        for model in all_models:
+            if cap not in (model.get("capabilities") or []):
+                continue
+            provider = str(model.get("provider") or "")
+            cfg = local["providers"].get(provider) or {}
+            provider_enabled = bool(cfg.get("enabled", True))
+            has_key = bool(provider_keys(provider))
+            enabled = bool(model.get("enabled", True))
+            reason = ""
+            if not provider_enabled:
+                reason = "服务商已停用"
+            elif not has_key:
+                reason = "服务商未配置密钥"
+            elif not enabled:
+                reason = "模型已停用"
+            elif providers and provider not in providers:
+                reason = "当前接口只支持 " + " / ".join(providers)
+            options.append(
+                {
+                    "id": model.get("id"),
+                    "name": model.get("name") or model.get("id"),
+                    "provider": provider,
+                    "provider_name": str(cfg.get("name") or provider),
+                    "call_id": model.get("call_id") or model.get("id"),
+                    "tiers": list(model.get("tiers") or []),
+                    "price": model.get("price") or "",
+                    "enabled": enabled,
+                    "provider_enabled": provider_enabled,
+                    "has_key": has_key,
+                    "usable": not reason,
+                    "reason": reason,
+                }
+            )
+        options.sort(key=lambda x: (not x["usable"], str(x["name"] or "").lower()))
+
+        def effective(tier_key: str) -> tuple[dict[str, Any] | None, str]:
+            found = _override_candidates(cap, tier_key, pid)
+            by_id = {str(m.get("id")): m for m in all_models}
+            for wanted, source in found:
+                m = by_id.get(wanted)
+                if not m or cap not in (m.get("capabilities") or []):
+                    continue
+                cfg = local["providers"].get(str(m.get("provider"))) or {}
+                if not m.get("enabled", True) or not cfg.get("enabled", True) or not provider_keys(str(m.get("provider"))):
+                    continue
+                if providers and str(m.get("provider")) not in providers:
+                    continue
+                return (
+                    {"id": m.get("id"), "name": m.get("name") or m.get("id"), "provider": m.get("provider"), "price": m.get("price") or ""},
+                    source,
+                )
+            auto = pick_models(cap, "试看档" if tier_key == "preview" else "成片档", fallback_capability=str(stage.get("fallback_capability") or ""))
+            for m in auto:
+                provider = str(m.get("provider") or "")
+                if not m.get("enabled", True):
+                    continue
+                if providers and provider not in providers:
+                    continue
+                if not provider_keys(provider):
+                    continue
+                return (
+                    {"id": m.get("id"), "name": m.get("name") or m.get("id"), "provider": m.get("provider"), "price": m.get("price") or ""},
+                    "auto",
+                )
+            return None, "none"
+
+        eff_preview, src_preview = effective("preview")
+        eff_final, src_final = effective("final")
+        rows.append(
+            {
+                "key": stage["key"],
+                "capability": cap,
+                "group": stage["group"],
+                "label": stage["label"],
+                "desc": stage["desc"],
+                "note": stage.get("note") or "",
+                "reserved": bool(stage.get("reserved")),
+                "not_connected": bool(stage.get("not_connected")),
+                "local_fixed": bool(stage.get("local_fixed")),
+                "fixed": "本机 GPT-SoVITS（默认配音）" if stage["key"] == "speech" else str(stage.get("fixed") or ""),
+                "global": settings_map.get(cap) or {"preview": "", "final": ""},
+                "project": proj_map.get(cap) or {"preview": "", "final": ""},
+                "effective": {"preview": eff_preview, "final": eff_final},
+                "source": {"preview": src_preview, "final": src_final},
+                "options": options,
+            }
+        )
+    return {"stages": rows, "project_id": pid, "project_active": bool(pid), "note": "不设时按档位与现有规则自动选；项目覆盖优先于全局默认；覆盖模型不可用时自动回落到默认。"}
+
+
+def save_stage_models(data: dict[str, Any]) -> dict[str, Any]:
+    """保存全局默认模型（按环节 × 试看/成片）。空字符串表示改回自动。"""
+    if not isinstance(data, dict):
+        raise ValueError("默认模型数据格式不对")
+    current = dict(settings_stage_models())
+    by_id = {str(m.get("id")): m for m in effective_models()}
+    local = load_local()
+    cleaned: dict[str, dict[str, str]] = {}
+    for stage in STAGES:
+        cap = str(stage["capability"])
+        raw = data.get(cap) if isinstance(data.get(cap), dict) else (data.get(str(stage["key"])) if isinstance(data.get(str(stage["key"])), dict) else None)
+        if raw is None:
+            # 未提交的环节保持原值，不因另一环节缺密钥 / 被停用而连坐失败
+            cleaned[cap] = _norm_stage_entry(current.get(cap))
+            continue
+        entry = _norm_stage_entry(raw)
+        providers = tuple(stage.get("providers") or ())
+        for key in ("preview", "final"):
+            mid = str(entry.get(key) or "").strip()
+            if not mid:
+                entry[key] = ""
+                continue
+            model = by_id.get(mid)
+            if not model:
+                raise ValueError(f"{stage['label']}选的模型 {mid} 不存在")
+            if cap not in (model.get("capabilities") or []):
+                raise ValueError(f"{stage['label']}选的 {model.get('name') or mid} 不具备「{cap}」能力")
+            if not model.get("enabled", True):
+                raise ValueError(f"{stage['label']}选的 {model.get('name') or mid} 已停用")
+            provider = str(model.get("provider") or "")
+            cfg = local["providers"].get(provider) or {}
+            if not cfg.get("enabled", True):
+                raise ValueError(f"{stage['label']}选的 {model.get('name') or mid} 所属服务商已停用")
+            if not provider_keys(provider):
+                raise ValueError(f"{stage['label']}选的 {model.get('name') or mid} 所属服务商还没有配置密钥")
+            if providers and provider not in providers:
+                raise ValueError(f"{stage['label']}当前只支持 {' / '.join(providers)} 的模型")
+            if cap == "看图" and (mid in VISION_BLOCKED or str(model.get("call_id") or "") in VISION_BLOCKED):
+                raise ValueError("看图校对不能用 deepseek-v4-pro")
+            entry[key] = mid
+        cleaned[cap] = entry
+    settings = load_settings()
+    settings["stage_models"] = cleaned
+    settings["preferred_text_models"] = {
+        "preview": cleaned.get("文本推理", {}).get("preview", ""),
+        "final": cleaned.get("文本推理", {}).get("final", ""),
+    }
+    saved = save_settings(settings)
+    return {"ok": True, "detail": stage_model_matrix(), "saved": saved.get("stage_models") or {}}

@@ -242,6 +242,15 @@ def import_templates() -> dict[str, Any]:
 
 def main() -> None:
     counts = import_templates()
+    curated_dir = OUT_DIR / "curated"
+    if curated_dir.exists() and any(curated_dir.glob("*.json")):
+        import subprocess
+
+        subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("reorganize_style_templates.py"))],
+            check=True,
+        )
+        return
     print(
         f"已导入 {counts['total']} 条（视频 {counts['video']}、图片 {counts['image']}）。"
         f"其他精选 {counts['topics'].get('other', 0)} 条。"

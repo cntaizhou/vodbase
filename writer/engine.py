@@ -91,8 +91,15 @@ def call_writer(
     method_extra: str = "",
     use_method: bool = True,
     system: str = "",
+    capability: str = "文本推理",
 ) -> dict[str, Any]:
-    candidates = pick_models("文本推理", tier)
+    cap = str(capability or "文本推理")
+    candidates = pick_models(
+        cap,
+        tier,
+        project_id=project_id,
+        fallback_capability="" if cap == "文本推理" else "文本推理",
+    )
     errors: list[str] = []
     fallback_note = ""
     system_prompt = system or "你是千幕编剧。只输出用户要求的中文正文，不要解释工具名。"
@@ -100,8 +107,8 @@ def call_writer(
         if not model.get("call_id") and model.get("call_id_status") == "待核对":
             errors.append(f"{model['id']} 调用 ID 待核对")
             continue
-        if "文本推理" not in (model.get("capabilities") or []):
-            errors.append(f"{model['id']} 不是文本模型")
+        if cap not in (model.get("capabilities") or []) and not (cap != "文本推理" and "文本推理" in (model.get("capabilities") or [])):
+            errors.append(f"{model['id']} 不具备「{cap}」能力")
             continue
         if not provider_keys(model["provider"]):
             errors.append(f"{model['provider']} 没有可用密钥")
@@ -128,11 +135,13 @@ def call_writer(
                 project_id=project_id,
                 provider=model["provider"],
                 model=model["id"],
-                capability="文本推理",
+                capability=cap,
                 tier=tier,
                 stage=stage,
                 key_mask=result.get("key_mask"),
                 elapsed_ms=result.get("elapsed_ms"),
+                tokens_in=result.get("tokens_in") or 0,
+                tokens_out=result.get("tokens_out") or 0,
                 ok=True,
             )
             result["fallback_note"] = fallback_note
@@ -144,7 +153,7 @@ def call_writer(
                 project_id=project_id,
                 provider=model["provider"],
                 model=model["id"],
-                capability="文本推理",
+                capability=cap,
                 tier=tier,
                 stage=stage,
                 ok=False,

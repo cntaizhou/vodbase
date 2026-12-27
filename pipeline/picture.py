@@ -27,7 +27,8 @@ _DETECTOR_SIZE: tuple[int, int] | None = None
 _ORIENT_NET = None
 
 
-def image_model(preview: bool) -> dict[str, Any]:
+def builtin_image_model(preview: bool) -> dict[str, Any]:
+    """内置默认出图模型：试看 Seedream 5.0 flash，成片 Seedream 5.5（不受全局默认 / 项目覆盖影响）。"""
     wanted = PREVIEW_MODEL_ID if preview else FINAL_MODEL_ID
     expected = PREVIEW_CALL_ID if preview else FINAL_CALL_ID
     for model in catalog_models():
@@ -39,6 +40,21 @@ def image_model(preview: bool) -> dict[str, Any]:
             raise RuntimeError(f"{wanted} 不是图片模型，没有出图")
         return model
     raise RuntimeError(f"预置清单里没有 {wanted}，没有出图")
+
+
+def image_model(preview: bool, project_id: str | None = None) -> dict[str, Any]:
+    """按 项目覆盖 → 全局默认（默认模型设置页） → 内置 Seedream 默认 选出图模型。"""
+    from models.store import resolve_stage_override
+
+    override, _source = resolve_stage_override(
+        "图片",
+        "试看档" if preview else "成片档",
+        project_id,
+        providers=("volcengine",),
+    )
+    if override:
+        return override
+    return builtin_image_model(preview)
 
 
 TYPE_WORDS = re.compile(r"(微短剧|宣传广告|剧情影像|短剧|电影|电视剧|广告|品牌名|社媒视频)")
@@ -175,7 +191,7 @@ def make_shot_still(
     kind: str = "promo",
     aspect: str = "16:9",
 ) -> dict[str, Any]:
-    model = image_model(preview)
+    model = image_model(preview, project_id=pid)
     tier = "试看档" if preview else "成片档"
     vertical = is_vertical_aspect(aspect)
     square = is_square_aspect(aspect)

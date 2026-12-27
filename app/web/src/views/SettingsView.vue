@@ -12,9 +12,14 @@
       <a href="#mypassword" class="btn small" style="margin-left: 8px">{{ t("auth.changeTitle") }}</a>
     </div>
     <nav class="anchor-nav" :aria-label="t('settings.nav')">
+      <a href="#status">{{ t("settings.statusTitle") }}</a>
       <a href="#basic">{{ t("settings.basicTitle") }}</a>
       <a v-if="isAdmin" href="#accounts">{{ t("auth.accountsTitle") }}</a>
+      <router-link v-if="isAdmin" to="/models">{{ t("nav.models") }}</router-link>
+      <router-link v-if="isAdmin" to="/model-defaults">{{ t("nav.modelDefaults") }}</router-link>
+      <router-link v-if="isAdmin" to="/cost">{{ t("nav.cost") }}</router-link>
       <a v-if="isAdmin" href="#postiz">{{ t("postiz.settingsTitle") }}</a>
+      <a href="#usage">{{ t("settings.usageTitle") }}</a>
       <a href="#env">{{ t("settings.envTitle") }}</a>
       <a v-if="isAdmin" href="#backup">{{ t("settings.backupTitle") }}</a>
       <a href="#fonts">{{ t("settings.fontsTitle") }}</a>
@@ -24,6 +29,40 @@
       <a v-if="isAdmin" href="#disk">{{ t("settings.diskTitle") }}</a>
       <a href="#habits">{{ t("settings.habitsTitle") }}</a>
     </nav>
+    <section class="card" id="status">
+      <div class="row" style="justify-content: space-between; align-items: flex-start; flex-wrap: wrap">
+        <div>
+          <h2>{{ t("settings.statusTitle") }}</h2>
+          <p class="muted">{{ t("settings.statusHint") }}</p>
+        </div>
+        <t-button theme="default" variant="outline" size="small" type="button" @click="loadStatus">{{ t("common.refresh") }}</t-button>
+      </div>
+      <div v-if="status" class="status-tags">
+        <t-tag variant="light" theme="default" class="status-pill" :title="status.local_url || ''">
+          {{ t("top.local", { url: status.local_url || "127.0.0.1" }) }}
+        </t-tag>
+        <t-tag variant="light" :theme="status.env?.ready ? 'success' : 'warning'" class="status-pill">
+          {{ status.env?.ready ? t("top.envReady") : t("top.envWait") }}
+        </t-tag>
+        <t-tag variant="light" :theme="status.gpu_in_use === true ? 'success' : 'default'" class="status-pill" :title="status.gpu_detail || ''">
+          {{ gpuText }}
+        </t-tag>
+        <t-tag variant="light" theme="default" class="status-pill">
+          {{ t("top.disk") }} {{ status.disk?.free_mb ?? 0 }} MB
+        </t-tag>
+        <t-tag v-for="url in status.lan_urls || []" :key="url" variant="light" theme="default" class="status-pill" :title="url">
+          {{ t("top.lan") }} {{ url }}
+        </t-tag>
+        <t-tag variant="light" theme="default" class="status-pill">
+          {{ t("top.costLimit") }} {{ status.cost_limit === null || status.cost_limit === undefined ? t("top.costUnset") : status.cost_limit + " " + t("top.yuan") }}
+        </t-tag>
+        <t-tag variant="light" :theme="(status.usable_models || 0) > 0 ? 'success' : 'warning'" class="status-pill">
+          {{ (status.usable_models || 0) > 0 ? t("top.models", { n: status.usable_models || 0 }) : t("top.noModels") }}
+        </t-tag>
+      </div>
+      <p v-else class="muted">{{ t("common.loading") }}</p>
+      <p v-if="status?.public_note" class="muted" style="font-size: 12px; margin-top: 8px">{{ status.public_note }}</p>
+    </section>
     <section class="card" id="postiz" v-if="isAdmin">
       <h2>{{ t("postiz.settingsTitle") }}</h2>
       <p class="muted">{{ t("postiz.settingsHint") }}</p>
@@ -98,22 +137,13 @@
       </div>
       <div style="margin-top: 12px">
         <div class="muted" style="font-size: 12.5px; font-weight: 600">{{ t("settings.platforms") }}</div>
-        <div class="row" style="flex-wrap: wrap; gap: 12px; margin-top: 4px">
-          <label v-for="item in allowedAspects" :key="item" class="field-check">
-            <input
-              type="checkbox"
-              style="width: auto"
-              :value="item"
-              :checked="defaultPlatforms.includes(item)"
-              @change="togglePlatform(item)"
-            />
-            <span>{{ item }}</span>
-          </label>
-        </div>
+        <t-checkbox-group v-model="defaultPlatforms" style="margin-top: 4px">
+          <t-checkbox v-for="item in allowedAspects" :key="item" :value="item">{{ item }}</t-checkbox>
+        </t-checkbox-group>
       </div>
       <div style="margin-top: 8px; max-width: 220px">
         <label>{{ t("settings.trashRetention") }}</label>
-        <input v-model.number="trashRetentionDays" type="number" min="0" max="3650" />
+        <t-input-number v-model="trashRetentionDays" min="0" max="3650" theme="normal" />
         <p class="muted" style="font-size: 12px">{{ t("settings.trashHint", { n: trashCount }) }}</p>
       </div>
       <div class="form-grid" style="margin-top: 8px">
@@ -216,6 +246,7 @@
       <h2>{{ t("settings.entriesTitle") }}</h2>
       <p class="muted">{{ t("settings.entriesHint") }}</p>
       <div class="row" style="margin-top: 8px">
+        <router-link v-if="isAdmin" class="btn secondary" to="/models">{{ t("nav.models") }}</router-link>
         <router-link class="btn secondary" to="/#trash">{{ t("settings.trashLink", { n: trashCount }) }}</router-link>
         <router-link class="btn secondary" to="/notifications">{{ t("notify.title") }}</router-link>
         <router-link class="btn secondary" to="/ops">{{ t("ops.title") }}</router-link>
@@ -293,14 +324,13 @@
       <p class="muted">{{ t("settings.wmHint") }}</p>
       <div v-if="!watermarks.length" class="muted">{{ t("settings.wmEmpty") }}</div>
       <div v-for="item in watermarks" :key="item.id" class="row" style="justify-content: space-between; margin: 6px 0">
-        <label class="row" style="margin: 0">
-          <input type="radio" name="wm-selected" style="width: auto" :checked="selected === item.id" @change="chooseWatermark(item.id)" />
+        <t-radio :checked="selected === item.id" @change="chooseWatermark(item.id)">
           <span>
             <strong>{{ item.name }}</strong>
             <span class="muted"> · {{ item.kind === "image" ? t("settings.wmImage") : t("settings.wmText") }}</span>
             <span v-if="item.text" class="muted"> · {{ item.text }}</span>
           </span>
-        </label>
+        </t-radio>
         <t-button theme="default" variant="outline" type="button" @click="removeWatermark(item.id)">{{ t("common.delete") }}</t-button>
       </div>
       <div class="row" style="margin-top: 8px">
@@ -388,6 +418,7 @@
     </section>
       <t-dialog
       v-model:visible="resetOpen"
+      attach="body"
       :header="t('auth.resetPwdTitle', { name: resetTarget?.username || '' })"
       :confirm-btn="{ content: t('common.save'), theme: 'primary' }"
       :cancel-btn="{ content: t('common.cancel'), theme: 'default', variant: 'outline' }"
@@ -507,6 +538,31 @@ const postizBaseUrl = ref("http://127.0.0.1:4007");
 const postizKey = ref("");
 const postizBusy = ref(false);
 const postizMessage = ref("");
+type StatusSummary = {
+  env?: { ready?: boolean; gpu?: string; gpu_detail?: string };
+  disk?: { free_mb?: number };
+  cost_limit?: number | null;
+  local_url?: string;
+  lan_urls?: string[];
+  public_note?: string;
+  gpu_in_use?: boolean | null;
+  gpu_detail?: string;
+  usable_models?: number;
+};
+const status = ref<StatusSummary | null>(null);
+const gpuText = computed(() => {
+  if (!status.value) return "";
+  if (status.value.gpu_in_use === true) return t("top.gpuBusy");
+  if (status.value.gpu_in_use === false) return t("top.gpuIdle");
+  return t("top.gpuNone");
+});
+async function loadStatus() {
+  try {
+    status.value = await api<StatusSummary>("/api/status");
+  } catch {
+    /* 状态摘要失败不挡住设置页 */
+  }
+}
 const watermarks = ref<{ id: string; name: string; kind: string; text?: string }[]>([]);
 const selected = ref("");
 const textName = ref("");
@@ -552,14 +608,6 @@ async function loadSettings() {
   agentMasked.value = data.agent_key?.key_masked || "";
   diskFree.value = data.disk?.free_mb || 0;
   diskSuggest.value = data.disk?.suggest || "";
-}
-
-function togglePlatform(item: string) {
-  if (defaultPlatforms.value.includes(item)) {
-    defaultPlatforms.value = defaultPlatforms.value.filter((value) => value !== item);
-  } else {
-    defaultPlatforms.value = [...defaultPlatforms.value, item];
-  }
 }
 
 async function runEnvCheck() {
@@ -774,6 +822,7 @@ onMounted(async () => {
   await loadSettings();
   await loadWatermarks();
   await loadFonts();
+  void loadStatus();
   if (isAdmin.value) {
     await Promise.all([loadBackups(), loadPostiz(), loadAccounts(), loadCasdoor(), loadServices(), loadCache()]);
   }

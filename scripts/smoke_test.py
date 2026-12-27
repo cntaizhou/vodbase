@@ -62,6 +62,16 @@ def main(argv: list[str] | None = None) -> int:
         models = client.get("/api/models")
         check("模型管理（管理员可读）", models.status_code == 200 and bool(models.json().get("providers")), models.text[:120])
 
+        defaults = client.get("/api/model-defaults")
+        defaults_data = defaults.json() if defaults.status_code == 200 else {}
+        check(
+            "默认模型设置（全部流程环节）",
+            defaults.status_code == 200
+            and len(defaults_data.get("stages") or []) == 10
+            and all(s.get("options") is not None for s in defaults_data.get("stages") or []),
+            defaults.text[:120],
+        )
+
         caps = client.get("/api/workspace/capabilities")
         cap_data = caps.json() if caps.status_code == 200 else {}
         cap_count = len(cap_data.get("items") or [])
@@ -88,6 +98,13 @@ def main(argv: list[str] | None = None) -> int:
 
             ws = client.get(f"/api/projects/{pid}/workspace", params={"station": "code"})
             check("读取分工作台数据", ws.status_code == 200 and ws.json().get("project", {}).get("id") == pid, ws.text[:120])
+
+            overrides = client.get(f"/api/projects/{pid}/model-overrides")
+            check(
+                "作品的本次模型选择可读取",
+                overrides.status_code == 200 and isinstance(overrides.json().get("overrides"), dict),
+                overrides.text[:120],
+            )
 
             spec = client.post(
                 f"/api/projects/{pid}/code-animation/spec",

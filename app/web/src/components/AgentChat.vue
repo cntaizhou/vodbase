@@ -16,11 +16,16 @@
       </div>
     </div>
     <div class="chat-composer">
-      <textarea v-model="draft" rows="3" :placeholder="t('agent.placeholder')" @keydown.enter.exact.prevent="send"></textarea>
+      <t-textarea
+        v-model="draft"
+        :autosize="{ minRows: 3, maxRows: 7 }"
+        :placeholder="t('agent.placeholder')"
+        @keydown.enter.exact.prevent="send"
+      />
       <div class="row chat-toolbar">
         <label class="muted attach-label">
           {{ t("agent.attach") }}
-          <input type="file" multiple accept="image/*,.txt,.md,.json" @change="onFiles" />
+          <input type="file" multiple accept="image/*,.txt,.md,.json,.doc,.docx" @change="onFiles" />
         </label>
         <div class="row" style="gap: 6px; margin-left: auto">
           <t-button theme="default" variant="outline" size="small" v-if="projectId" @click="stop" :disabled="busy">{{ t("agent.stop") }}</t-button>
@@ -64,7 +69,8 @@ const waiting = ref("");
 const visionNote = ref("");
 const ops = ref<NonNullable<ChatState["ops"]>>([]);
 const projectId = ref(props.projectId || "");
-const attachments = ref<{ name: string; text: string; image?: string }[]>([]);
+type ChatAttachment = { name: string; text: string; image?: string; file_data?: string };
+const attachments = ref<ChatAttachment[]>([]);
 let timer: number | undefined;
 
 async function readImage(file: File): Promise<string> {
@@ -81,20 +87,45 @@ async function readImage(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.82);
 }
 
+function readFileBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("附件读不出来"));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function onFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files || []);
-  const next: { name: string; text: string; image?: string }[] = [];
+  const next: ChatAttachment[] = [];
+  error.value = "";
   for (const file of files) {
+    const lower = file.name.toLowerCase();
     if (file.type.startsWith("image/")) {
       const image = await readImage(file);
       next.push({ name: file.name, text: "", image });
       continue;
     }
+    if (lower.endsWith(".doc") || lower.endsWith(".docx")) {
+      if (file.size > 20 * 1024 * 1024) {
+        error.value = `《${file.name}》超过 20 MB，请压缩或只附需要的章节。`;
+        continue;
+      }
+      try {
+        const data = await readFileBase64(file);
+        next.push({ name: file.name, text: "", file_data: data });
+      } catch {
+        error.value = `《${file.name}》读不出来，请换一份文件。`;
+      }
+      continue;
+    }
     const text = await file.text();
-    next.push({ name: file.name, text: text.slice(0, 8000) });
+    next.push({ name: file.name, text: text.slice(0, 20000) });
   }
   attachments.value = next;
+  input.value = "";
 }
 
 async function load() {

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import re
+import struct
+import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-TEXT_EXTS = {".txt", ".md", ".docx"}
+TEXT_EXTS = {".txt", ".md", ".docx", ".doc"}
 CHAPTER_RE = re.compile(
     r"^\s*(第\s*[0-9零一二三四五六七八九十百千两]+\s*[章节回卷集篇部]|chapter\s+\d+|楔子|序章|尾声|番外\s*[0-9一二三四五六七八九十]*)",
     re.IGNORECASE,
@@ -46,14 +49,252 @@ def _docx_text(path: Path) -> str:
     return "\n".join(lines)
 
 
+_CFB_END = 0xFFFFFFFA
+_CFB_FREESECT = 0xFFFFFFFF
+_CFB_FATSECT = 0xFFFFFFFD
+_CFB_DIFSECT = 0xFFFFFFFC
+
+
+def _cfb_streams(path: Path) -> dict[str, bytes]:
+    """极简 OLE 复合文档读取器：只取 Word 97-2003 .doc 需要的流，不引入第三方库。"""
+    raw = path.read_bytes()
+    if len(raw) < 512:
+        raise RuntimeError("doc 文件不完整")
+    if raw[:8] != b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        raise RuntimeError("不是有效的 Word 97-2003 .doc 文件")
+    sector_size = 1 << struct.unpack_from("<H", raw, 0x1E)[0]
+    mini_size = 1 << struct.unpack_from("<H", raw, 0x20)[0]
+    first_dir = struct.unpack_from("<I", raw, 0x30)[0]
+    cutoff = struct.unpack_from("<I", raw, 0x38)[0] or 4096
+    first_minifat = struct.unpack_from("<I", raw, 0x3C)[0]
+    num_minifat = struct.unpack_from("<I", raw, 0x40)[0]
+    first_difat = struct.unpack_from("<I", raw, 0x44)[0]
+    num_difat = struct.unpack_from("<I", raw, 0x48)[0]
+
+    def sector(index: int) -> bytes:
+        start = (index + 1) * sector_size
+        return raw[start : start + sector_size]
+
+    difat = list(struct.unpack_from("<109I", raw, 0x4C))
+    seen_difat: set[int] = set()
+    current = first_difat
+    while current not in {_CFB_END, _CFB_FREESECT} and current not in seen_difat and len(seen_difat) <= max(num_difat, 1) + 4:
+        seen_difat.add(current)
+        chunk = sector(current)
+        if len(chunk) < sector_size:
+            break
+        entries = struct.unpack_from(f"<{sector_size // 4}I", chunk, 0)
+        difat.extend(entries[:-1])
+        current = entries[-1]
+    fat: list[int] = []
+    count = 0
+    for fat_sector in difat:
+        if fat_sector in {_CFB_END, _CFB_FREESECT, _CFB_FATSECT, _CFB_DIFSECT}:
+            continue
+        chunk = sector(fat_sector)
+        if len(chunk) < sector_size:
+            continue
+        fat.extend(struct.unpack_from(f"<{sector_size // 4}I", chunk, 0))
+        count += 1
+        if num_difat and count > 0 and len(fat) >= 0 and fat_sector == _CFB_END:
+            break
+
+    def chain(start: int, table: list[int], limit: int = 200000) -> list[int]:
+        out: list[int] = []
+        seen: set[int] = set()
+        current = start
+        while current not in {_CFB_END, _CFB_FREESECT} and current < len(table) and current not in seen and len(out) < limit:
+            seen.add(current)
+            out.append(current)
+            current = table[current]
+        return out
+
+    def read_normal(start: int, size: int | None = None) -> bytes:
+        data = b"".join(sector(i) for i in chain(start, fat))
+        return data if size is None else data[:size]
+
+    dir_bytes = read_normal(first_dir)
+    entries: list[dict[str, Any]] = []
+    for offset in range(0, len(dir_bytes) - 127, 128):
+        entry = dir_bytes[offset : offset + 128]
+        name_len = struct.unpack_from("<H", entry, 0x40)[0]
+        name = entry[: max(0, min(name_len, 64) - 2)].decode("utf-16le", errors="ignore")
+        entry_type = entry[0x42]
+        start_sector = struct.unpack_from("<I", entry, 0x74)[0]
+        size_lo = struct.unpack_from("<I", entry, 0x78)[0]
+        size_hi = struct.unpack_from("<I", entry, 0x7C)[0] if entry_type == 5 else 0
+        entries.append(
+            {
+                "name": name,
+                "type": entry_type,
+                "start": start_sector,
+                "size": size_lo if not size_hi else size_lo,
+            }
+        )
+    if not entries:
+        raise RuntimeError("doc 目录读不出来")
+    root = entries[0]
+    mini_stream = read_normal(root["start"], root["size"]) if root["start"] not in {_CFB_END, _CFB_FREESECT} else b""
+    mini_fat: list[int] = []
+    if first_minifat not in {_CFB_END, _CFB_FREESECT}:
+        mini_raw = read_normal(first_minifat)
+        mini_fat = list(struct.unpack_from(f"<{len(mini_raw) // 4}I", mini_raw, 0)) if mini_raw else []
+
+    def read_mini(start: int, size: int) -> bytes:
+        chunks: list[bytes] = []
+        current = start
+        seen: set[int] = set()
+        while current not in {_CFB_END, _CFB_FREESECT} and current < len(mini_fat) and current not in seen and len(chunks) * mini_size < size + mini_size:
+            seen.add(current)
+            start_off = current * mini_size
+            chunks.append(mini_stream[start_off : start_off + mini_size])
+            current = mini_fat[current]
+        return b"".join(chunks)[:size]
+
+    streams: dict[str, bytes] = {}
+    for entry in entries:
+        if entry["type"] != 2 or not entry["name"]:
+            continue
+        size = int(entry["size"] or 0)
+        if size <= 0:
+            streams[entry["name"]] = b""
+            continue
+        if size < cutoff and mini_stream:
+            streams[entry["name"]] = read_mini(entry["start"], size)
+        else:
+            streams[entry["name"]] = read_normal(entry["start"], size)
+    return streams
+
+
+def _clean_doc_text(text: str) -> str:
+    text = text.replace("\r", "\n").replace("\x07", "\t").replace("\x0b", "\n").replace("\x0c", "\n")
+    text = re.sub(r"[\x00-\x08\x0e-\x1f]", "", text)
+    lines = [line.strip() for line in text.split("\n")]
+    return "\n".join(line for line in lines if line)
+
+
+def _doc_binary_text(path: Path) -> str:
+    """直接解析 Word 97-2003 二进制 .doc（OLE 复合文档 + 片段表）。"""
+    streams = _cfb_streams(path)
+    word = streams.get("WordDocument")
+    if not word or len(word) < 0x200:
+        raise RuntimeError("doc 里没有正文流")
+    flags = struct.unpack_from("<H", word, 0x0A)[0]
+    table_name = "1Table" if (flags & 0x0200) else "0Table"
+    table = streams.get(table_name)
+    if not table:
+        raise RuntimeError("doc 里没有表格流")
+    ccp_text = struct.unpack_from("<I", word, 0x4C)[0] if len(word) >= 0x50 else 0
+    fc_clx = struct.unpack_from("<I", word, 0x01A2)[0]
+    lcb_clx = struct.unpack_from("<I", word, 0x01A6)[0]
+    clx = table[fc_clx : fc_clx + lcb_clx]
+    if not clx:
+        raise RuntimeError("doc 片段表为空")
+    pos = 0
+    while pos < len(clx) and clx[pos] == 0x01:
+        if pos + 3 > len(clx):
+            break
+        cb = struct.unpack_from("<H", clx, pos + 1)[0]
+        pos += 3 + cb
+    if pos + 5 > len(clx) or clx[pos] != 0x02:
+        raise RuntimeError("doc 片段表格式不支持")
+    lcb = struct.unpack_from("<I", clx, pos + 1)[0]
+    plc = clx[pos + 5 : pos + 5 + lcb]
+    if len(plc) < 4:
+        raise RuntimeError("doc 片段表不完整")
+    pieces = (len(plc) - 4) // 12
+    if pieces <= 0:
+        raise RuntimeError("doc 片段表没有文本片段")
+    cps = struct.unpack_from(f"<{pieces + 1}I", plc, 0)
+    pcd_base = 4 * (pieces + 1)
+    out: list[str] = []
+    limit_cp = ccp_text if 0 < ccp_text <= cps[-1] else cps[-1]
+    for index in range(pieces):
+        cp_start, cp_end = cps[index], cps[index + 1]
+        if cp_start >= limit_cp:
+            break
+        cp_end = min(cp_end, limit_cp)
+        count = cp_end - cp_start
+        if count <= 0:
+            continue
+        pcd = plc[pcd_base + index * 8 : pcd_base + index * 8 + 8]
+        if len(pcd) < 8:
+            break
+        fc = struct.unpack_from("<I", pcd, 2)[0]
+        if fc & 0x40000000:
+            offset = (fc & 0x3FFFFFFF) // 2
+            chunk = word[offset : offset + count]
+            try:
+                text = chunk.decode("gb18030")
+            except UnicodeDecodeError:
+                text = chunk.decode("cp1252", errors="ignore")
+        else:
+            offset = fc & 0x3FFFFFFF
+            chunk = word[offset : offset + count * 2]
+            text = chunk.decode("utf-16le", errors="ignore")
+        out.append(text)
+    result = _clean_doc_text("".join(out))
+    if result:
+        return result
+    raise RuntimeError("doc 里没有读到正文")
+
+
+def _doc_word_com_text(path: Path) -> str:
+    """备用：调用本机 Word COM 读取 .doc（仅 Windows 且装有 Word 时可用）。"""
+    script = "\n".join(
+        [
+            "$ErrorActionPreference='Stop'",
+            "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8",
+            "$w=New-Object -ComObject Word.Application",
+            "$w.Visible=$false; $w.DisplayAlerts=0",
+            "try {",
+            "  $d=$w.Documents.Open($args[0], $false, $true)",
+            "  $t=$d.Content.Text",
+            "  $d.Close($false)",
+            "  $t",
+            "} finally {",
+            "  $w.Quit()",
+            "}",
+        ]
+    )
+    with tempfile.TemporaryDirectory(prefix="qianmu-doc-") as folder:
+        script_path = Path(folder) / "read-doc.ps1"
+        script_path.write_text(script, encoding="utf-8-sig")
+        try:
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script_path), str(path)],
+                capture_output=True,
+                timeout=60,
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError("doc 文件读不出来，请另存为 .docx 再导入") from exc
+    output = proc.stdout.decode("utf-8", errors="ignore")
+    cleaned = _clean_doc_text(output)
+    if not cleaned:
+        raise RuntimeError("doc 文件读不出来，请另存为 .docx 再导入")
+    return cleaned
+
+
+def _doc_text(path: Path) -> str:
+    try:
+        return _doc_binary_text(path)
+    except Exception as binary_exc:  # noqa: BLE001
+        try:
+            return _doc_word_com_text(path)
+        except Exception:  # noqa: BLE001
+            raise RuntimeError("旧版 .doc 读不出来，请用 Word 另存为 .docx 再导入") from binary_exc
+
+
 def extract_text(path: Path, filename: str = "") -> str:
     suffix = Path(filename or path.name).suffix.lower()
     if suffix not in TEXT_EXTS:
-        raise RuntimeError("只支持导入 .txt、.md 或 .docx")
+        raise RuntimeError("只支持导入 .txt、.md、.docx 或 .doc")
     if not path.is_file() or path.stat().st_size < 1:
         raise RuntimeError("文件是空的或者不存在")
     if suffix == ".docx":
         text = _docx_text(path)
+    elif suffix == ".doc":
+        text = _doc_text(path)
     else:
         raw = path.read_bytes()
         text = ""

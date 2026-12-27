@@ -32,20 +32,117 @@ def _skill_name(text: str, path: Path) -> str:
     return name[:40]
 
 
+# 编剧技能的界面中文名与简短说明（界面默认中文；技能目录 id 保持原样用于读取技能说明）
+SKILL_LABELS: dict[str, dict[str, str]] = {
+    "character-3d": {"name": "角色三维建模", "can": "依据立绘、三视图或视频参考生成角色建模指导、部件拆解图与分层结构"},
+    "character-rig-craft": {"name": "三维绑定与动画", "can": "骨骼绑定、蒙皮、关节与软组织修形，以及角色动画制作与验收"},
+    "cinetic-studio": {"name": "Cinetic 文字动效", "can": "原创发布广告与产品短片的文字动效与节奏编排"},
+    "creative-director": {"name": "创意总监", "can": "带递归自评估的 AI 创意指导，产出视觉方案与创意方向"},
+    "ffmpeg-skill": {"name": "本机音视频剪辑", "can": "用本机 FFmpeg 做剪切、拼接、重构图、字幕与声音处理"},
+    "logo-design": {"name": "标志与品牌设计", "can": "从需求简报到品牌标志与视觉符号的完整设计方法"},
+    "drama-skills/short-drama": {"name": "短剧总控", "can": "立项配置、制作形态选型、视觉定调、跨环节路由与交付打包"},
+    "drama-skills/short-drama-assets": {"name": "角色场景设定", "can": "从剧本拆解人物、造型、场景、道具、角色声线与跨场连戏锁，写入视觉设定"},
+    "drama-skills/short-drama-breakdown": {"name": "对标拆解", "can": "拆解对标短剧成片，量集长镜长与留钩节奏，也能把成片反推成剧本"},
+    "drama-skills/short-drama-develop": {"name": "立项与分集开发", "can": "把点子、梗概或原著整理成改编方案、立项简报、导演阐述与分集大纲"},
+    "drama-skills/short-drama-edit": {"name": "成片剪辑", "can": "把已生成镜头与配音剪成成片，写剪辑单并做渲染验收"},
+    "drama-skills/short-drama-image-prompts": {"name": "图片提示词", "can": "给角色、场景、道具设定图与首尾帧写可直接使用的静态图片提示词"},
+    "drama-skills/short-drama-novel-analyze": {"name": "长篇小说拆解", "can": "拆解长篇或连载原著：章节索引、改编价值评估、情节提取与分集候选"},
+    "drama-skills/short-drama-produce": {"name": "批量生成执行", "can": "按确认后的清单调用已配置接口生成图片、视频、配音与配乐并记录产物"},
+    "drama-skills/short-drama-review": {"name": "独立审查", "can": "跨场跨镜连戏核查与出片问题归因，只输出问题单、结论与返修要求"},
+    "drama-skills/short-drama-storyboard": {"name": "短剧分镜", "can": "把剧本和视觉设定拆成带调度与首尾帧提示词的分镜表"},
+    "drama-skills/short-drama-video-prompts": {"name": "视频提示词", "can": "把分镜和首帧写成视频提示词，含表演、运镜、口型、环境动态与配乐"},
+    "drama-skills/short-drama-write": {"name": "单集剧本写作", "can": "写、改、润色或格式化一集短剧剧本，保留作者原文与口吻"},
+    "screenwriting-skills/chekhov-dramaturgy": {"name": "契诃夫戏剧法", "can": "用契诃夫式的潜台词与生活流写话剧和剧本"},
+    "screenwriting-skills/ozu-screenplay-style": {"name": "小津安二郎风格", "can": "小津安二郎与野田高梧式的日常静观剧作方法"},
+    "screenwriting-skills/succession-series-writing": {"name": "家族群像剧写法", "can": "《继承之战》式家族群像剧与多线对白写法"},
+    "screenwriting-skills/sw-american-case-studies": {"name": "美国剧作案例", "can": "好莱坞西部片、神经喜剧等美国电影剧作案例分析"},
+    "screenwriting-skills/sw-character-bio": {"name": "人物小传", "can": "人物小传、人物表与角色设定的写法与交付格式"},
+    "screenwriting-skills/sw-character-conflict": {"name": "人物与冲突", "can": "主角与对手设计、三维人物与戏剧冲突方法"},
+    "screenwriting-skills/sw-chinese-opera-banqiang": {"name": "板腔体戏曲", "can": "京剧、豫剧、越剧、秦腔等板腔体唱段与板式写作"},
+    "screenwriting-skills/sw-chinese-opera-banqiang-cases": {"name": "板腔体全本语料", "can": "板腔体全本剧本与创作记录参考语料"},
+    "screenwriting-skills/sw-chinese-opera-qupai": {"name": "曲牌体戏曲", "can": "元杂剧、明清传奇、昆曲、川剧高腔等曲牌填词写作"},
+    "screenwriting-skills/sw-chinese-opera-qupai-cases": {"name": "曲牌体全本语料", "can": "曲牌体全本剧本与创作记录参考语料"},
+    "screenwriting-skills/sw-chinese-series-practice": {"name": "国产剧实务", "can": "国产电视剧创作体系、文档规范与制片流程方法"},
+    "screenwriting-skills/sw-dialogue": {"name": "对白写作", "can": "对白与潜台词写作和修改：说与不说、信息交代与潜文本"},
+    "screenwriting-skills/sw-format-adaptation": {"name": "剧本格式与改编", "can": "剧本格式规范、分页工艺、写作流程与改编方法"},
+    "screenwriting-skills/sw-genre-anatomy": {"name": "类型解剖", "can": "John Truby 的类型节拍、混合类型与类型哲学方法"},
+    "screenwriting-skills/sw-industry-business": {"name": "编剧行业与职业", "can": "剧本交易、买方视角、经纪与职业发展实务"},
+    "screenwriting-skills/sw-japanese-screenwriting": {"name": "日本编剧方法", "can": "日本导演与编剧的原创剧本实战方法"},
+    "screenwriting-skills/sw-korean-french-screenwriting": {"name": "韩国法国编剧方法", "can": "韩国与法国编剧工作坊的实战方法"},
+    "screenwriting-skills/sw-premise-theme": {"name": "前提与主题", "can": "前提、主题立意、选材与一句话故事（logline）"},
+    "screenwriting-skills/sw-scene-craft": {"name": "场景工艺", "can": "场景设计、价值转折、细节道具与悬念情趣方法"},
+    "screenwriting-skills/sw-series-case-studies": {"name": "剧集案例库", "can": "经典美剧剧本片段与结构案例参考"},
+    "screenwriting-skills/sw-series-engine-bible": {"name": "剧集引擎与设定集", "can": "从点子到可售剧集设定：故事引擎、人物关系网与试播集类型"},
+    "screenwriting-skills/sw-series-structure": {"name": "剧集结构", "can": "单集与全季结构、冷开场、幕结构与页数锚点方法"},
+    "screenwriting-skills/sw-sitcom-comedy": {"name": "情景喜剧", "can": "半小时情景喜剧的笑点力学、困境机器与单/多机位格式"},
+    "screenwriting-skills/sw-story-structure": {"name": "故事结构", "can": "三幕结构、节拍表与故事结构方法（融合菲尔德、布莱克·斯奈德等）"},
+    "screenwriting-skills/sw-truby-anatomy": {"name": "有机故事结构", "can": "John Truby 的 22 步骤、道德议题、四角对立与场景编排"},
+    "screenwriting-skills/sw-workflow": {"name": "剧本项目调度", "can": "编剧技能组的主线调度、状态存档与故事圣经管理"},
+    "screenwriting-skills/sw-writers-room": {"name": "编剧室运作", "can": "美剧编剧室的提案、故事拆解与协作流程"},
+}
+
+WRITER_SKILL_GROUPS = {"drama-skills", "screenwriting-skills"}
+
+
+def _skill_description(text: str) -> str:
+    """取 SKILL.md 头部 description 作为中文说明；没有就留空。"""
+    lines = text.splitlines()
+    front: list[str] = []
+    if lines and lines[0].strip() == "---":
+        end = next((index for index, line in enumerate(lines[1:], 1) if line.strip() == "---"), 0)
+        if end:
+            front = lines[1:end]
+    for index, line in enumerate(front):
+        if line.lower().startswith("description:"):
+            value = line.split(":", 1)[1].strip().strip("\"'")
+            if value in {">", "|", ">-", "|-"}:
+                parts: list[str] = []
+                for extra in front[index + 1 :]:
+                    if extra.startswith((" ", "\t")) and extra.strip():
+                        parts.append(extra.strip())
+                    else:
+                        break
+                value = " ".join(parts)
+            return value
+    return ""
+
+
+def _short_skill_desc(desc: str, limit: int = 64) -> str:
+    text = " ".join(str(desc or "").split())
+    if not text:
+        return ""
+    # 中文说明优先保留到第一个句号；过长再截断
+    for sep in ("。", "；", ";"):
+        if sep in text and len(text.split(sep)[0]) >= 6:
+            text = text.split(sep)[0]
+            break
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def skill_display_name(skill_id: str) -> str:
+    item = SKILL_LABELS.get(str(skill_id))
+    if item:
+        return str(item.get("name") or skill_id)
+    return str(skill_id)
+
+
 def _skill_items() -> list[dict[str, Any]]:
     items = []
     if not SKILLS.exists():
         return items
     for path in sorted(SKILLS.rglob("SKILL.md")):
         text = path.read_text(encoding="utf-8", errors="ignore")
-        first = _skill_name(text, path)
+        rel_id = str(path.parent.relative_to(SKILLS)).replace("\\", "/")
+        label = SKILL_LABELS.get(rel_id) or {}
+        first = str(label.get("name") or _skill_name(text, path))
+        desc = str(label.get("can") or _short_skill_desc(_skill_description(text)))
         incomplete = len(text.strip()) < 40
         items.append(
             {
-                "id": str(path.parent.relative_to(SKILLS)).replace("\\", "/"),
+                "id": rel_id,
                 "name": first,
                 "kind": "技能",
-                "can": first[:80],
+                "can": desc or first[:80],
                 "fit": "按技能说明用于对应制作环节",
                 "limits": "不能绕开调度规则，也不能让用户选工具",
                 "depends": "说明文件",

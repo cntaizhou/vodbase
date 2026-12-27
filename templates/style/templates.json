@@ -1,6 +1,60 @@
 {
   "topics": [
     {
+      "id": "ad-product",
+      "titleZh": "广告产品片",
+      "titleEn": "Product Ads",
+      "reserved": false
+    },
+    {
+      "id": "corporate",
+      "titleZh": "企业宣传片",
+      "titleEn": "Corporate Films",
+      "reserved": false
+    },
+    {
+      "id": "micro-drama",
+      "titleZh": "微短剧",
+      "titleEn": "Micro Drama",
+      "reserved": false
+    },
+    {
+      "id": "story",
+      "titleZh": "剧情短片",
+      "titleEn": "Story Shorts",
+      "reserved": false
+    },
+    {
+      "id": "poster",
+      "titleZh": "海报设计",
+      "titleEn": "Poster Design",
+      "reserved": false
+    },
+    {
+      "id": "anime",
+      "titleZh": "动画动漫",
+      "titleEn": "Anime & Animation",
+      "reserved": false
+    },
+    {
+      "id": "three-d",
+      "titleZh": "立体内容",
+      "titleEn": "3D & Spatial",
+      "reserved": false
+    },
+    {
+      "id": "oriental",
+      "titleZh": "古风美学",
+      "titleEn": "Oriental Aesthetics",
+      "reserved": false
+    },
+    {
+      "id": "documentary",
+      "titleZh": "纪实风光",
+      "titleEn": "Documentary",
+      "reserved": false
+    },
+    {
       "id": "fashion",
       "titleZh": "时尚特写",
       "titleEn": "Fashion Close-Up",
@@ -31,27 +85,9 @@
       "reserved": false
     },
     {
-      "id": "story",
-      "titleZh": "剧情短片",
-      "titleEn": "Story Shorts",
-      "reserved": false
-    },
-    {
       "id": "dance",
       "titleZh": "舞蹈动作",
       "titleEn": "Dance and Action",
-      "reserved": false
-    },
-    {
-      "id": "documentary",
-      "titleZh": "纪实风光",
-      "titleEn": "Documentary",
-      "reserved": false
-    },
-    {
-      "id": "oriental",
-      "titleZh": "古风美学",
-      "titleEn": "Oriental Aesthetics",
       "reserved": false
     },
     {
@@ -61,18 +97,6 @@
       "reserved": false
     },
     {
-      "id": "ad-product",
-      "titleZh": "广告产品片",
-      "titleEn": "Product Ads",
-      "reserved": true
-    },
-    {
-      "id": "corporate",
-      "titleZh": "企业宣传片",
-      "titleEn": "Corporate Films",
-      "reserved": true
-    },
-    {
       "id": "custom",
       "titleZh": "用户自建",
       "titleEn": "My Templates",
@@ -80,6 +104,1920 @@
     }
   ],
   "templates": [
+    {
+      "id": "ad-lipstick-silk-swatch",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "丝绒口红一抹显色广告",
+      "titleEn": "Velvet Lipstick One-Swipe Color Ad",
+      "tagsZh": [
+        "美妆个护",
+        "产品特写",
+        "质感光影"
+      ],
+      "tagsEn": [
+        "Beauty",
+        "Product Close-Up",
+        "Texture Lighting"
+      ],
+      "promptZh": "竖屏美妆广告特写：一支丝绒质地的口红在饱满的唇面缓缓滑过，留下细腻均匀的浓郁红棕色，随后镜头切到白色丝绒布料上的一抹顺滑膏体涂抹痕迹。微距镜头浅景深，唇纹与膏体绒雾质感清晰，柔光箱主光加侧逆轮廓光，画面干净高级，暖调奶油色背景，缓慢推进，6秒，画面不出现任何文字、logo或水印。",
+      "promptEn": "Vertical beauty commercial close-up: a velvet lipstick glides slowly across full lips leaving a rich, even red-brown pigment, then cuts to a smooth swatch smear on white velvet fabric. Macro lens, shallow depth of field, visible lip texture and powdery matte finish, softbox key light with rim light, clean high-end look, warm cream background, slow push-in, 6 seconds, no text, logos or watermarks.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-elevator-reunion",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·电梯重逢前任上司",
+      "titleEn": "Micro Drama: Elevator Reunion with the Ex",
+      "tagsZh": [
+        "都市情感",
+        "反转",
+        "职场"
+      ],
+      "tagsEn": [
+        "Urban Romance",
+        "Twist",
+        "Workplace"
+      ],
+      "promptZh": "竖屏微短剧开场：写字楼电梯门缓缓打开，干练的女主抱文件站在门口，抬头瞬间僵住——电梯里西装笔挺的新任总监正是三年前不告而别的前任。两人短暂对视，他先移开视线，指尖却悄悄收紧公文包。镜头从女主侧脸特写切到电梯镜面反射的两人同框，冷白办公灯光与暖色电梯灯交错，最后定格在女主深吸一口气迈入电梯的瞬间，10秒，画面无字幕、文字或水印。",
+      "promptEn": "Vertical micro-drama opening: office elevator doors slide open and a composed young woman holding files freezes as she looks up, the newly appointed director in a sharp suit is the ex who vanished three years ago. They lock eyes briefly, he looks away first while his fingers tighten on his briefcase. Cut from her profile close-up to the two reflected together in the elevator mirror, cool office light mixed with warm cabin glow, ending on her deep breath as she steps inside, 10 seconds, no subtitles, text or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-tech-office-morning",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "科技公司清晨办公宣传片",
+      "titleEn": "Tech Office Morning Film",
+      "tagsZh": [
+        "企业宣传",
+        "科技",
+        "团队"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Tech",
+        "Team"
+      ],
+      "promptZh": "企业宣传片开场：清晨阳光穿过落地玻璃洒进现代科技公司开放办公区，年轻团队成员陆续落座，有人在白板前讨论方案，有人对着屏幕微笑调试代码。镜头以稳定器缓慢横移穿过工位，捕捉自然互动与虚化远景，暖色晨光与浅木色空间搭配，画面干净通透，真实纪实感，8秒，不出现可读文字、品牌名或水印。",
+      "promptEn": "Corporate film opening: morning sunlight pours through floor-to-ceiling glass into a modern tech office, young team members settling in, discussing ideas at a whiteboard and smiling at their screens. Gimbal shot drifting slowly through the workspace capturing natural interaction and soft bokeh, warm morning light with pale wood interiors, clean and airy, authentic documentary feel, 8 seconds, no readable text, brand names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-spring-festival-crimson",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "新春国潮红金海报概念",
+      "titleEn": "Chinese New Year Red-Gold Poster Concept",
+      "tagsZh": [
+        "春节海报",
+        "国潮",
+        "红金"
+      ],
+      "tagsEn": [
+        "Festival Poster",
+        "Guochao",
+        "Red Gold"
+      ],
+      "promptZh": "新春海报主视觉：深绛红宣纸质感背景，画面下方以立体剪纸风格呈现祥云、灯笼与远山，金色箔片般的光泽在边缘微微流动，一枝红梅从左下角斜伸入画，花瓣细腻。画面上半部分保留大面积干净留白供后期排版，居中偏下构图，暖金侧光，高级国潮质感，不出现任何文字、书法、印章或水印。",
+      "promptEn": "Chinese New Year key visual: deep crimson rice-paper textured background, layered paper-cut style auspicious clouds, lanterns and distant mountains along the lower half with gold-foil sheen flowing at the edges, a plum branch reaching in from lower left with delicate petals. Generous clean negative space in the upper half for later typography, centered-lower composition, warm golden side light, premium guochao finish, no text, calligraphy, seals or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-healing-countryside-summer",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "日系治愈乡间夏日动画",
+      "titleEn": "Healing Anime Countryside Summer",
+      "tagsZh": [
+        "日系动画",
+        "治愈",
+        "夏日"
+      ],
+      "tagsEn": [
+        "Japanese Anime",
+        "Healing",
+        "Summer"
+      ],
+      "promptZh": "日系治愈动画：夏日乡间小路两侧是随风起伏的青绿稻田，少女骑着旧单车经过，白裙与草帽系带被风轻轻吹起，远处电线杆与积雨云横在湛蓝天空下。镜头以低机位平行跟随，再缓缓升高越过稻田望向远山，屋檐下的风铃轻轻摆动。明亮通透的赛璐璐画风、细线条与柔和逆光，空气里有蝉鸣感，8秒，画面无文字、字幕或水印。",
+      "promptEn": "Japanese healing anime: along a summer countryside lane flanked by rippling green rice fields, a girl rides an old bicycle with her white dress and straw hat ribbons fluttering, utility poles and towering cumulus clouds against a deep blue sky. Low parallel tracking shot then rises slowly over the paddies toward distant hills, wind chimes swaying under an eave. Bright translucent cel-shaded style, fine linework and soft backlight, a sense of cicada-filled air, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-product-floating-plinth",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "9:16",
+      "titleZh": "3D产品悬浮展台",
+      "titleEn": "3D Floating Product Plinth",
+      "tagsZh": [
+        "产品3D",
+        "悬浮",
+        "商业"
+      ],
+      "tagsEn": [
+        "Product 3D",
+        "Floating",
+        "Commercial"
+      ],
+      "promptZh": "三维产品展示：一只无标磨砂白瓶悬浮在缓缓旋转的透明玻璃圆台之上，柔和棚灯从四周打亮轮廓，瓶身下方有细腻的接触阴影与折射光斑，背景为奶油色无缝空间。镜头围绕产品缓慢环绕一周并轻微升降，展现瓶身圆润倒角与玻璃台的层次。干净高级的三维渲染质感，6秒，产品无文字、品牌标或水印。",
+      "promptEn": "3D product showcase: an unbranded matte white bottle levitates above a slowly rotating clear glass plinth, soft studio lights sculpting its contour from all sides, delicate contact shadow and refracted highlights beneath, seamless cream backdrop. Camera orbits slowly around the product with a slight rise and fall, revealing rounded bevels and layered glass pedestal. Clean premium 3D render quality, 6 seconds, no text, brand marks or watermarks on the product.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "story-lighthouse-letter",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "灯塔守夜人的最后一封信",
+      "titleEn": "The Lighthouse Keeper's Last Letter",
+      "tagsZh": [
+        "电影感",
+        "海边",
+        "亲情"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Seaside",
+        "Family"
+      ],
+      "promptZh": "电影感短片：黄昏的礁石海岸，年迈的守塔人把一封折好的信压在灯塔窗台，海浪一遍遍拍打石墙。他望向远处驶过的渔船，轻轻旋灭桌上的煤油灯，光束在海面缓慢转暗。镜头从信纸与粗糙的手特写缓缓拉到灯塔全景，海风掀起他的旧外套。蓝调暮色与灯塔暖光交融，克制深情，10秒，信纸文字不可读，无字幕或水印。",
+      "promptEn": "Cinematic short: on a rocky coast at dusk, an aged lighthouse keeper weighs a folded letter on the windowsill as waves hammer the stone wall. He gazes at a distant fishing boat and gently turns off the oil lamp on the desk, its beam fading slowly across the sea. Camera pulls from a close-up of the letter and weathered hand to a wide shot of the lighthouse, sea wind lifting his worn coat. Blue-hour dusk blends with the warm lamp, restrained and deeply felt, 10 seconds, letter text unreadable, no subtitles or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "oriental-dunhuang-flying-apsara",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "oriental",
+      "ratio": "16:9",
+      "titleZh": "敦煌飞天·月下反弹琵琶",
+      "titleEn": "Dunhuang Apsara with Pipa Under the Moon",
+      "tagsZh": [
+        "东方美学",
+        "敦煌",
+        "舞蹈"
+      ],
+      "tagsEn": [
+        "Eastern Aesthetic",
+        "Dunhuang",
+        "Dance"
+      ],
+      "promptZh": "东方美学短片：月夜下的鸣沙山崖壁前，石壁隐约映出壁画般斑驳的暖色纹样，一名身披青绿与朱砂飘带的舞者赤足悬转，怀抱琵琶反手轻弹，长绸在晚风里勾勒出流畅弧线，细沙随旋转扬起。镜头缓慢环绕并微仰拍，月光冷白与壁面暖金交织，飘逸而庄严，8秒，画面无文字、字幕或水印。",
+      "promptEn": "Eastern aesthetic short: before the moonlit cliffs of the desert, weathered warm mural patterns faintly visible on the rock, a dancer draped in teal and vermilion ribbons spins barefoot, playing a pipa behind her back as long silks trace fluid arcs in the night wind and fine sand lifts with each turn. Camera orbits slowly with a slight upward angle, cool moonlight mingling with warm golden rock, ethereal and solemn, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "doc-night-market-craftsman",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "夜市糖画手艺人的手",
+      "titleEn": "Night Market Sugar Painting Craftsman",
+      "tagsZh": [
+        "纪实",
+        "非遗",
+        "烟火气"
+      ],
+      "tagsEn": [
+        "Documentary",
+        "Heritage Craft",
+        "Lived-In"
+      ],
+      "promptZh": "纪实短片：热闹夜市摊位前，糖画老师傅手腕轻转，铜勺里的琥珀色糖浆在石板上流畅游走，一只展翅蝴蝶的轮廓渐渐成形，趁热插上竹签。镜头以微距特写手部与糖丝反光，再到师傅专注的侧脸与周围围观孩子的笑脸，最后拉远到灯火通明、热气腾腾的夜市全景。暖黄灯光、真实烟火气、浅景深，8秒，画面无可读招牌、文字或水印。",
+      "promptEn": "Documentary short: at a bustling night market stall, a master sugar painter flicks his wrist as amber syrup from a copper ladle flows across a stone slab, a butterfly outline taking shape before a bamboo stick is pressed in. Macro close-ups of hands and glistening sugar threads, then the craftsman's focused profile and smiling children watching, finally pulling wide to the glowing, steaming night market. Warm yellow light, authentic lived-in feel, shallow focus, 8 seconds, no readable signage, text or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "transition-mirror-palm-change",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "transition",
+      "ratio": "9:16",
+      "titleZh": "镜前遮镜三连造型切换",
+      "titleEn": "Mirror Palm Three-Outfit Switch",
+      "tagsZh": [
+        "转场变装",
+        "创意风格",
+        "时尚街拍"
+      ],
+      "tagsEn": [
+        "Transition",
+        "Creative",
+        "Street Style"
+      ],
+      "promptZh": "竖屏变装短片：女生站在明亮卧室全身镜前，抬手用手掌盖住镜头，移开时已是干净利落的通勤西装造型，再按一次镜头切换成慵懒针织裙居家造型，最后一次变成夜晚小礼服并戴上耳环，动作干净卡点。镜头位置基本固定，间奏配合轻轻转身与拨发，暖白自然光，节奏轻快，6秒，画面无文字、字幕或水印。",
+      "promptEn": "Vertical outfit-change short: a young woman stands before a bright bedroom full-length mirror and covers the lens with her palm; when she lifts it she's in a crisp commute blazer, covers again to switch to a cozy knit dress, then a final reveal in a night-out dress with earrings, all landing cleanly on the beat. Camera stays essentially locked off with light turns and hair flips between changes, warm natural light, upbeat pacing, 6 seconds, no text, subtitles or watermarks.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "dance-rooftop-sunset-duo",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "dance",
+      "ratio": "9:16",
+      "titleZh": "日落天台双人齐舞",
+      "titleEn": "Rooftop Sunset Duo Dance",
+      "tagsZh": [
+        "舞蹈",
+        "日落",
+        "运动"
+      ],
+      "tagsEn": [
+        "Dance",
+        "Sunset",
+        "Sports"
+      ],
+      "promptZh": "竖屏舞蹈短片：黄昏的天台边缘，远处城市天际线被夕阳染成橘粉色，一对年轻舞者并肩完成同一段利落齐舞，抬手、转身、定格卡点同步。镜头先以中景完整记录一段，再快速推近到脚步与手部动作特写，最后拉远到两人在晚风里并肩摆出结束造型的剪影。暖橘逆光加轻微镜头光晕，活力清爽，8秒，画面无文字、字幕或水印。",
+      "promptEn": "Vertical dance short: on a rooftop at dusk with the city skyline washed orange-pink by the setting sun, two young dancers perform a crisp synchronized routine side by side, arms, turns and freezes landing together on beat. Medium shot captures a full section first, then pushes quickly to close-ups of footwork and hands, finally pulling wide to their ending silhouette side by side in the evening breeze. Warm backlight with gentle lens flare, energetic and fresh, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-perfume-glass-prism",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "香水瓶棱镜光影广告",
+      "titleEn": "Perfume Bottle Prism Light Ad",
+      "tagsZh": [
+        "美妆个护",
+        "产品静物",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Beauty",
+        "Product Still Life",
+        "Cinematic"
+      ],
+      "promptZh": "横屏香水广告：一瓶通透的方形玻璃香水瓶静置在湿润的深色石面上，午后阳光穿过棱镜在瓶身和台面投下流动的彩色焦散光斑。细雾从喷头轻轻散开，镜头绕瓶体缓慢横移，玻璃折射与液体通透感清晰，低角度浅景深，冷调石板与暖金光线对比，高级静物摄影质感，8秒，不出现文字、品牌名或水印。",
+      "promptEn": "Widescreen perfume commercial: a clear square glass perfume bottle rests on wet dark stone as afternoon sunlight passes through a prism, casting flowing colorful caustics across the glass and surface. A fine mist drifts from the atomizer, camera trucks slowly around the bottle, crisp refraction and liquid clarity, low-angle shallow focus, cool stone against warm golden light, premium still-life cinematography, 8 seconds, no text, brand names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-contract-marriage",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·民政局门口的契约结婚",
+      "titleEn": "Micro Drama: Contract Marriage at the Registry",
+      "tagsZh": [
+        "都市情感",
+        "甜宠",
+        "轻喜剧"
+      ],
+      "tagsEn": [
+        "Urban Romance",
+        "Sweet",
+        "Light Comedy"
+      ],
+      "promptZh": "竖屏微短剧：民政局门口台阶上，女主举着刚领的红本本一脸认真，身旁高个男生紧张到差点把身份证掉在地上，两人对视后同时笑出声。镜头先给红本本特写，再拉远展现两人并肩走下台阶，男生犹豫着把外套披到她肩上。午后暖阳逆光，梧桐树影斑驳，轻快甜暖氛围，9秒，画面中的证件文字模糊不可读，无字幕或水印。",
+      "promptEn": "Vertical micro-drama: on the steps outside a marriage registry office, a young woman holds up a fresh red certificate with a serious face while the tall man beside her is so nervous he nearly drops his ID card, both bursting into laughter as they look at each other. Close-up on the certificate, then pull wide as they walk down side by side and he hesitantly drapes his jacket over her shoulders. Warm afternoon backlight, dappled plane-tree shadows, light and sweet mood, certificate details blurred and unreadable, 9 seconds, no subtitles or watermarks.",
+      "durationHint": 9,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-new-energy-factory",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "新能源工厂智能制造宣传片",
+      "titleEn": "New Energy Smart Factory Film",
+      "tagsZh": [
+        "企业宣传",
+        "制造",
+        "工业"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Manufacturing",
+        "Industrial"
+      ],
+      "promptZh": "企业宣传片：航拍镜头掠过铺满太阳能板的新能源工厂屋顶，随后切入明亮整洁的自动化车间，机械臂精准协作装配电池模组，蓝色数据光影在设备屏幕上一闪而过。镜头沿生产线平稳前推，再仰拍厂区蓝天与玻璃幕墙，蓝灰与银白主色，硬朗现代工业质感，8秒，不出现可读文字、企业名称或水印。",
+      "promptEn": "Corporate film: aerial shot gliding over a new-energy factory roof covered in solar panels, then cutting inside a bright automated workshop where robotic arms precisely assemble battery modules with brief blue data light on screens. Camera pushes along the production line then tilts up to blue sky and glass facade, blue-grey and silver palette, clean modern industrial aesthetic, 8 seconds, no readable text, company names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-618-beauty-kv",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "618美妆大促主视觉",
+      "titleEn": "Beauty Sale Key Visual",
+      "tagsZh": [
+        "电商海报",
+        "美妆",
+        "促销"
+      ],
+      "tagsEn": [
+        "E-commerce Poster",
+        "Beauty",
+        "Promo"
+      ],
+      "promptZh": "美妆电商主视觉：奶油粉与珊瑚橙渐变背景，中央是一支无标玻璃精华瓶与一团水润凝胶质感的透明弧面，周围悬浮着玫瑰花瓣、水珠与细碎金粉，柔和棚拍光在瓶身打出细腻高光。画面顶部与左上角留出干净空间供促销信息排版，色彩明亮甜美、干净通透，产品高级质感，不出现任何文字、价格、logo或水印。",
+      "promptEn": "Beauty e-commerce key visual: cream pink and coral-orange gradient backdrop, centered unbranded glass serum bottle with a glossy translucent gel arc, rose petals, water droplets and fine gold dust floating around, soft studio light sculpting highlights on the glass. Clean empty space at the top and upper left for promo typography, bright sweet and translucent, premium product finish, no text, prices, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-guo-comic-xianxia",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "国漫仙侠云海御剑",
+      "titleEn": "Chinese Xianxia Cloud Sea Sword Flight",
+      "tagsZh": [
+        "国漫",
+        "仙侠",
+        "云海"
+      ],
+      "tagsEn": [
+        "Chinese Anime",
+        "Xianxia",
+        "Cloud Sea"
+      ],
+      "promptZh": "国漫仙侠动画：金红朝霞铺满翻涌云海，白衣剑客脚踏长剑破云而出，衣袂与长发在空中猎猎翻飞，身后拖出一道细长金色剑光。镜头先是远景跟随御剑划过层叠山峰，再快速推近到侧脸与剑锋映出的霞光，云浪在脚下缓缓分开。细腻国漫三维渲染与水墨光效结合，大气磅礴，8秒，画面无文字、字幕或水印。",
+      "promptEn": "Chinese xianxia animation: golden-red dawn clouds fill a surging sea of mist as a white-robed swordsman rides a flying blade through the clouds, robes and long hair whipping in the air with a slender golden sword trail behind. Wide following shot glides past layered peaks, then pushes quickly to his profile and sunlight glinting on the blade, clouds parting beneath. Refined 3D Chinese animation look mixed with ink-wash light effects, grand and heroic, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-isometric-mini-city",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "等距微缩城市沙盘",
+      "titleEn": "Isometric Miniature City Diorama",
+      "tagsZh": [
+        "等距",
+        "微缩场景",
+        "治愈"
+      ],
+      "tagsEn": [
+        "Isometric",
+        "Diorama",
+        "Healing"
+      ],
+      "promptZh": "三维微缩场景：一个漂浮在浅色背景上的等距城市街区沙盘，包含圆角小楼、行道树、弯道小车、天桥与广场上散步的迷你人物，细节圆润可爱。光线从白天暖阳逐渐过渡到黄昏暖灯，窗户一格格亮起，镜头以固定等距视角缓慢旋转并略微推近。低饱和奶油糖果色调，治愈精致，8秒，画面无文字、路牌或水印。",
+      "promptEn": "3D miniature diorama: an isometric city block floating on a pale background, with rounded buildings, street trees, tiny cars on curved roads, footbridges and miniature people strolling in a plaza, all adorably rounded. Light transitions from warm daytime sun to dusk as windows light up one by one, camera slowly rotates and pushes in from a fixed isometric angle. Muted candy-cream palette, cozy and refined, 8 seconds, no text, street signs or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "story-blind-piano",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "盲人调音师与旧钢琴",
+      "titleEn": "The Blind Tuner and the Old Piano",
+      "tagsZh": [
+        "电影感",
+        "温情",
+        "音乐"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Heartwarming",
+        "Music"
+      ],
+      "promptZh": "电影感短片：午后老琴房里灰尘在窗光中漂浮，盲人调音师轻轻抚过旧钢琴斑驳的琴键，侧耳贴近琴身，慢慢拧动弦轴。他每敲一个音都微微点头，最后弹出一段温柔旋律，窗外路过的孩子停下脚步。镜头从指尖与琴弦特写切到他的侧脸与微微上扬的嘴角，再拉远到整个琴房。暖棕木色与金色尘埃，静谧治愈，10秒，无字幕、文字或水印。",
+      "promptEn": "Cinematic short: in an old piano room at afternoon, dust drifts through a shaft of window light as a blind piano tuner runs his fingers over worn keys, leans an ear to the soundboard and slowly works the tuning pins. He nods at each note, finally playing a gentle melody that makes a passing child outside stop. Cut from close-ups of fingers and strings to his profile and faint smile, then pull wider to the whole room. Warm brown wood and golden dust, quiet and healing, 10 seconds, no subtitles, text or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "oriental-song-tea-ceremony",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "oriental",
+      "ratio": "4:3",
+      "titleZh": "宋韵点茶与窗外竹影",
+      "titleEn": "Song Dynasty Tea Whisking with Bamboo Shadows",
+      "tagsZh": [
+        "东方美学",
+        "宋韵",
+        "静谧"
+      ],
+      "tagsEn": [
+        "Eastern Aesthetic",
+        "Song Dynasty",
+        "Serene"
+      ],
+      "promptZh": "东方美学短片：素雅的宋式木案上摆着黑釉茶盏与青瓷水注，一双纤细的手持茶筅在盏中快速击拂，茶汤渐渐泛起绵密雪白汤花，热气在斜射的窗光里缓缓升腾。窗外竹影随风轻摇，光斑落在案面与袖口。镜头从茶盏俯拍特写缓慢移到侧面平视，安静克制，古画般的低饱和青灰与暖木色调，8秒，画面无文字、印章或水印。",
+      "promptEn": "Eastern aesthetic short: on an elegant Song-style wooden table sit a black-glazed tea bowl and celadon ewer, slim hands whisking briskly with a bamboo tea whisk as the tea turns into dense snow-white foam, steam rising slowly through slanting window light. Bamboo shadows sway outside, light dappling the tabletop and sleeves. Camera moves from a top-down bowl close-up slowly to a side eye-level view, quiet and restrained, antique painting palette of muted celadon and warm wood, 8 seconds, no text, seals or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "doc-four-seasons-terraces",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "梯田四季流转航拍",
+      "titleEn": "Terraced Fields Through Four Seasons",
+      "tagsZh": [
+        "纪实",
+        "风光",
+        "航拍"
+      ],
+      "tagsEn": [
+        "Documentary",
+        "Landscape",
+        "Aerial"
+      ],
+      "promptZh": "纪实风光短片：同一片层叠梯田在镜头缓慢横移中经历四季流转——春天灌水如镜倒映天光，夏天禾苗青翠层层叠浪，秋天稻浪金黄随风起伏，冬天薄雾与霜白轻覆田埂。航拍稳定器低空平推，画面干净大气，自然色彩层次丰富，最后停在晨雾散开、山村炊烟升起的画面，8秒，无文字、字幕或水印。",
+      "promptEn": "Documentary landscape short: the same layered rice terraces cycle through four seasons during a slow lateral camera move — spring paddies like mirrors reflecting the sky, lush green summer seedlings rippling in waves, golden autumn rice swaying in the wind, winter frost and mist lightly dusting the ridges. Low-altitude aerial glide, clean grand framing, rich natural color layers, ending as morning mist clears over village cooking smoke, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-serum-water-ripple",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "精华液水滴微距广告",
+      "titleEn": "Serum Droplet Macro Ad",
+      "tagsZh": [
+        "美妆个护",
+        "微距",
+        "产品特写"
+      ],
+      "tagsEn": [
+        "Beauty",
+        "Macro",
+        "Product Close-Up"
+      ],
+      "promptZh": "竖屏护肤品广告微距：滴管尖端悬着一滴晶莹的琥珀色精华液，缓缓落入平静水面，炸开一圈细腻水纹与微小气泡，液滴内部折射出温暖金光。高速摄影慢动作，极浅景深，背景是柔和的米白色渐变与一束窗光，通透纯净，镜头固定微推，6秒，不出现任何文字、标签或水印。",
+      "promptEn": "Vertical skincare commercial macro: a golden amber serum droplet hangs from a glass dropper, falls into still water and blooms delicate ripples and tiny bubbles, warm light refracted inside the drop. High-speed slow motion, very shallow focus, soft off-white gradient background with a beam of window light, pure and translucent, locked-off camera with slight push-in, 6 seconds, no text, labels or watermarks.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-period-rebirth-tea",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·古风重生一盏茶",
+      "titleEn": "Micro Drama: Reborn Over a Cup of Tea",
+      "tagsZh": [
+        "古风",
+        "重生",
+        "宅斗"
+      ],
+      "tagsEn": [
+        "Period",
+        "Rebirth",
+        "Court Intrigue"
+      ],
+      "promptZh": "竖屏古风微短剧：雕花木窗下，身着月白汉服的女子缓缓睁眼，眸中闪过与柔弱外表不符的清醒。她抬手将对面递来的茶盏轻轻推回，指尖在杯沿停了一瞬，袖口暗纹随动作滑过桌面。特写茶汤倒映她冷静的眼神，再切到对面华服女子骤然变化的神色。烛光与窗外疏影交织，暖金与墨绿配色，电影感古装质感，10秒，画面无字幕、文字或水印。",
+      "promptEn": "Vertical period micro-drama: beneath a carved wooden window a woman in moon-white hanfu opens her eyes, a sharp awareness flashing behind her delicate look. She pushes a teacup offered from across the table gently back, pausing a fingertip on the rim as embroidered sleeve patterns glide over the tabletop. Close-up of tea reflecting her calm gaze, cut to the startled expression of the richly dressed woman opposite. Candlelight and dappled outdoor shadows, warm gold and ink green palette, cinematic period texture, 10 seconds, no subtitles, text or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-craft-manufacturer",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "精密制造匠心企业片",
+      "titleEn": "Precision Craft Manufacturer Film",
+      "tagsZh": [
+        "企业宣传",
+        "匠心",
+        "工业"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Craftsmanship",
+        "Industrial"
+      ],
+      "promptZh": "企业宣传片：微距特写一双布满薄茧的手用游标卡尺反复测量金属零件，眼神专注；随后机床轻微启动，细小金属火花飞溅，合格的零件在灯下泛着冷冽柔光。景深很浅，背景车间光斑虚化，暖色顶灯与冷色金属对比，节奏沉稳克制，8秒，不出现可读文字、品牌标或水印。",
+      "promptEn": "Corporate film: macro close-up of slightly calloused hands measuring a metal part again and again with calipers, eyes focused; then a machine starts with fine sparks flying while finished parts glow softly under the light. Very shallow depth of field, blurred workshop highlights behind, warm overhead lamps against cool metal, steady restrained pacing, 8 seconds, no readable text, brand marks or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-new-product-launch-kv",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "16:9",
+      "titleZh": "新品发布科技光感KV",
+      "titleEn": "Tech Product Launch Key Visual",
+      "tagsZh": [
+        "品牌主视觉",
+        "科技",
+        "发布会"
+      ],
+      "tagsEn": [
+        "Brand KV",
+        "Tech",
+        "Launch Event"
+      ],
+      "promptZh": "科技新品发布会主视觉：深蓝黑渐变空间里，一台轻薄无标笔记本悬浮在悬浮台阶之上，周围是层叠的半透明玻璃圆环与蓝色光带，细密粒子沿光线缓慢漂浮。产品位于画面右侧三分之一，左侧保留大面积深色渐变留白用于标题排版。冷蓝与青色主调，轮廓光勾出金属边缘，未来感十足，不出现任何文字、品牌名或水印。",
+      "promptEn": "Tech launch key visual: in a deep navy-black gradient space a thin unbranded laptop floats above a stepped podium, ringed by layered translucent glass circles and blue light ribbons with fine particles drifting along the beams. Product placed on the right third, leaving a large dark gradient area on the left for headline typography. Cool blue and cyan palette, rim light tracing metallic edges, futuristic, no text, brand names or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-cyberpunk-rain-street",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "赛博雨夜霓虹街巷动画",
+      "titleEn": "Cyberpunk Rainy Neon Alley Animation",
+      "tagsZh": [
+        "赛博朋克",
+        "霓虹",
+        "雨夜"
+      ],
+      "tagsEn": [
+        "Cyberpunk",
+        "Neon",
+        "Rainy Night"
+      ],
+      "promptZh": "赛博朋克动画：雨夜拥挤的未来都市窄巷，高耸楼宇挂满粉紫与青色霓虹招牌，光晕在湿滑地面的积水里碎成斑驳倒影。短发少女撑着透明伞从巷口走入人群，肩膀被车灯扫过，一辆悬浮摩托从头顶掠过。镜头贴着水洼低角度后拉，再跟随少女穿过蒸汽弥漫的街口。冷紫青色调、细密雨丝与电影感构图，8秒，招牌上为抽象符号不可读，无字幕或水印。",
+      "promptEn": "Cyberpunk animation: a crowded narrow alley in a futuristic city on a rainy night, towering buildings hung with pink-purple and cyan neon signs, glow shattering into mottled reflections across wet puddles. A short-haired girl with a clear umbrella steps into the crowd as headlights sweep her shoulder and a hoverbike streaks overhead. Low-angle pull back along a puddle then follow her through a steam-filled intersection. Violet-cyan palette, fine rain streaks, cinematic framing, abstract unreadable signage, 8 seconds, no subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-glass-material-study",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "1:1",
+      "titleZh": "透明玻璃材质光影研究",
+      "titleEn": "Transparent Glass Material Study",
+      "tagsZh": [
+        "材质",
+        "玻璃",
+        "光影"
+      ],
+      "tagsEn": [
+        "Material",
+        "Glass",
+        "Lighting"
+      ],
+      "promptZh": "三维材质渲染：柔和的浅紫到蜜桃粉渐变背景前，一组相互交叠的透明玻璃扭曲圆环与球体静置在光滑台面上，阳光穿过后在台面与背景上投下细腻的彩色焦散光斑与折射变形。中焦平视构图，材质通透、边缘清晰，高级产品渲染质感，无任何文字、logo或水印。",
+      "promptEn": "3D material render: against a soft lavender-to-peach gradient backdrop, a cluster of overlapping twisted glass rings and spheres rests on a glossy surface, sunlight passing through to cast fine colorful caustics and refracted distortions on the floor and background. Medium eye-level composition, crystal-clear glass with crisp edges, premium product render quality, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "story-desert-postman",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "沙漠邮差与一辆旧单车",
+      "titleEn": "The Desert Postman and His Old Bicycle",
+      "tagsZh": [
+        "电影感",
+        "公路",
+        "孤独"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Road Movie",
+        "Solitude"
+      ],
+      "promptZh": "电影感短片：辽阔的戈壁公路上，一名晒得黝黑的邮差推着掉漆的旧单车在风沙里缓行，车后架绑着鼓鼓的邮袋。夕阳把他的影子拉得很长，他停下喝一口水，抬头望向公路尽头的小镇灯光。镜头从单车车轮与沙尘特写缓缓升成航拍远景，天地苍茫。暖橙落日与蓝紫远山，安静辽阔，10秒，无字幕、文字或水印。",
+      "promptEn": "Cinematic short: on an endless Gobi road a sun-darkened postman walks his chipped old bicycle through drifting sand, bulging mailbags strapped to the rear rack. Sunset stretches his shadow long; he stops for a sip of water and looks toward town lights at the end of the road. Camera rises from a close-up of wheels and sand into an aerial wide of vast heaven and earth. Warm orange sunset against blue-purple distant hills, quiet and expansive, 10 seconds, no subtitles, text or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-iced-coffee-splash",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "冰咖啡飞溅定格广告",
+      "titleEn": "Iced Coffee Splash Freeze Ad",
+      "tagsZh": [
+        "食品饮料",
+        "高速摄影",
+        "夏日"
+      ],
+      "tagsEn": [
+        "Food and Drink",
+        "High-Speed",
+        "Summer"
+      ],
+      "promptZh": "竖屏饮品广告：透明玻璃杯中的冰拿铁在阳光下高高溅起，咖啡液与牛奶形成漂亮的波浪和悬浮冰块，高速摄影把飞溅定格在半空，水珠晶莹透亮。背景是明亮咖啡店的木桌与虚化的绿植窗景，暖色逆光照出咖啡油脂光泽，镜头围绕杯身缓慢弧形推进，5秒，画面干净无文字、商标或水印。",
+      "promptEn": "Vertical beverage commercial: an iced latte in a clear glass splashes upward in sunlight, coffee and milk folding into elegant waves with suspended ice cubes frozen mid-air by high-speed photography, droplets glistening. Bright cafe wooden table and blurred plants by a window behind, warm backlight glowing through the coffee, slow arcing push around the glass, 5 seconds, clean frame with no text, logos or watermarks.",
+      "durationHint": 5,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-mystery-rainy-alley",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·雨夜巷口第七封信",
+      "titleEn": "Micro Drama: The Seventh Letter in the Rain",
+      "tagsZh": [
+        "悬疑",
+        "反转",
+        "雨夜"
+      ],
+      "tagsEn": [
+        "Mystery",
+        "Twist",
+        "Rainy Night"
+      ],
+      "promptZh": "竖屏悬疑微短剧：雨夜老城巷口，女主撑着透明伞快步前行，脚边积水倒映着昏黄路灯。她推开一扇锈迹斑斑的铁门，门缝里夹着一只湿透的信封，抽出信纸时她瞳孔一缩——落款竟是早已消失的姐姐。镜头从信封特写猛然拉远，巷子深处似乎有人影一闪而过。冷蓝雨幕与暖橙路灯对比，手持轻微晃动，紧张克制，10秒，信纸文字模糊不可读，无字幕或水印。",
+      "promptEn": "Vertical mystery micro-drama: at a rainy night alley in the old town, a woman hurries along under a clear umbrella, puddles reflecting dim amber streetlights. She pushes open a rusted iron door where a soaked envelope is wedged in the gap; as she pulls out the letter her pupils contract, the signature belongs to her long-vanished sister. Camera snaps from the envelope close-up to a wide view as a figure seems to flash at the far end of the alley. Cool blue rain against warm orange lamps, slight handheld sway, tense and restrained, letter text blurred, 10 seconds, no subtitles or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-restaurant-brand-story",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "餐饮品牌门店烟火气宣传片",
+      "titleEn": "Restaurant Brand Story Film",
+      "tagsZh": [
+        "企业宣传",
+        "餐饮",
+        "烟火气"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Restaurant",
+        "Lively"
+      ],
+      "promptZh": "餐饮品牌宣传片：开放式厨房里厨师颠勺，火焰猛地蹿起照亮侧脸，新鲜食材下锅发出腾腾热气；镜头切到出餐口服务员端菜走过，食客围桌举杯大笑，暖黄吊灯在蒸汽里晕开。手持跟拍带轻微呼吸感，暖橙与木色主调，充满烟火气与真实温度，8秒，不出现可读菜名、招牌或水印。",
+      "promptEn": "Restaurant brand film: in an open kitchen a chef tosses a wok, flames leaping up to light the profile as fresh ingredients hiss with steam; cut to a server carrying dishes past the pass, diners raising glasses and laughing around a table, warm pendant lamps blooming through the steam. Handheld with slight breathing motion, warm orange and wood palette, full of lived-in warmth, 8 seconds, no readable menu text, signage or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-coffee-menu-poster",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "精品咖啡豆袋海报",
+      "titleEn": "Specialty Coffee Bag Poster",
+      "tagsZh": [
+        "餐饮海报",
+        "咖啡",
+        "质感"
+      ],
+      "tagsEn": [
+        "Cafe Poster",
+        "Coffee",
+        "Texture"
+      ],
+      "promptZh": "精品咖啡海报静物：燕麦色粗糙纸面背景上，放着一只素面牛皮纸咖啡豆袋与一只粗陶手冲杯，旁边散落几颗深烘咖啡豆和一小枝干橙片，斜射晨光在纸面拉出清晰窗格影子。俯拍略带角度的构图，道具集中在画面下半部，上方留出干净留白供菜单排版，暖棕与奶油色调，质朴治愈，包装上不出现任何文字、标贴或水印。",
+      "promptEn": "Specialty coffee poster still life: on an oatmeal textured paper backdrop sit a plain kraft coffee bag and a rustic ceramic pour-over cup, a few dark roasted beans and a dried orange slice scattered nearby, raking morning light casting crisp window-frame shadows. Slightly angled top-down composition with props gathered in the lower half and clean empty space above for menu typography, warm brown and cream palette, earthy and comforting, no text, labels or watermarks on packaging.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-ghibli-meadow-breeze",
+      "kind": "image",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "手绘治愈风草坡微风白裙",
+      "titleEn": "Hand-Painted Healing Meadow Breeze",
+      "tagsZh": [
+        "治愈",
+        "风景",
+        "插画"
+      ],
+      "tagsEn": [
+        "Healing",
+        "Scenery",
+        "Illustration"
+      ],
+      "promptZh": "手绘治愈动画插画：辽阔起伏的绿色草坡上开满白色小花，一名白裙少女站在坡顶张开双臂感受微风，裙摆与长发向一侧飘扬，远处是红顶小屋与缓缓转动的小风车。湛蓝天空中堆着巨大的奶油色积云，阳光从云边漫出柔光，色彩清透明亮、水粉笔触细腻，画面干净治愈，不出现任何文字、字幕或水印。",
+      "promptEn": "Hand-painted healing animation illustration: rolling green meadow covered in tiny white flowers, a girl in a white dress stands on the crest with arms open to the breeze, skirt and long hair streaming to one side, a red-roofed cottage and slowly turning windmill in the distance. Towering cream-colored cumulus clouds in a vivid blue sky with soft light spilling from their edges, translucent bright colors and delicate gouache brushwork, clean and comforting, no text, subtitles or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-plush-ip-mascot",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "1:1",
+      "titleZh": "毛绒公仔IP角色设定",
+      "titleEn": "Plush IP Mascot Character",
+      "tagsZh": [
+        "IP角色",
+        "毛绒",
+        "可爱"
+      ],
+      "tagsEn": [
+        "IP Character",
+        "Plush",
+        "Cute"
+      ],
+      "promptZh": "三维毛绒IP角色：一只圆滚滚的奶油白小熊公仔坐在浅色摄影棚地面上，戴着抹茶绿针织围巾，耳朵内侧是柔和的蜜桃粉，黑豆眼和微微上扬的嘴角显得憨态可掬。短毛绒面料纹理细密可见，柔和顶光加淡淡轮廓光，背景为干净的奶油色渐变，正面居中构图，3D渲染质感，无任何文字、logo或水印。",
+      "promptEn": "3D plush IP character: a chubby cream-white bear plush sits on a pale studio floor wearing a matcha-green knitted scarf, peach-pink inner ears, beady black eyes and a tiny smile, endearingly goofy. Fine short-pile plush fabric texture clearly visible, soft top light with gentle rim light, clean cream gradient backdrop, centered front composition, 3D render quality, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "story-child-paper-plane",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "屋顶纸飞机与外婆的院子",
+      "titleEn": "Rooftop Paper Plane and Grandma's Yard",
+      "tagsZh": [
+        "电影感",
+        "童年校园",
+        "亲情"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Childhood",
+        "Family"
+      ],
+      "promptZh": "电影感短片：夏日傍晚的老居民楼屋顶，小女孩用力把一架写满涂鸦的纸飞机掷向天空，纸飞机乘着晚风掠过晾衣绳与天线，缓缓落进楼下外婆种满月季的小院。外婆弯腰捡起，抬头朝屋顶眯眼笑，挥了挥手里的蒲扇。镜头跟随纸飞机一路俯冲再转向院子，暖金色夕阳、青瓦与旧砖墙，怀旧温暖，9秒，纸面无可读文字，无字幕或水印。",
+      "promptEn": "Cinematic short: on a rooftop of an old apartment block at summer dusk, a little girl throws a doodled paper plane into the sky; it rides the evening breeze past clotheslines and antennas and glides down into her grandmother's rose-filled yard below. Grandma bends to pick it up, squints up at the roof with a smile and waves her palm-leaf fan. Camera follows the plane all the way down then turns to the yard, warm golden sunset, grey tiles and old brick walls, nostalgic and tender, no readable text, 9 seconds, no subtitles or watermarks.",
+      "durationHint": 9,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-sparkling-water-citrus",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "气泡水柑橘清爽广告",
+      "titleEn": "Sparkling Water Citrus Ad",
+      "tagsZh": [
+        "食品饮料",
+        "产品静物",
+        "清爽"
+      ],
+      "tagsEn": [
+        "Food and Drink",
+        "Product Still Life",
+        "Fresh"
+      ],
+      "promptZh": "横屏气泡水广告：一罐无标白色气泡水立在碎冰上，新鲜青柠与西柚切片散落四周，细密气泡沿着罐身向上攀爬，清透的水流缓慢浇下。镜头从冰块特写拉开到产品全景，明亮夏日窗光打出水珠高光，浅蓝与嫩绿配色，画面清爽通透，6秒，罐身不出现品牌名、文字或水印。",
+      "promptEn": "Widescreen sparkling water commercial: an unbranded white can stands on crushed ice surrounded by fresh lime and grapefruit slices, fine bubbles climbing the can as clear water pours slowly over it. Camera pulls back from an ice close-up to the full product, bright summer window light sparkling on droplets, pale blue and fresh green palette, crisp and refreshing, 6 seconds, no brand names, text or watermarks on the can.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-campus-seat",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·课桌借橡皮的暗恋",
+      "titleEn": "Micro Drama: A Classroom Crush",
+      "tagsZh": [
+        "校园",
+        "青春",
+        "暗恋"
+      ],
+      "tagsEn": [
+        "Campus",
+        "Youth",
+        "Secret Crush"
+      ],
+      "promptZh": "竖屏校园微短剧：午后教室，阳光把窗帘影子投在课桌上，男生假装低头写题，指尖犹豫着把一块橡皮推到邻桌女生手边。女生先是一愣，随后用铅笔在草稿本角落画了一个小太阳推回去。两人都不敢抬头，却都悄悄弯起嘴角。镜头从桌面特写缓升到两人侧脸，再给本子上的小太阳一个特写。浅绿校服、暖黄阳光、轻微蝉鸣氛围，8秒，纸面无可读文字，无字幕或水印。",
+      "promptEn": "Vertical campus micro-drama: in an afternoon classroom, curtain shadows fall across desks as a boy pretends to do homework and hesitantly slides an eraser toward the girl at the next desk. She blinks, then draws a tiny sun in the corner of her scratch pad with a pencil and pushes it back. Neither dares look up yet both hide a smile. Camera rises from a desk close-up to their profiles, then cuts to the little sun on the paper. Pale green uniforms, warm golden light, faint summer cicada mood, no readable text, 8 seconds, no subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-education-campus",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "教育机构校园成长宣传片",
+      "titleEn": "Campus Growth Education Film",
+      "tagsZh": [
+        "企业宣传",
+        "教育",
+        "青春"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Education",
+        "Youth"
+      ],
+      "promptZh": "教育品牌宣传片：清晨阳光铺满林荫校园，学生们背着书包并肩说笑走过，随后镜头进入明亮教室，老师俯身耐心讲解，学生在笔记本上认真记录，窗外树叶随风轻晃。稳定器缓慢跟拍与自然抓拍结合，清亮暖阳、浅绿与米白色调，青春干净，8秒，不出现可读文字、校名或水印。",
+      "promptEn": "Education brand film: morning sun fills a tree-lined campus as students with backpacks walk side by side chatting, then camera enters a bright classroom where a teacher leans in to explain patiently and students take careful notes, leaves swaying outside the window. Slow gimbal following mixed with candid shots, clear warm sunlight, pale green and cream tones, fresh and youthful, 8 seconds, no readable text, school names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-campus-recruit",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "校园招聘青春海报",
+      "titleEn": "Campus Recruitment Youth Poster",
+      "tagsZh": [
+        "招聘海报",
+        "插画",
+        "青春"
+      ],
+      "tagsEn": [
+        "Recruitment Poster",
+        "Illustration",
+        "Youth"
+      ],
+      "promptZh": "校园招聘海报插画：明亮的薄荷绿与柠檬黄撞色背景，画面中下部是一群扁平插画风格的年轻人在巨大的铅笔、书本与纸飞机之间奔跑跳跃，人物动态舒展、表情自信快乐，周围点缀星星与几何色块。画面上方留出宽敞干净的浅色区域供招聘标题排版，整体元气清新、现代扁平插画风，不出现任何文字、logo或水印。",
+      "promptEn": "Campus recruitment poster illustration: bright mint green and lemon yellow color-block backdrop, flat illustration style showing a group of energetic young people running and leaping among giant pencils, books and paper planes in the lower half, confident happy poses with stars and geometric accents around them. Wide clean light area left at the top for recruitment headline, fresh and vibrant modern flat illustration, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-inks-wash-dragon",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "水墨动画·墨龙腾云",
+      "titleEn": "Ink Wash Animation: Ink Dragon in Clouds",
+      "tagsZh": [
+        "水墨动画",
+        "东方美学",
+        "龙"
+      ],
+      "tagsEn": [
+        "Ink Animation",
+        "Eastern Aesthetic",
+        "Dragon"
+      ],
+      "promptZh": "水墨动画：米白宣纸底色上，浓淡相间的墨迹忽然活过来，一条墨龙从翻卷的云雾中盘旋而出，龙须与鳞片由飞溅的墨点勾勒，所过之处留下枯笔飞白与缓缓晕开的水痕。镜头跟随龙身在大片留白里穿行，最后墨龙昂首望向一轮淡朱红圆日。传统水墨质感配现代动态设计，气韵生动，8秒，画面无文字、印章或水印。",
+      "promptEn": "Ink-wash animation: on an off-white rice paper ground, dense and light ink strokes come alive as an ink dragon coils out of swirling mist, its whiskers and scales drawn in splashing ink dots, leaving dry-brush streaks and slowly blooming water marks in its wake. Camera follows the dragon through broad negative space until it raises its head toward a pale vermilion sun. Traditional ink texture with modern motion design, lively and poetic, 8 seconds, no text, seals or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-industrial-exploded-view",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "产品工业爆炸图演示",
+      "titleEn": "Industrial Product Exploded View",
+      "tagsZh": [
+        "工业设计",
+        "爆炸图",
+        "科技"
+      ],
+      "tagsEn": [
+        "Industrial Design",
+        "Exploded View",
+        "Tech"
+      ],
+      "promptZh": "工业三维演示：深蓝黑科技感背景与细微网格上，一件无标精密小家电的零件沿轴线依次悬浮分开，外壳、电机、电路板与齿轮逐层展开并缓慢旋转，各部件带有细腻金属与磨砂塑料材质。镜头缓慢前推，随后所有零件精准聚拢重新组装成完整产品。冷蓝轮廓光与少量橙色高光点缀，清晰的工业渲染质感，8秒，画面无可读文字、标注或水印。",
+      "promptEn": "Industrial 3D demo: on a deep navy tech backdrop with a faint grid, an unbranded precision gadget's parts float apart along its axis, shell, motor, circuit board and gears unfolding and rotating slowly with fine metal and matte plastic materials. Camera pushes in slowly then all pieces snap back together into the complete product. Cool blue rim light with small orange accents, crisp industrial rendering, 8 seconds, no readable text, labels or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-sneaker-urban-run",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "跑鞋城市夜跑广告",
+      "titleEn": "Sneaker Night Run Ad",
+      "tagsZh": [
+        "鞋服",
+        "运动",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Footwear",
+        "Sports",
+        "Night"
+      ],
+      "promptZh": "横屏运动鞋广告：低机位跟拍一双纯白跑鞋踏过雨后城市街道，鞋底弹起水花，霓虹灯牌在湿地面拉出彩色的倒影。切换脚踝与鞋面特写，展示透气网面与缓震中底，再拉远到跑者穿过斑马线的身影。动态手持与稳定器结合，冷蓝夜色配暖橙街灯，节奏利落，8秒，不出现任何文字、商标或水印。",
+      "promptEn": "Widescreen sneaker commercial: low-angle tracking shots of white running shoes striking rain-slick city streets, water splashing from the outsole while neon signs streak colorful reflections across the wet pavement. Cut to ankle and upper close-ups showing breathable mesh and cushioned midsole, then pull wide to the runner crossing a crosswalk. Dynamic handheld mixed with gimbal moves, cool blue night with warm orange streetlights, crisp pacing, 8 seconds, no text, logos or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-family-late-noodles",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·凌晨两点的面馆",
+      "titleEn": "Micro Drama: Noodle Shop at 2 AM",
+      "tagsZh": [
+        "亲情",
+        "治愈",
+        "烟火气"
+      ],
+      "tagsEn": [
+        "Family",
+        "Healing",
+        "Lived-In"
+      ],
+      "promptZh": "竖屏治愈微短剧：凌晨两点的小面馆只亮着一盏暖黄灯，加班到疲惫的年轻人推门进来，老板头也不抬地说了句老样子，很快端上一碗热腾腾的阳春面，上面卧着一个煎蛋。年轻人低头吃了一口，眼眶突然红了。镜头从蒸汽升腾的碗特写切到老板悄悄又加了一勺葱花的手，再回到年轻人轻轻笑出来的脸。暖黄与深蓝夜色对比，安静温柔，10秒，画面无可读文字、招牌或水印。",
+      "promptEn": "Vertical healing micro-drama: at 2 AM a small noodle shop glows under a single warm bulb; an exhausted young office worker walks in, the owner doesn't look up but says 'the usual', soon serving a steaming bowl of plain noodles topped with a fried egg. The worker takes one bite and their eyes suddenly redden. Cut from the steaming bowl close-up to the owner quietly adding another spoon of scallions, then back to the worker breaking into a small smile. Warm yellow against deep blue night, quiet and tender, 10 seconds, no readable text, signage or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-healthcare-clinic",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "医疗健康中心温暖宣传片",
+      "titleEn": "Warm Healthcare Clinic Film",
+      "tagsZh": [
+        "企业宣传",
+        "医疗",
+        "温暖"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Healthcare",
+        "Warm"
+      ],
+      "promptZh": "医疗健康品牌宣传片：简洁明亮的诊室里，年轻医生蹲下身握住老人的手，认真倾听并露出安心的微笑，老人眼中的紧张慢慢放松。镜头再带到走廊里护士推门问好、阳光透过百叶窗落在干净地面。中景与特写自然切换，柔和自然光、白与浅木色，安静温和可信赖，8秒，不出现可读文字、医院名或水印。",
+      "promptEn": "Healthcare brand film: in a clean bright consultation room a young doctor crouches to hold an elderly patient's hand, listening attentively with a reassuring smile as the patient relaxes. Cut to a nurse greeting through a corridor door and sunlight striped across the clean floor through blinds. Natural cuts between medium shots and close-ups, soft daylight, white and pale wood, calm and trustworthy, 8 seconds, no readable text, hospital names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-solar-term-rain",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "节气·谷雨青绿水墨海报",
+      "titleEn": "Grain Rain Solar Term Ink Poster",
+      "tagsZh": [
+        "节气海报",
+        "水墨",
+        "东方美学"
+      ],
+      "tagsEn": [
+        "Solar Term Poster",
+        "Ink Wash",
+        "Eastern Aesthetic"
+      ],
+      "promptZh": "二十四节气海报：米白宣纸底色，画面中部以青绿水墨晕染出层叠远山与一叶扁舟，细密雨丝斜落，山间留出云雾般的柔和空白，几片新茶嫩芽从右下角探入。整体采用大面积留白与传统水墨的呼吸感，画面上方留出竖排位置供后期题字，清雅淡远、东方美学，不出现任何现成文字、印章或水印。",
+      "promptEn": "Chinese solar term poster: off-white rice paper base, blue-green ink wash rendering layered distant mountains and a small boat in the middle, fine slanted rain streaks falling with misty soft emptiness between peaks, a few tender tea shoots entering from lower right. Generous negative space in the traditional ink-wash spirit, vertical space left at the top for later title lettering, refined and serene eastern aesthetic, no existing text, seals or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-clay-stop-motion-fox",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "4:3",
+      "titleZh": "黏土定格·小狐狸的蘑菇屋",
+      "titleEn": "Clay Stop-Motion: Little Fox's Mushroom House",
+      "tagsZh": [
+        "黏土定格",
+        "治愈",
+        "童话"
+      ],
+      "tagsEn": [
+        "Clay Stop-Motion",
+        "Healing",
+        "Fairy Tale"
+      ],
+      "promptZh": "黏土定格动画：雨夜森林里一座长着苔藓的红顶蘑菇小屋亮着暖黄窗光，一只围着蓝围巾的黏土小狐狸踮脚把一片大树叶举过头顶挡雨，蹦跳着推开圆木门，抖落身上的水珠。镜头低机位跟随小狐狸，再拉远展现雨后森林里的萤火虫与蘑菇灯。手捏黏土纹理清晰、偶有指纹痕迹，暖光与微凉夜色对比，8秒，画面无文字、字幕或水印。",
+      "promptEn": "Clay stop-motion animation: in a rainy night forest a moss-covered red-capped mushroom cottage glows with warm window light; a little clay fox in a blue scarf tiptoes holding a big leaf over its head against the rain, hops to push open the round wooden door and shakes off droplets. Low camera follows the fox then pulls wide to fireflies and mushroom lamps in the wet forest. Clearly hand-molded clay texture with occasional fingerprint marks, warm light against cool night, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-architecture-walkthrough",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "极简建筑空间漫游",
+      "titleEn": "Minimal Architecture Walkthrough",
+      "tagsZh": [
+        "建筑",
+        "漫游",
+        "空间"
+      ],
+      "tagsEn": [
+        "Architecture",
+        "Walkthrough",
+        "Space"
+      ],
+      "promptZh": "建筑可视化漫游：镜头以平稳的第一人称视角穿过一栋极简清水混凝土住宅，廊道尽头的落地窗外是一池碧水与摇曳的竹影，阳光穿过格栅在墙面投下整齐光影。镜头继续滑入客厅，微风吹动白纱帘，室内木质家具与绿植点缀其间。低饱和灰白与木色，安静高级的空间氛围，8秒，画面无文字、字幕或水印。",
+      "promptEn": "Architectural visualization walkthrough: a steady first-person camera glides through a minimalist fair-faced concrete house; beyond floor-to-ceiling glass at the corridor's end lies a turquoise pool and swaying bamboo shadows, sunlight passing through slats casting neat patterns on the walls. Camera continues into the living room where a breeze lifts sheer white curtains, wood furniture and plants accenting the space. Muted grey-white and wood palette, quiet premium atmosphere, 8 seconds, no text, subtitles or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-headphones-space",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "降噪耳机悬浮声场广告",
+      "titleEn": "Headphones Floating Soundscape Ad",
+      "tagsZh": [
+        "数码",
+        "产品静物",
+        "高级感"
+      ],
+      "tagsEn": [
+        "Tech",
+        "Product Still Life",
+        "Premium"
+      ],
+      "promptZh": "横屏数码广告：一副深空灰头戴式降噪耳机悬浮在暗色渐变空间中央，周围环绕着以耳机为中心向外扩散的细腻声波光环与微光粒子。镜头缓慢环绕产品，金属转轴与蛋白皮耳罩在轮廓光下呈现高级质感，背景逐渐亮起一束冷白聚光，整体克制、安静、科技感强，6秒，不出现文字、品牌标志或水印。",
+      "promptEn": "Widescreen tech commercial: dark grey over-ear noise-cancelling headphones float in the center of a dark gradient void, circled by delicate sound ripples and luminous particles radiating outward. Camera orbits slowly around the product, metal hinges and leather ear cushions sculpted by rim light, a cool white spotlight rising behind, restrained, quiet and high-tech, 6 seconds, no text, brand marks or watermarks.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-scifi-last-signal",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "16:9",
+      "titleZh": "微短剧·末日最后一格信号",
+      "titleEn": "Micro Drama: Last Bar of Signal",
+      "tagsZh": [
+        "科幻",
+        "末世",
+        "悬疑"
+      ],
+      "tagsEn": [
+        "Sci-Fi",
+        "Post-Apocalyptic",
+        "Mystery"
+      ],
+      "promptZh": "横屏科幻微短剧：荒芜沙尘中的废弃观测站，女主裹着旧风衣蹲在生锈的电台前，手指颤抖地转动旋钮，布满灰尘的指示灯忽然闪了一下微弱绿光。她屏住呼吸戴上耳机，远处风沙墙缓慢逼近。镜头先给旋钮与指示灯特写，再拉远展现渺小的人与巨大观测站，耳机里仿佛传来断续人声。昏黄沙尘与冷绿信号光对比，电影级废土质感，10秒，设备无可读文字，无字幕或水印。",
+      "promptEn": "Widescreen sci-fi micro-drama: in an abandoned observatory amid barren dust, a woman in a worn trench coat crouches by a rusted radio, turning the dial with trembling fingers as a dusty indicator light flickers faint green. She holds her breath and puts on headphones while a distant wall of dust slowly closes in. Close-up on the dial and light, then pull wide to show the tiny figure against the massive station, faint broken voices seeming to come through the headphones. Dusty amber against cold green signal glow, cinematic wasteland texture, 10 seconds, no readable equipment text, no subtitles or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-city-investment",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "城市招商片航拍与人文",
+      "titleEn": "City Investment Aerial Film",
+      "tagsZh": [
+        "企业宣传",
+        "城市",
+        "航拍"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "City",
+        "Aerial"
+      ],
+      "promptZh": "城市招商宣传片：日出时分航拍镜头贴着江面掠过晨雾中的滨江CBD玻璃幕墙，光线一点点点亮天际线；画面转场至街巷早餐铺热气腾腾，骑车人穿过梧桐树影，再到科技园区里人们快步进入办公楼。航拍大景与生活特写交替，冷暖过渡自然，大气开阔，8秒，不出现可读文字、地名或水印。",
+      "promptEn": "City investment film: at sunrise an aerial camera skims a river past misty riverside CBD glass towers as light gradually ignites the skyline; transitions to a steaming breakfast stall in an alley, cyclists passing plane-tree shadows, then people hurrying into an office park. Aerial vistas alternate with everyday close-ups, natural warm-cool transitions, grand and open, 8 seconds, no readable text, place names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-travel-destination-sea",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "海岛旅行目的地海报",
+      "titleEn": "Island Travel Destination Poster",
+      "tagsZh": [
+        "旅游海报",
+        "风景",
+        "清爽"
+      ],
+      "tagsEn": [
+        "Travel Poster",
+        "Scenery",
+        "Fresh"
+      ],
+      "promptZh": "海岛旅行海报：清澈见底的蓝绿色海水与白色沙滩占据画面下方，一艘木质小船静静停在浅滩，远处是椰林与低矮海岛轮廓，阳光在水面碎成闪亮光点。画面上方是浅蓝天空与轻薄云朵，留出足够空间供目的地标题排版。高饱和清新色调，航拍俯视与平视之间略微倾斜，夏日度假氛围，不出现任何文字、logo或水印。",
+      "promptEn": "Island travel poster: crystal turquoise water and white sand fill the lower part with a small wooden boat resting in the shallows, palm groves and low island silhouettes in the distance, sunlight sparkling across the surface. Pale blue sky with wispy clouds above leaves room for destination headline. High-saturation fresh palette, slightly tilted aerial-eye-level view, summer holiday mood, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-pixel-game-town",
+      "kind": "image",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "像素RPG小镇夜景",
+      "titleEn": "Pixel RPG Town at Night",
+      "tagsZh": [
+        "像素风",
+        "游戏",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Pixel Art",
+        "Game",
+        "Night"
+      ],
+      "promptZh": "像素风游戏场景：16-bit复古RPG风格的湖边小镇夜景，石桥与木屋错落，旅店窗格透出温暖的橙黄灯光，水面倒映着像素星点与一轮圆月，远处山影上方有柔和的极光色带。细节丰富但像素颗粒清晰，斜俯视视角，整体宁静梦幻，无任何界面元素、文字、数字或水印。",
+      "promptEn": "Pixel art game scene: a 16-bit retro RPG lakeside town at night with stone bridge and timber cottages staggered along the shore, warm orange light glowing in inn windows, pixel stars and a full moon reflected on the water, soft aurora bands above distant mountains. Rich detail with crisp visible pixel grid, oblique top-down perspective, quiet and dreamy, no UI elements, text, numbers or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-lowpoly-landscape",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "低多边形治愈浮岛风景",
+      "titleEn": "Low-Poly Healing Floating Island",
+      "tagsZh": [
+        "低多边形",
+        "风景",
+        "治愈"
+      ],
+      "tagsEn": [
+        "Low Poly",
+        "Scenery",
+        "Healing"
+      ],
+      "promptZh": "低多边形三维风景：一座悬浮在粉紫暮色天空中的小岛，棱面分明的青绿山丘上有一棵圆润大树和一条细瀑流入云海，岛边漂浮着几块碎石与发光小花。远处是层层渐变的粉色云层与一轮柔和弯月，几何切面干净利落，配色温柔梦幻，居中构图，渲染质感细腻，无任何文字、logo或水印。",
+      "promptEn": "Low-poly 3D landscape: a floating island in a pink-violet twilight sky, faceted green hills topped by a round tree and a thin waterfall spilling into a sea of clouds, loose rocks and glowing flowers drifting near the edge. Layers of gradient pink clouds and a soft crescent moon beyond, crisp geometric facets, gentle dreamy palette, centered composition, refined render, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-watch-macro-caliber",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "机械腕表机芯微距广告",
+      "titleEn": "Mechanical Watch Macro Ad",
+      "tagsZh": [
+        "腕表",
+        "机械",
+        "微距"
+      ],
+      "tagsEn": [
+        "Watch",
+        "Mechanism",
+        "Macro"
+      ],
+      "promptZh": "横屏腕表广告微距：镂空表盘中精密的齿轮组开始联动运转，擒纵轮轻快摆动，蓝钢螺丝与打磨倒角在冷光下泛出细腻金属光泽。镜头贴近机芯缓慢推进后微微上摇，露出表壳边缘与蓝宝石镜面反射的一线暖光，背景全黑，仅以硬质轮廓光勾勒机械层次，奢华冷静，6秒，无文字、品牌名或水印。",
+      "promptEn": "Widescreen watch commercial macro: the skeletonized dial's precision gears begin to turn in sequence, escapement ticking briskly, blued screws and brushed chamfers catching fine metallic highlights under cool light. Camera pushes in close then tilts slightly up to reveal the case edge and a warm glint on the sapphire crystal, pure black background with hard rim lights carving mechanical depth, luxurious and restrained, 6 seconds, no text, brand names or watermarks.",
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-wuxia-bridge-duel",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·桥头一剑留人",
+      "titleEn": "Micro Drama: One Sword on the Bridge",
+      "tagsZh": [
+        "武侠",
+        "古风",
+        "动作"
+      ],
+      "tagsEn": [
+        "Wuxia",
+        "Period",
+        "Action"
+      ],
+      "promptZh": "竖屏武侠微短剧：清晨薄雾中的石拱桥上，黑衣剑客横剑拦住白衣女子的去路，衣摆被山风吹得猎猎作响。女子不慌不忙，只伸两指轻轻夹住剑尖，剑身嗡鸣，桥下流水与雾气相映。镜头从剑尖特写快切到两人眼神交锋，再绕到侧面拍出对峙剪影。青灰冷调加一抹晨光金边，潇洒凌厉，10秒，无字幕、文字或水印。",
+      "promptEn": "Vertical wuxia micro-drama: on a stone arch bridge in dawn mist, a black-clad swordsman bars a white-robed woman's way with his blade, robes snapping in the mountain wind. Unhurried, she catches the sword tip between two fingers as the blade hums, stream and mist visible below. Quick cut from sword-tip close-up to their locking gazes, then orbit to a side silhouette of the standoff. Cool blue-grey palette with a rim of golden dawn, elegant and sharp, 10 seconds, no subtitles, text or watermarks.",
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "corp-tourism-destination",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "文旅目的地四季风光宣传片",
+      "titleEn": "Tourism Four Seasons Film",
+      "tagsZh": [
+        "企业宣传",
+        "文旅",
+        "风光"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Tourism",
+        "Landscape"
+      ],
+      "promptZh": "文旅宣传片：云雾缭绕的春日茶山、碧绿湖面上掠过的夏日小舟、层林尽染的秋日山谷、灯火温暖的冬夜古镇依次入画，四季通过同一制高点的缓慢横移与自然叠化衔接。镜头航拍与地面慢走结合，色彩清透有层次，宁静辽阔的东方山水气质，8秒，不出现可读文字、景点名或水印。",
+      "promptEn": "Tourism film: misty spring tea hills, a small boat skimming a jade lake in summer, autumn valleys ablaze with color, and a warm lantern-lit old town on a winter night unfold in turn, seasons linked by slow lateral moves and soft dissolves from the same vantage. Aerial and grounded slow walking shots, clear layered colors, serene expansive eastern landscape mood, 8 seconds, no readable text, attraction names or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-concert-live-house",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "音乐现场演出海报",
+      "titleEn": "Live House Concert Poster",
+      "tagsZh": [
+        "演出海报",
+        "霓虹",
+        "潮流"
+      ],
+      "tagsEn": [
+        "Concert Poster",
+        "Neon",
+        "Trendy"
+      ],
+      "promptZh": "音乐现场海报：深紫黑基调的livehouse舞台上，吉他手剪影被品红与电蓝光束穿过，前景是高举的模糊观众手臂与飞散的彩色纸屑，烟雾在逆光中形成层次。主体集中在画面下半部，上方保留深色空间供演出信息排版。高对比霓虹色调、轻微颗粒与现场抓拍质感，热烈躁动，不出现任何文字、乐队名或水印。",
+      "promptEn": "Live music poster: on a deep purple-black livehouse stage a guitarist silhouette is pierced by magenta and electric blue beams, blurred raised audience hands and flying confetti in the foreground, smoke layered in backlight. Main subject occupies the lower half with dark space above for event details. High-contrast neon palette, subtle grain and candid concert texture, energetic and electric, no text, band names or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "anime-mecha-launch",
+      "kind": "image",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "9:16",
+      "titleZh": "机甲少年出发海报",
+      "titleEn": "Mecha Boy Launch Poster",
+      "tagsZh": [
+        "机甲",
+        "热血",
+        "科幻"
+      ],
+      "tagsEn": [
+        "Mecha",
+        "Passionate",
+        "Sci-Fi"
+      ],
+      "promptZh": "热血机甲动画海报：清晨的巨大机库闸门缓缓升起，逆光里一台白蓝涂装的人形机甲半跪待命，装甲缝隙亮起淡淡青色指示灯，一名少年驾驶员站在前景平台上仰望，披风被气流吹起。镜头仰拍，阳光从闸门外斜射入内形成清晰光束，烟尘在光中翻涌。画面顶部留出天空留白用于片名排版，赛璐璐加厚涂质感，画面无任何文字、标志或水印。",
+      "promptEn": "Passionate mecha anime poster: the giant hangar gate rises at dawn as a white-and-blue humanoid mecha kneels ready in silhouette, faint cyan lights glowing in armor seams, a young pilot standing on a foreground platform looking up with his cloak billowing in the draft. Low-angle shot, sunlight slanting through the gate in clear shafts, dust swirling in the beams. Sky negative space at the top for a title, cel-shaded with thick paint texture, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "3d-holographic-ui",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "全息数据界面概念",
+      "titleEn": "Holographic Data UI Concept",
+      "tagsZh": [
+        "全息",
+        "UI",
+        "科技"
+      ],
+      "tagsEn": [
+        "Holographic",
+        "UI",
+        "Tech"
+      ],
+      "promptZh": "全息界面三维概念：深色桌面上一只无标智能手表上方悬浮出半透明青蓝色全息面板，包含环形图、波形曲线与层叠卡片，边缘带着细腻辉光与轻微景深虚化，桌面上有冷光反射与淡淡雾气。暗调环境、冷暖对比克制，未来科技感，所有界面元素为抽象几何与假占位线条，不含任何真实文字、数字或水印。",
+      "promptEn": "Holographic 3D UI concept: above an unbranded smartwatch on a dark desk floats a translucent cyan-blue holographic panel with ring charts, waveform curves and layered cards, edges softly glowing with gentle depth-of-field blur, cool reflections and faint mist on the desk. Dark ambient setting, restrained warm-cool contrast, futuristic tech feel, all UI elements abstract shapes and placeholder lines with no real text, numbers or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-electric-car-rain",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "新能源汽车雨夜驶过广告",
+      "titleEn": "EV Rainy Night Drive Ad",
+      "tagsZh": [
+        "汽车",
+        "夜景",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Automotive",
+        "Night",
+        "Cinematic"
+      ],
+      "promptZh": "横屏汽车广告：一辆流线型无标新能源轿车在雨夜的城市大道上安静驶过，细长贯穿式车灯倒映在湿滑路面，尾灯拉出柔和光轨。低机位侧向跟拍，玻璃上的雨珠被风推向后方，随后切到车轮碾过积水的慢镜与车身侧面反射霓虹的线条。蓝调时刻城市灯光，冷冽高级，8秒，不出现车牌、文字、品牌标或水印。",
+      "promptEn": "Widescreen automotive commercial: a sleek unbranded electric sedan glides silently along a rain-soaked city avenue at night, its slim light bar mirrored on wet asphalt and tail lights trailing soft streaks. Low side tracking shot, raindrops pushed back across the glass, cut to a slow-motion wheel carving through a puddle and neon line reflections on the body. Blue-hour city glow, cool and premium, 8 seconds, no plates, text, brand marks or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-workplace-overtime",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·下班后的会议室",
+      "titleEn": "Micro Drama: The Meeting Room After Hours",
+      "tagsZh": [
+        "职场",
+        "悬疑",
+        "反转"
+      ],
+      "tagsEn": [
+        "Workplace",
+        "Mystery",
+        "Twist"
+      ],
+      "promptZh": "竖屏职场微短剧：深夜空荡的办公室只剩会议室还亮着灯，女主抱着辞职信推门，却发现白天处处刁难她的主管独自坐在投影光里，对着一份旧项目档案发呆。白板上还留着她入职时写下的第一句提案。主管抬头看见她，沉默片刻，把档案轻轻推过来。镜头给白板与档案模糊特写，再切两人隔桌对坐。冷蓝夜灯与暖色投影交错，9秒，画面文字模糊不可读，无字幕或水印。",
+      "promptEn": "Vertical workplace micro-drama: in a silent office late at night only the meeting room stays lit; a woman holding a resignation letter pushes the door open to find the supervisor who made her life difficult sitting alone in projector light, staring at an old project file. On the whiteboard is still the first proposal she wrote when she joined. He looks up, pauses, and gently slides the file toward her. Blurred close-ups of whiteboard and file, then the two seated across the table. Cool blue night lamps with warm projector glow, 9 seconds, blurred unreadable text, no subtitles or watermarks.",
+      "durationHint": 9,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-film-festival-cover",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "16:9",
+      "titleZh": "电影节概念片名封面",
+      "titleEn": "Film Festival Concept Title Cover",
+      "tagsZh": [
+        "电影封面",
+        "电影感",
+        "留白"
+      ],
+      "tagsEn": [
+        "Film Cover",
+        "Cinematic",
+        "Negative Space"
+      ],
+      "promptZh": "电影概念封面：清晨辽阔的薄雾原野上，一个戴草帽的小小身影背对镜头走向远处一棵孤树，天边泛着冷暖交织的鱼肚白，露水与草叶在逆光里泛着细碎金光。人物位于画面右下方，左侧与上方保留大面积低对比天空与雾气留白供片名排版。宽银幕电影感、细腻胶片颗粒、克制安静，不出现任何文字、片名或水印。",
+      "promptEn": "Concept film title cover: in a vast misty field at dawn a tiny figure in a straw hat walks away toward a lone distant tree, the horizon glowing pale gold and cool blue, dew and grass blades sparkling in backlight. Figure placed lower right, leaving large low-contrast sky and mist on the left and top for title typography. Widescreen cinematic feel, fine film grain, restrained and quiet, no text, titles or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-sofa-sunlit-home",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "ad-product",
+      "ratio": "4:3",
+      "titleZh": "奶油风沙发家居广告图",
+      "titleEn": "Cream Sofa Home Ad Still",
+      "tagsZh": [
+        "家居",
+        "空间",
+        "暖调"
+      ],
+      "tagsEn": [
+        "Home",
+        "Interior",
+        "Warm Tone"
+      ],
+      "promptZh": "家居广告摄影：午后阳光斜照进奶油色客厅，一张蓬松的奶油白圈绒布艺沙发靠墙摆放，搭配亚麻抱枕与浅木色边几，白纱窗帘在微风里轻动，地毯上有柔和窗影。中景平视构图，保留右侧大面积留白，暖白与燕麦色调，自然光质感，杂志级室内摄影，画面不出现任何文字、贴纸或水印。",
+      "promptEn": "Home furnishing advertising photo: afternoon sunlight slants into a cream-toned living room, a plush cream boucle sofa against the wall with linen cushions and a pale wood side table, sheer curtains moving in a breeze, soft window shadows on the rug. Eye-level medium shot with generous negative space on the right, warm white and oatmeal palette, natural light, editorial interior photography, no text, stickers or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "drama-sweet-neighbor",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·隔壁搬来的猫奴",
+      "titleEn": "Micro Drama: The Cat-Loving New Neighbor",
+      "tagsZh": [
+        "甜宠",
+        "都市",
+        "轻喜剧"
+      ],
+      "tagsEn": [
+        "Sweet",
+        "Urban",
+        "Light Comedy"
+      ],
+      "promptZh": "竖屏都市甜宠微短剧：公寓走廊里，女主抱着猫粮刚出门，隔壁新搬来的高个男生正弯腰去接一只溜出来的橘猫，结果眼镜被猫爪拍歪、鞋带踩散，狼狈得一塌糊涂。橘猫熟门熟路地蹭进女主脚边，男生抬头求助，两人蹲在走廊地毯上相视一笑。暖色走廊灯、纸箱与绿植点缀，轻松俏皮，8秒，画面无可读文字、门牌或水印。",
+      "promptEn": "Vertical urban sweet micro-drama: in an apartment corridor a woman steps out with cat food just as the tall new neighbor next door bends to catch an escaped orange cat, gets his glasses knocked crooked and shoelaces stepped loose, a total mess. The cat pads straight over to her feet; he looks up for help and they share a smile crouching on the hallway rug. Warm corridor lights, moving boxes and plants, playful and bright, 8 seconds, no readable text, door numbers or watermarks.",
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-fitness-gym-campaign",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "健身挑战赛燃感海报",
+      "titleEn": "Fitness Challenge High-Energy Poster",
+      "tagsZh": [
+        "运动海报",
+        "力量",
+        "高对比"
+      ],
+      "tagsEn": [
+        "Sports Poster",
+        "Strength",
+        "High Contrast"
+      ],
+      "promptZh": "健身挑战赛海报：深灰水泥质感背景中，一名运动女性紧握壶铃完成硬拉的最低点，肌肉线条绷紧，汗水在侧逆硬光下飞溅，周围扬起细微镁粉。人物位于画面右侧，左侧保留大块暗调粗粝留白供主题排版。高对比冷灰与橙红点缀，硬朗力量感、商业运动摄影质感，不出现任何文字、品牌标或水印。",
+      "promptEn": "Fitness challenge poster: against dark concrete a fit woman bottoms out a kettlebell deadlift, muscles taut, sweat flying under hard side-back light with fine chalk dust in the air. Subject on the right side, leaving a large gritty dark area on the left for headline typography. High-contrast cool grey with orange-red accents, powerful commercial sports photography, no text, brand marks or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-pet-food-bowl",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "宠物粮鲜肉碗广告",
+      "titleEn": "Pet Food Fresh Bowl Ad",
+      "tagsZh": [
+        "宠物",
+        "食品",
+        "生活"
+      ],
+      "tagsEn": [
+        "Pet",
+        "Food",
+        "Lifestyle"
+      ],
+      "promptZh": "横屏宠物食品广告：温暖厨房木地板上放着一只素色陶瓷碗，碗里是新鲜肉粒、胡萝卜与绿蔬搭配的宠物餐，一只柯基蹲坐在旁，眼神期待地摇尾。镜头从碗的特写缓慢上摇到狗狗歪头看镜头的可爱瞬间，晨光从侧窗洒入，暖黄居家氛围，色彩干净诱人，5秒，不出现包装文字、商标或水印。",
+      "promptEn": "Widescreen pet food commercial: a matte ceramic bowl sits on warm kitchen floorboards filled with fresh meat chunks, carrots and greens, a corgi sitting beside it wagging its tail expectantly. Camera tilts slowly from the bowl close-up up to the dog tilting its head toward the lens, morning light from a side window, cozy golden home atmosphere, clean appetizing colors, 5 seconds, no packaging text, logos or watermarks.",
+      "durationHint": 5,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-social-square-grid",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "1:1",
+      "titleZh": "品牌社媒方图极简主视觉",
+      "titleEn": "Minimal Brand Social Square Visual",
+      "tagsZh": [
+        "社媒方图",
+        "极简",
+        "品牌"
+      ],
+      "tagsEn": [
+        "Social Square",
+        "Minimal",
+        "Brand"
+      ],
+      "promptZh": "品牌社媒方图：柔和的浅燕麦色纯背景上，居中摆放一只无标陶瓷杯与一枝橄榄绿尤加利叶，旁边是一块暖橘色几何拱形亚克力板，清晨侧光投下干净利落的长影子。极简静物构图、大面积留白，杯体贴有质感标签但无可读文字，色调温暖克制、杂志感，高级品牌调性，不出现任何文字、logo或水印。",
+      "promptEn": "Brand social square visual: on a soft pale oatmeal backdrop sits an unbranded ceramic cup with a sprig of olive-green eucalyptus beside a warm orange arch-shaped acrylic panel, clean morning side light casting crisp long shadows. Minimal still-life composition with generous negative space, a textured blank label on the cup, warm restrained editorial palette, refined brand tone, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "ad-phone-color-bloom",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "手机新品配色光晕海报图",
+      "titleEn": "Phone Launch Color Bloom Still",
+      "tagsZh": [
+        "数码",
+        "产品静物",
+        "色彩"
+      ],
+      "tagsEn": [
+        "Tech",
+        "Product Still Life",
+        "Color"
+      ],
+      "promptZh": "数码产品海报摄影：一部无标智能手机背面斜立在镜面展台上，磨砂玻璃背板反射出青蓝与珊瑚橙的渐变光晕，周围悬浮着几片半透明亚克力色片与细微光尘。中焦镜头、低角度仰拍，产品居中偏下，顶部留出弧形渐变留白用于后期排版，棚拍暗调背景，高级质感，画面无任何文字、logo或水印。",
+      "promptEn": "Tech product poster photo: an unbranded smartphone back standing at an angle on a mirrored podium, matte glass rear reflecting a cyan-to-coral gradient glow, translucent acrylic color sheets and fine light dust floating around. Medium telephoto, low-angle shot, product centered slightly low with curved gradient negative space at the top for later typography, dark studio backdrop, premium finish, no text, logos or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
+    {
+      "id": "poster-info-graphic-data",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "数据信息图长图概念",
+      "titleEn": "Data Infographic Long Chart Concept",
+      "tagsZh": [
+        "信息图",
+        "数据",
+        "扁平"
+      ],
+      "tagsEn": [
+        "Infographic",
+        "Data",
+        "Flat"
+      ],
+      "promptZh": "信息图长图概念设计：浅米白网格底纹背景，自上而下排布着扁平化图标、环形图、柱状图与弯曲流程线，配色为墨绿、赭石与暖橘，区块间以细虚线和圆角卡片连接，留出标题与说明文字的占位空白。整体克制清爽、现代编辑设计感，所有图表均为抽象示意、不含任何真实数字、字母、汉字或水印。",
+      "promptEn": "Infographic long-form concept design: pale off-white grid paper background with flat icons, donut charts, bar graphs and curved flow lines arranged top to bottom in ink green, ochre and warm orange, sections linked by thin dashed lines and rounded cards, blank placeholders for titles and captions. Restrained fresh modern editorial design, all charts abstract with no real numbers, letters, Chinese characters or watermarks.",
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated",
+      "owner": "",
+      "cover": ""
+    },
     {
       "id": "dark-room-selfie-grimaces-9s",
       "kind": "video",
@@ -112,8 +2050,8 @@
       "id": "windblown-hair-pine-three-gazes",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "4:3",
@@ -169,8 +2107,7 @@
       "id": "girl-by-streetlamp-wind-amusement-park",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "4:3",
@@ -226,8 +2163,7 @@
       "id": "overhead-leather-sofa-tattooed-woman-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -253,8 +2189,7 @@
       "id": "pajamas-to-black-dress-hard-cut-outfit-change",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -282,8 +2217,7 @@
       "id": "cozy-sofa-lazy-selfie-closeup",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -365,8 +2299,7 @@
       "id": "rooftop-acappella-snap-to-sunrise",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "16:9",
@@ -448,8 +2381,7 @@
       "id": "winter-fitting-room-mirror-selfie",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "3:4",
@@ -505,8 +2437,7 @@
       "id": "maid-twintail-bathtub-wink-video",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -644,8 +2575,7 @@
       "id": "snowfield-white-hat-rack-focus-turn",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -673,8 +2603,8 @@
       "id": "kamakura-seaside-tram-station-girl-glances-back",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -730,8 +2660,7 @@
       "id": "heiress-white-gown-try-on",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -813,8 +2742,7 @@
       "id": "evening-bedroom-japanese-ccd-retro-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "3:4",
@@ -870,8 +2798,7 @@
       "id": "snowy-mountain-pine-breezy-handheld-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "4:3",
@@ -1123,8 +3050,7 @@
       "id": "windblown-lolita-closeup-fairground-streetlamp",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "4:3",
@@ -1180,8 +3106,7 @@
       "id": "cool-toned-dreamcore-girl-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -1293,8 +3218,8 @@
       "id": "cinematic-single-tear-snow-closeup",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1378,8 +3303,8 @@
       "id": "blue-hour-snow-mountain-cinematic-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1463,8 +3388,7 @@
       "id": "mori-retro-ccd-girl-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -1492,8 +3416,8 @@
       "id": "sanya-beach-white-dress-youth-film",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1633,8 +3557,7 @@
       "id": "hair-flip-outfit-change-seaside-red-dress",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -1662,8 +3585,7 @@
       "id": "red-lit-kitchen-makeover-transition",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -1775,8 +3697,7 @@
       "id": "subway-car-realistic-storyboard-short",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -1860,8 +3781,8 @@
       "id": "southern-old-fishing-harbor-summer-stroll",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "4:3",
@@ -1915,8 +3836,8 @@
       "id": "girl-herding-buffalo-in-rain",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -2000,8 +3921,8 @@
       "id": "forest-breeze-two-glances",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "4:3",
@@ -2029,8 +3950,7 @@
       "id": "overpass-whip-pan-transition-street-style",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -2226,8 +4146,7 @@
       "id": "snowfield-white-beret-slow-glance-back",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2283,8 +4202,7 @@
       "id": "snow-town-hat-woman-gentle-eyes-closed",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "16:9",
@@ -2396,8 +4314,7 @@
       "id": "twilight-rack-focus-scarf-portrait-turn-away",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "16:9",
@@ -2481,8 +4398,7 @@
       "id": "close-up-elongated-face-deadpan-stare",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2564,8 +4480,7 @@
       "id": "night-road-handheld-cardigan-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2593,8 +4508,7 @@
       "id": "auto-show-flash-close-up-fashion-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2622,8 +4536,7 @@
       "id": "macro-beauty-eye-to-red-lips",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -3491,8 +5404,7 @@
       "id": "vertical-poster-concept",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -3518,8 +5430,7 @@
       "id": "old-master-portrait-look",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3545,8 +5456,7 @@
       "id": "renaissance-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3572,8 +5482,7 @@
       "id": "claymation-character",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3599,8 +5508,7 @@
       "id": "photo-with-my-future-self",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3766,8 +5674,7 @@
       "id": "lipstick-e-commerce",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",

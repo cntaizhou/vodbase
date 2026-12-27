@@ -82,10 +82,28 @@ def main() -> int:
     deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
     check("前端依赖声明 TDesign", "tdesign-vue-next" in deps and "tdesign-icons-vue-next" in deps)
     main_src = read("app/web/src/main.ts")
-    check("入口已注册 TDesign 与主题", "tdesign-vue-next" in main_src and "tdesign-theme.css" in main_src)
+    app_src_td = read("app/web/src/App.vue")
+    check(
+        "入口全量注册 TDesign、主题与中英文 locale",
+        'import TDesign from "tdesign-vue-next"' in main_src
+        and "app.use(TDesign)" in main_src
+        and "tdesign-vue-next/es/style/index.css" in main_src
+        and "tdesign-theme.css" in main_src
+        and "t-config-provider" in app_src_td
+        and "es/locale/zh_CN" in app_src_td
+        and "es/locale/en_US" in app_src_td,
+    )
     vue_files = list((ROOT / "app" / "web" / "src").rglob("*.vue"))
     tdesign_tags = sum(len(re.findall(r"<t-[a-z-]+", p.read_text(encoding="utf-8"))) for p in vue_files)
     check("界面使用 TDesign 组件", tdesign_tags > 100, f"{tdesign_tags} 处 t-* 组件")
+    check(
+        "表单与控件统一使用 TDesign",
+        "<t-radio-group" in read("app/web/src/components/stations/WriterStation.vue")
+        and "<t-radio-group" in read("app/web/src/components/FirstRunGuide.vue")
+        and "<t-checkbox-group" in read("app/web/src/views/SettingsView.vue")
+        and "<t-checkbox-group" in read("app/web/src/components/stations/CapabilitiesStation.vue")
+        and "<t-textarea" in read("app/web/src/components/AgentChat.vue"),
+    )
     check("没有遗留浏览器原生 confirm/alert", not any(
         re.search(r"window\.(confirm|alert)\(", p.read_text(encoding="utf-8"))
         for p in (ROOT / "app" / "web" / "src").rglob("*.vue")
@@ -223,7 +241,308 @@ def main() -> int:
         and "renderModelShowcase" in read("app/web/src/components/stations/CharacterStation.vue"),
     )
 
-    # 6. 关键配置 JSON 可解析
+    md_view = read("app/web/src/views/ModelDefaultsView.vue")
+    cost_view = read("app/web/src/views/CostView.vue")
+    workbench_src = read("app/web/src/views/Workbench.vue")
+    cost_src = read("pipeline/cost.py")
+    picture_src = read("pipeline/picture.py")
+    check(
+        "默认模型设置页与流程环节",
+        all(t in store_src for t in ("STAGES", "def stage_model_matrix", "def save_stage_models", "def project_model_overrides", "def resolve_stage_override"))
+        and "/api/model-defaults" in server_src
+        and "/api/projects/{pid}/model-overrides" in server_src
+        and "/model-defaults" in router_src
+        and "/api/model-defaults" in md_view
+        and "md.saveGlobal" in md_view
+        and "md.scopeGlobal" in md_view,
+    )
+    check(
+        "模型解析优先级：项目覆盖 → 全局默认 → 自动规则",
+        all(t in store_src for t in ('"project"', '"global"', '"auto"', "def pick_models"))
+        and "project_model_overrides" in store_src
+        and "project_id=project_id" in read("writer/engine.py")
+        and "resolve_stage_override" in picture_src
+        and "def builtin_image_model" in picture_src
+        and "project_id=pid" in picture_src,
+    )
+    check(
+        "出图模型可配置且保留 Seedream 默认回落",
+        "resolve_stage_override(" in picture_src
+        and 'providers=("volcengine",)' in picture_src
+        and "preview = builtin_image_model(True)" in read("pipeline/constraint_check.py"),
+    )
+    check(
+        "成本设置页：费用上限动作与单价维护",
+        "/cost" in router_src
+        and "cost_action" in cost_src
+        and "cost_action" in read("app/server.py")
+        and "cost.limitTitle" in cost_view
+        and "cost.pricesTitle" in cost_view
+        and 'api<Config>(`/api/models/${encodeURIComponent(item.id)}`' in cost_view,
+    )
+    picker_src = read("app/web/src/components/ModelPickerDialog.vue")
+    check(
+        "一键生成前可选本次各环节模型",
+        "openOneClick" in workbench_src
+        and "ModelPickerDialog" in workbench_src
+        and "ModelPickerDialog" in read("app/web/src/components/stations/OverviewStation.vue")
+        and "/api/model-defaults" in picker_src
+        and "/model-overrides" in picker_src
+        and "qianmu_oneclick_overrides" in workbench_src
+        and "qianmu_oneclick_overrides" in read("app/web/src/views/CreateView.vue")
+        and "model_overrides" in read("pipeline/project.py")
+        and "model_overrides" in read("app/server.py"),
+    )
+    check(
+        "翻译环节可单独选模型并回落文本推理",
+        'capability="翻译"' in read("pipeline/studio_extra.py")
+        and 'fallback_capability' in read("writer/engine.py")
+        and '"fallback_capability": "文本推理"' in store_src,
+    )
+
+    overview_src = read("app/web/src/components/stations/OverviewStation.vue")
+    usage_view_src = read("app/web/src/views/UsageView.vue")
+    caps_src = read("app/web/src/components/stations/CapabilitiesStation.vue")
+    db_src = read("app/db.py")
+    client_src2 = read("models/client.py")
+    command_src = read("pipeline/command.py")
+    usage_src = read("pipeline/usage.py")
+    check(
+        "作品归属统一校验（防跨账号访问）",
+        'if current_source() != "审阅":' in project_src
+        and 'if owner != account:' in project_src
+        and "def _trash_owned(" in read("pipeline/workspace.py")
+        and "if not _trash_owned(pid):" in read("pipeline/workspace.py"),
+    )
+    check(
+        "用量记录补齐 token / 秒数与费用口径",
+        all(col in db_src for col in ("tokens_in", "tokens_out", "seconds", "ALTER TABLE usage_log ADD COLUMN"))
+        and "_usage_from_response" in client_src2
+        and "seconds=seconds" in video_src
+        and "tokens_in=result.get" in read("writer/engine.py")
+        and all(name in cost_src for name in ("def estimate_charge(", "def _token_prices(", "def _second_price(", "def cost_warning_reached("))
+        and "estimate_charge(" in usage_src,
+    )
+    check(
+        "费用预警比例设置与展示",
+        "cost_warn_ratio" in store_src
+        and "cost_warn_ratio" in server_src
+        and "costWarnRatio" in cost_view
+        and "warnLabel" in cost_view
+        and "cost_warning" in overview_src
+        and "cost_warning" in read("pipeline/workspace.py")
+        and "cost_warning" in command_src
+        and "byUsage" in usage_view_src,
+    )
+    check(
+        "外部语音合成为回落备用，配乐/代码动画为本机固定",
+        '"not_connected": True' not in store_src
+        and '"local_fixed": True' in store_src
+        and "回落备用" in store_src
+        and "md.notConnected" in md_view
+        and "md.notConnected" in picker_src,
+    )
+    check(
+        "一键生成弹窗可保存默认并记住上次选择",
+        "qianmu_oneclick_last_overrides" in picker_src
+        and "oc.saveAsDefault" in picker_src
+        and "oc.clear" in picker_src
+        and "save_as_default" in picker_src
+        and "selected = {" in read("pipeline/workspace.py"),
+    )
+    check(
+        "自定义流程保存并应用模型组合",
+        "model_overrides" in read("pipeline/workspace.py")
+        and "model_overrides: dict[str, Any] | None = None" in server_src
+        and "model_overrides" in caps_src
+        and "ModelPickerDialog" in caps_src
+        and "model_overrides" in read("pipeline/workspace.py").split("def save_flow")[1].split("def delete_flow")[0],
+    )
+    check("模型与权限行为自检脚本存在", (ROOT / "scripts" / "unit_checks.py").is_file())
+    check(
+        "UI 冒烟与角色矩阵脚本存在",
+        (ROOT / "scripts" / "ui_smoke.mjs").is_file() and (ROOT / "scripts" / "role_matrix.py").is_file(),
+    )
+    tts_src = read("pipeline/tts.py")
+    voice_src = read("pipeline/voice.py")
+    check(
+        "外部语音合成回落与用量记录",
+        "def synthesize_external(" in tts_src
+        and "/api/v1/tts" in tts_src
+        and 'capability="语音"' in tts_src
+        and "tokens_in=chars" in tts_src
+        and "configured_external_model" in voice_src
+        and "_synthesize_external_fallback" in voice_src
+        and "/api/tts/status" in server_src,
+    )
+    check(
+        "费用估算支持积分/分钟/万字符",
+        all(name in cost_src for name in ("_credit_second_price", "_minute_price", "_char_price"))
+        and "积分" in cost_src
+        and "万字符" in cost_src,
+    )
+    check(
+        "列表页已改用 TDesign 表格且无原生表格残留",
+        not any(re.search(r"<table\b", p.read_text(encoding="utf-8")) for p in vue_files)
+        and all(t in read("app/web/src/views/UsageView.vue") for t in ("<t-table", "expandedRow"))
+        and "<t-table" in read("app/web/src/views/CostView.vue")
+        and "<t-table" in read("app/web/src/views/OpsView.vue")
+        and "<t-table" in read("app/web/src/components/stations/StoryboardStation.vue")
+        and "<t-table" in read("app/web/src/components/stations/GenerateStation.vue"),
+    )
+    native_non_file = []
+    for p in vue_files:
+        s_val = p.read_text(encoding="utf-8")
+        for m in re.finditer(r"<input\b[^>]*>", s_val):
+            if 'type="file"' not in m.group(0):
+                native_non_file.append(p.name)
+    check("表单控件不再使用非文件原生 input", not native_non_file, ", ".join(sorted(set(native_non_file))[:6]))
+    studio_head_src = read("app/web/src/views/StudioView.vue")
+    check(
+        "分工作台提供删除方案入口",
+        "studio.delete" in studio_head_src
+        and "moveToTrash" in studio_head_src
+        and "/trash" in studio_head_src
+        and "deleteConfirm" in studio_head_src
+        and "studio.delete" in read("app/web/src/locales.json"),
+    )
+    app_src = read("app/web/src/App.vue")
+    settings_src = read("app/web/src/views/SettingsView.vue")
+    check(
+        "顶部只保留四项主导航，本机状态移入设置",
+        "status-bar" not in app_src
+        and all(token in app_src for token in ('to="/"', 'to="/assets-library"', 'to="/templates"', 'to="/settings"'))
+        and "nav.usage" not in app_src
+        and "nav.ops" not in app_src
+        and "nav.models" not in app_src
+        and "nav.modelDefaults" not in app_src
+        and "nav.cost" not in app_src
+        and "nav.publish" not in app_src
+        and 'id="status"' in settings_src
+        and "loadStatus" in settings_src
+        and "/api/status" in settings_src
+        and 'to="/models"' in settings_src
+        and "settings.statusTitle" in read("app/web/src/locales.json"),
+    )
+    flows_src = read("pipeline/flows.py")
+    studio_src = read("app/web/src/views/StudioView.vue")
+    station_nav_src = read("app/web/src/components/studio/StationNav.vue")
+    check(
+        "作品类型各有自己的流程步骤与分台",
+        all(t in flows_src for t in ("KIND_STATIONS", "def steps_for(", "def stations_for(", "def confirmed_status("))
+        and "scriptCopy" in flows_src
+        and "confirmImage" in flows_src
+        and "scriptAsset" in flows_src
+        and "confirmAsset" in flows_src
+        and "stations=" in studio_src
+        and "props.stations" in station_nav_src
+        and "isGraphic" in read("app/web/src/workspace/useProjectWorkspace.ts")
+        and "step.scriptCopy" in read("app/web/src/locales.json")
+        and "station.kind.generateGraphic" in read("app/web/src/locales.json"),
+    )
+    check(
+        "海报/连环画成图与立体内容确认不经过配音字幕",
+        "def _finalize_graphic_output(" in project_src
+        and 'if kind_now == "graphic":' in project_src
+        and 'if kind == "graphic":' in project_src
+        and 'if kind == "three":' in project_src
+        and "graphic_final_ready" in project_src
+        and 'if kind in {"graphic", "promo", "social"}:' in read("pipeline/character3d.py")
+        and "已确认文案" in flows_src
+        and "已确认成图" in project_src
+        and "确认成图" in flows_src,
+    )
+    caps_src = read("pipeline/capabilities.py")
+    intake_src = read("pipeline/intake.py")
+    check(
+        "对话与导入支持 Word（.docx / .doc）",
+        '".doc"' in intake_src
+        and "def _docx_text(" in intake_src
+        and "def _doc_binary_text(" in intake_src
+        and "def _doc_word_com_text(" in intake_src
+        and "file_data" in read("app/server.py")
+        and "file_data" in read("pipeline/agent.py")
+        and "_attachment_file_text" in read("pipeline/agent.py")
+        and "readFileBase64" in read("app/web/src/components/AgentChat.vue")
+        and ".doc,.docx" in read("app/web/src/components/AgentChat.vue"),
+    )
+    try:
+        sys.path.insert(0, str(ROOT))
+        import base64
+        import io
+        import zipfile
+        from pipeline.agent import prepare_attachments
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as archive:
+            archive.writestr(
+                "word/document.xml",
+                '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>测试大纲正文</w:t></w:r></w:p></w:body></w:document>',
+            )
+        payload = base64.b64encode(buf.getvalue()).decode()
+        prepared = prepare_attachments([{"name": "大纲.docx", "text": "", "image": "", "file_data": payload}])
+        check("对话附件 docx 能读出正文", bool(prepared["texts"]) and "测试大纲正文" in prepared["texts"][0]["text"] and not prepared["errors"])
+    except Exception as exc:  # noqa: BLE001
+        check("对话附件 docx 能读出正文", False, str(exc))
+    check(
+        "编剧技能显示中文名与中文说明",
+        "SKILL_LABELS" in caps_src
+        and '"drama-skills/short-drama": {"name": "短剧总控"' in caps_src
+        and "_short_skill_desc" in caps_src
+        and "skill-pick-desc" in read("app/web/src/components/stations/WriterStation.vue")
+        and "skill-pick-desc" in read("app/web/src/components/stations/CapabilitiesStation.vue")
+        and "writer.skillsHint" in read("app/web/src/locales.json"),
+    )
+    try:
+        sys.path.insert(0, str(ROOT))
+        from pipeline.cost import _known_unit_yuan, _token_prices, estimate_charge
+
+        token_charge, token_mode = estimate_charge("按量计费，输入 ¥1.00/M，补全 ¥2.00/M", calls=1, tokens_in=1_000_000, tokens_out=500_000)
+        check(
+            "费用单价解析自检（按次/按张/按量/按时长/美元）",
+            _known_unit_yuan("2.40 元/次。") == 2.4
+            and _known_unit_yuan("输出 0.12 元/张。") == 0.12
+            and _token_prices("按量计费，输入 ¥1.00/M，补全 ¥2.00/M") == (1.0, 2.0)
+            and _token_prices("输入 $1.50 / 百万 token；文本输出 $9.00 / 百万 token") is None
+            and token_mode == "token"
+            and token_charge is not None
+            and abs(token_charge - 2.0) < 1e-9
+            and estimate_charge("0.5 元/秒", calls=1, seconds=10) == (5.0, "second"),
+        )
+    except Exception as exc:  # noqa: BLE001
+        check("费用单价解析自检（按次/按张/按量/按时长/美元）", False, str(exc))
+
+    # 6. 风格模板库筛选：每一行可多选（同行是「或」，跨行是「且」）
+    templates_src = read("app/web/src/views/TemplatesView.vue")
+    check(
+        "风格模板筛选区改为可多选的标签行",
+        all(token in templates_src for token in ("tp-filter-row", "tp-chip", "toggle('categories'", "toggle('tags'", "clear('topics'"))
+        and "templates.multiHint" in read("app/web/src/locales.json"),
+    )
+    try:
+        sys.path.insert(0, str(ROOT))
+        from pipeline.style_templates import list_templates
+
+        single = list_templates(category="宣传广告", account="local")["total"]
+        anime = list_templates(category="动画动漫", account="local")["total"]
+        multi = list_templates(category="宣传广告,动画动漫", account="local")["total"]
+        drama = list_templates(topic="micro-drama", account="local")["total"]
+        cross = list_templates(category="宣传广告,剧情影像", topic="micro-drama", account="local")["total"]
+        both_kinds = list_templates(kind="video,image", account="local")["total"]
+        everything = list_templates(account="local")["total"]
+        check(
+            "风格模板多选筛选：同行取并集、跨行取交集",
+            single > 0
+            and anime > 0
+            and single <= multi <= single + anime
+            and 0 < cross <= min(multi, drama)
+            and both_kinds == everything,
+            f"单选 {single}、多选 {multi}、跨行 {cross}",
+        )
+    except Exception as exc:  # noqa: BLE001
+        check("风格模板多选筛选：同行取并集、跨行取交集", False, str(exc))
+
+    # 7. 关键配置 JSON 可解析
     for rel in ("config/models.example.json", "app/web/tsconfig.json"):
         path = ROOT / rel
         if path.is_file():

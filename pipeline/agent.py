@@ -14,7 +14,7 @@ from app.db import (
     log_op,
     save_conversation,
 )
-from app.runtime_ctx import bind_call, current_account, current_source, reset_call
+from app.runtime_ctx import bind_call, bind_project, current_account, current_source, reset_call
 from app.errors import user_message
 from models.store import pick_models, provider_keys
 from pipeline import project as proj
@@ -121,20 +121,67 @@ def wants_script_edit(text: str) -> bool:
     return "修改" in compact or compact.startswith("改剧本") or compact.startswith("请改")
 
 
+def _attachment_file_text(name: str, file_data: str) -> str:
+    """把前端以 base64 送来的 Word / 文档附件写到临时文件，再用统一的文档解析读取正文。"""
+    import base64
+    import tempfile
+
+    from app.paths import RUNTIME
+    from pipeline.intake import extract_text
+
+    raw = str(file_data or "").strip()
+    if not raw:
+        return ""
+    if "," in raw and raw.lower().startswith("data:"):
+        raw = raw.split(",", 1)[1]
+    try:
+        data = base64.b64decode(raw, validate=False)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("附件编码读不出来") from exc
+    if not data:
+        return ""
+    folder = RUNTIME / "tmp" / "chat-attach"
+    folder.mkdir(parents=True, exist_ok=True)
+    suffix = Path(name or "附件").suffix.lower() or ".bin"
+    with tempfile.NamedTemporaryFile(prefix="attach-", suffix=suffix, dir=folder, delete=False) as handle:
+        handle.write(data)
+        temp_path = Path(handle.name)
+    try:
+        return extract_text(temp_path, name or temp_path.name)
+    finally:
+        try:
+            temp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def prepare_attachments(attachments: list[dict[str, Any]] | None) -> dict[str, Any]:
     texts: list[dict[str, str]] = []
     images: list[dict[str, str]] = []
+    errors: list[str] = []
     for item in attachments or []:
         name = str(item.get("name") or "附件")
         image = str(item.get("image") or "").strip()
         text = str(item.get("text") or "").strip()
+        file_data = str(item.get("file_data") or "").strip()
         if image.startswith("data:image"):
             images.append({"name": name, "image": image})
+        if not text and file_data:
+            try:
+                text = _attachment_file_text(name, file_data)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"《{name}》读不出来：{str(exc)[:160]}")
+                text = ""
         if text:
-            texts.append({"name": name, "text": text[:8000]})
-        elif not image:
+            texts.append({"name": name, "text": text[:20000]})
+        elif not image and not file_data:
             texts.append({"name": name, "text": ""})
-    return {"texts": texts, "images": images, "names": [str(item.get("name") or "附件") for item in attachments or []]}
+    return {
+        "texts": texts,
+        "images": images,
+        "errors": errors,
+        "names": [str(item.get("name") or "附件") for item in attachments or []],
+    }
 
 
 def _see_attached_images(images: list[dict[str, str]], question: str) -> str:
@@ -189,7 +236,7 @@ def _say_model(project_id: str, prompt: str, history: list[dict[str, Any]]) -> s
     messages.append({"role": "user", "content": prompt})
     from models.client import chat
 
-    candidates = pick_models("文本推理", "试看档")
+    candidates = pick_models("文本推理", "试看档", project_id=project_id)
     last = ""
     for model in candidates:
         if not provider_keys(model["provider"]):
@@ -234,11 +281,15 @@ def load_chat(project_id: str | None) -> dict[str, Any]:
         try:
             view = proj.project_view(project_id)
             payload = view.get("payload") or {}
+            chat_kind = str(view.get("kind") or "promo")
+            chat_subtype = str(view.get("subtype") or "")
             status = {
                 "id": view.get("id"),
                 "name": view.get("name"),
                 "status": view.get("status"),
                 "step": view.get("step"),
+                "kind": chat_kind,
+                "subtype": chat_subtype,
                 "running": is_running(project_id),
                 "stop": bool(run_status(project_id).get("stop")),
             }
@@ -253,14 +304,20 @@ def load_chat(project_id: str | None) -> dict[str, Any]:
         "ops": list_ops(project_id or "", 12),
         "habits": _account_habits(),
         "vision_note": payload.get("vision_note") or "",
-        "waiting": _waiting_text(payload) if payload else "",
+        "waiting": _waiting_text(payload, chat_kind, chat_subtype) if payload else "",
     }
 
 
-def _waiting_text(payload: dict[str, Any]) -> str:
+def _waiting_text(payload: dict[str, Any], kind: str = "promo", subtype: str = "") -> str:
     if not payload:
         return ""
+    key = "anime" if kind == "animation" else kind
     if payload.get("script") and not payload.get("script_confirmed"):
+        if key == "graphic":
+            copy_word = "脚本" if str(subtype or "") == "连环画" else "文案"
+            return f"现在停在确认{copy_word}。你看过后可以说确认。"
+        if key == "three":
+            return "现在停在确认资产说明。你看过后可以说确认。"
         return "现在停在确认剧本。你看过后可以说确认。"
     from pipeline.character3d import character_waiting
 
@@ -270,7 +327,17 @@ def _waiting_text(payload: dict[str, Any]) -> str:
     if waiting_character == "body":
         return "现在停在确认全身渲染图。你看过全身后可以说确认。"
     if payload.get("preview_file") and not payload.get("preview_confirmed"):
+        if key == "graphic":
+            return "现在停在确认画面预览。你看过预览图后可以说确认。"
         return "现在停在确认预览。你看过试看后可以说确认。"
+    if key == "graphic":
+        if (payload.get("film_file") or payload.get("poster_files") or (payload.get("comic_pages") or {}).get("pages")) and not payload.get("film_confirmed"):
+            return "现在停在确认成图。你看过成图后可以说确认成片。"
+        return ""
+    if key == "three":
+        if (payload.get("three_showcase") or payload.get("model_showcase") or (payload.get("character") or {}).get("model_file")) and not payload.get("film_confirmed"):
+            return "现在停在确认成片。你看过 3D 成果后可以说确认成片。"
+        return ""
     if payload.get("film_file") and not payload.get("film_confirmed"):
         return "现在停在确认成片。你看过成片后可以说确认。"
     if payload.get("voice_preview_done") and not payload.get("voice_locked"):
@@ -331,7 +398,8 @@ def _looks_like_skip(text: str) -> bool:
     return any(word in text for word in ("中间不用停", "直接做到成片", "不用确认", "跳过确认"))
 
 
-def _current_confirm(payload: dict[str, Any]) -> str:
+def _current_confirm(payload: dict[str, Any], kind: str = "promo", subtype: str = "") -> str:
+    key = "anime" if kind == "animation" else kind
     if payload.get("script") and not payload.get("script_confirmed"):
         return "script"
     from pipeline.character3d import character_waiting
@@ -341,6 +409,14 @@ def _current_confirm(payload: dict[str, Any]) -> str:
         return waiting_character
     if payload.get("preview_file") and not payload.get("preview_confirmed"):
         return "preview"
+    if key == "graphic":
+        if (payload.get("film_file") or payload.get("poster_files") or (payload.get("comic_pages") or {}).get("pages")) and not payload.get("film_confirmed"):
+            return "film"
+        return ""
+    if key == "three":
+        if (payload.get("three_showcase") or payload.get("model_showcase") or (payload.get("character") or {}).get("model_file")) and not payload.get("film_confirmed"):
+            return "film"
+        return ""
     if payload.get("subtitles_ready") and not payload.get("proofread_done"):
         return "proofread"
     if payload.get("film_file") and not payload.get("film_confirmed"):
@@ -351,7 +427,7 @@ def _current_confirm(payload: dict[str, Any]) -> str:
 def _progress_reply(pid: str) -> str:
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
-    waiting = _waiting_text(payload)
+    waiting = _waiting_text(payload, str(view.get("kind") or "promo"), str(view.get("subtype") or ""))
     vision = payload.get("vision_note") or ""
     text = f"现在是「{view.get('name')}」，状态：{view.get('status')}。"
     if waiting:
@@ -398,11 +474,15 @@ def handle_message(
     source: str = "对话",
     account: str = "",
 ) -> dict[str, Any]:
+    from app.runtime_ctx import reset_project
+
     tokens = bind_call(account or current_account(), source or current_source())
+    project_token = bind_project(project_id or "")
     try:
         return _handle_message(text, project_id, attachments)
     finally:
         reset_call(tokens)
+        reset_project(project_token)
 
 
 def _handle_message(text: str, project_id: str | None = None, attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -419,6 +499,9 @@ def _handle_message(text: str, project_id: str | None = None, attachments: list[
     if prepared["images"]:
         seen = _see_attached_images(prepared["images"], context)
         context = (context + "\n附图内容：" + seen).strip()
+    if prepared.get("errors"):
+        context = (context + "\n" + "\n".join(prepared["errors"])).strip()
+        route_text = (route_text + " 附件读取失败，请说明原因。").strip()
     if prepared["names"] and not context:
         context = "收到附件：" + "、".join(prepared["names"])
     if not context:
@@ -579,13 +662,15 @@ def _dispatch(
     if compact in {"继续", "接着做"} or compact.startswith("继续"):
         clear_stop(project_id)
         log_op(project_id=project_id, action="继续", reason="用户说继续", target=view.get("status") or "")
-        if _waiting_text(payload):
-            return "已经接着这部作品。" + _waiting_text(payload), project_id
+        kind_now = str(view.get("kind") or "promo")
+        subtype_now = str(view.get("subtype") or "")
+        if _waiting_text(payload, kind_now, subtype_now):
+            return "已经接着这部作品。" + _waiting_text(payload, kind_now, subtype_now), project_id
         _start_autorun(project_id)
         return "我继续往下做。到确认点会停下来。", project_id
 
-    if compact in {"确认", "确认剧本", "确认预览", "确认成片", "确认校对", "确认头部", "确认全身", "确认头部渲染图", "确认全身渲染图"} or compact.startswith("确认"):
-        return _confirm(project_id, compact, payload), project_id
+    if compact in {"确认", "确认剧本", "确认预览", "确认成片", "确认成图", "确认校对", "确认头部", "确认全身", "确认头部渲染图", "确认全身渲染图"} or compact.startswith("确认"):
+        return _confirm(project_id, compact, payload, str(view.get("kind") or "promo"), str(view.get("subtype") or "")), project_id
 
     if any(word in compact for word in ("剪映草稿", "导出剪映", "装进本机剪映", "装进剪映")):
         if not payload.get("film_confirmed"):
@@ -687,10 +772,20 @@ def _start_or_continue(text: str, prepared: dict[str, Any] | None = None) -> tup
     )
 
 
-def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
-    waiting = _current_confirm(payload)
+def _confirm(pid: str, compact: str, payload: dict[str, Any], kind: str = "promo", subtype: str = "") -> str:
+    key = "anime" if kind == "animation" else kind
+    waiting = _current_confirm(payload, kind, subtype)
     if compact == "确认剧本" or (compact == "确认" and waiting == "script"):
         proj.confirm_script(pid)
+        if key == "graphic":
+            copy_word = "脚本" if str(subtype or "") == "连环画" else "文案"
+            log_op(project_id=pid, action=f"确认{copy_word}", reason=f"用户在对话里确认{copy_word}", target="编剧台")
+            _start_autorun(pid)
+            return f"{copy_word}已确认。我接着写画面分镜并做出预览图，做好后停下来等你确认预览。"
+        if key == "three":
+            log_op(project_id=pid, action="确认资产说明", reason="用户在对话里确认资产说明", target="三维资产台")
+            _start_autorun(pid)
+            return "资产说明已确认。我接着做三维资产和 3D 预览，做好后停下来等你确认成片。"
         log_op(project_id=pid, action="确认剧本", reason="用户在对话里确认剧本", target="剧本")
         _start_autorun(pid)
         view = proj.project_view(pid)
@@ -717,6 +812,8 @@ def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
         log_op(project_id=pid, action="确认预览", reason="用户在对话里确认预览", target="预览")
         plan = (proj.project_view(pid).get("payload") or {}).get("generate_plan") or {}
         shots = plan.get("model_shots") or len((proj.project_view(pid).get("payload") or {}).get("storyboard") or [])
+        if key == "graphic":
+            return "预览已确认。成片档正式出图还没开始，你再说就按这个做或直接到出图台点正式出图。"
         return (
             f"预览已确认。正式生成前说明：这次要做 {shots} 个镜头，档位是成片档。"
             "你再说就按这个做，我才开始正式生成。"
@@ -728,12 +825,15 @@ def _confirm(pid: str, compact: str, payload: dict[str, Any]) -> str:
         proj.burn_subtitles_and_assemble(pid)
         log_op(project_id=pid, action="烧录成片", reason="校对确认后烧进画面", target="成片")
         return "字幕已确认并烧进成片。请看成片，满意后说确认成片。"
-    if compact == "确认成片" or (compact == "确认" and waiting == "film"):
+    if compact in {"确认成片", "确认成图"} or (compact == "确认" and waiting == "film"):
         proj.confirm_film(pid)
+        if key == "graphic":
+            log_op(project_id=pid, action="确认成图", reason="用户在对话里确认成图", target="成片")
+            return "成图已确认。可以到导出台导出成图或印刷 PDF。"
         log_op(project_id=pid, action="确认成片", reason="用户在对话里确认成片", target="成片")
         return "成片已确认。可以在作品页导出。剪映草稿是可选项，默认不导出。"
     if waiting:
-        return "现在还不能这样确认。" + _waiting_text(payload)
+        return "现在还不能这样确认。" + _waiting_text(payload, kind, subtype)
     return "现在没有等你确认的步骤。" + _progress_reply(pid)
 
 
@@ -764,13 +864,17 @@ def _start_autorun(pid: str) -> None:
 
 
 def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
+    from app.runtime_ctx import reset_project
+
     tokens = bind_call(account, source)
+    project_token = bind_project(pid)
     mark_agent_thread(True)
     try:
         claim_run(pid, "对话往下做")
     except RuntimeError:
         mark_agent_thread(False)
         reset_call(tokens)
+        reset_project(project_token)
         return
     try:
         clear_stop(pid)
@@ -781,9 +885,12 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
                 return
             view = proj.project_view(pid)
             payload = view.get("payload") or {}
-            waiting = _current_confirm(payload)
+            kind_now = str(view.get("kind") or "promo")
+            subtype_now = str(view.get("subtype") or "")
+            key_now = "anime" if kind_now == "animation" else kind_now
+            waiting = _current_confirm(payload, kind_now, subtype_now)
             if waiting in {"script", "head", "body", "preview", "film"}:
-                note = _waiting_text(payload)
+                note = _waiting_text(payload, kind_now, subtype_now)
                 _append(pid, "agent", note or "做到确认点了，请你确认。")
                 log_op(project_id=pid, action="停在确认点", reason=note, target=waiting)
                 return
@@ -796,11 +903,37 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
                 log_op(project_id=pid, action="写出策划和稿", reason="最终指令后先写到确认剧本", target="剧本")
                 continue
             if not payload.get("script_confirmed"):
-                _append(pid, "agent", "请先确认剧本。确认前我不会往后做。")
+                if key_now == "graphic":
+                    copy_word = "脚本" if subtype_now == "连环画" else "文案"
+                    _append(pid, "agent", f"请先确认{copy_word}。确认前我不会往后做。")
+                elif key_now == "three":
+                    _append(pid, "agent", "请先确认资产说明。确认前我不会往后做。")
+                else:
+                    _append(pid, "agent", "请先确认剧本。确认前我不会往后做。")
+                return
+            if key_now == "graphic":
+                if not payload.get("storyboard"):
+                    proj.build_storyboard(pid)
+                    log_op(project_id=pid, action="写出画面分镜", reason="文案确认后按规则写画面分镜", target="画面与版式台")
+                    continue
+                if not payload.get("preview_file"):
+                    proj.render_shots(pid, True)
+                    log_op(project_id=pid, action="做出画面预览", reason="平面作品用试看档出预览图", target="画面与版式台")
+                    continue
+                if not payload.get("preview_confirmed"):
+                    _append(pid, "agent", "预览图已经做好。请看预览，满意后说确认。")
+                    return
+                if not (payload.get("film_file") or payload.get("poster_files")):
+                    proj.render_shots(pid, False)
+                    log_op(project_id=pid, action="正式出图", reason="预览确认后按成片档正式出图", target="出图台")
+                    continue
+                if not payload.get("film_confirmed"):
+                    _append(pid, "agent", "成图已经做好。请看成图，满意后说确认成片。")
+                    return
+                _append(pid, "agent", "成图已确认，可以到导出台导出。")
                 return
             from pipeline.character3d import character_waiting, characters_ready, needs_character_assets
 
-            kind_now = str(view.get("kind") or "promo")
             if needs_character_assets(kind_now, payload) and not characters_ready(payload):
                 if not (payload.get("character") or {}).get("look_file"):
                     proj.prepare_character_looks(pid)
@@ -817,6 +950,22 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
                     return
                 if (payload.get("character") or {}).get("mode") == "2d":
                     _append(pid, "agent", (payload.get("character") or {}).get("fallback_note") or "这次改用二维定妆和连戏锁，作品继续做。")
+            if key_now == "three":
+                if subtype_now != "3D 角色" and not payload.get("three_showcase"):
+                    try:
+                        from pipeline.workspace import build_three_showcase
+
+                        build_three_showcase(pid)
+                        log_op(project_id=pid, action="生成 3D 展示", reason="资产说明确认后生成三维展示", target="3D 展示台")
+                    except Exception as exc:  # noqa: BLE001
+                        _append(pid, "agent", f"3D 生成没有完成：{str(exc)[:160]}")
+                        return
+                    continue
+                if not payload.get("film_confirmed"):
+                    _append(pid, "agent", "3D 资产已经做好。请查看后说确认成片。")
+                    return
+                _append(pid, "agent", "成片已确认，可以到导出台导出。")
+                return
             if not payload.get("storyboard"):
                 proj.build_storyboard(pid)
                 log_op(project_id=pid, action="写出分镜", reason="剧本确认后按规则写分镜", target="分镜")
@@ -852,10 +1001,10 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
                 return
             if not (view.get("files") or {}).get("picture"):
                 # 正式生成要等用户最终指令。确认预览后如果已经在自动跑，可以继续。
-                from pipeline.cost import cost_limit_reached
+                from pipeline.cost import cost_action_value, cost_limit_reached, cost_warning_reached
 
                 hit, note = cost_limit_reached(pid)
-                if hit:
+                if hit and cost_action_value() == "block":
                     payload["cost_stopped"] = True
                     payload["cost_note"] = note
                     current = proj.project_view(pid)
@@ -865,6 +1014,21 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
                     _append(pid, "agent", note)
                     log_op(project_id=pid, action="因费用上限停下", reason=note, target="正式生成")
                     return
+                warn_hit, warn_note = cost_warning_reached(pid)
+                if hit:
+                    payload["cost_stopped"] = False
+                    payload["cost_note"] = ""
+                    payload["cost_warning"] = note
+                    _append(pid, "agent", note + "（费用上限设为仅提醒，继续正式生成）")
+                elif warn_hit:
+                    payload["cost_stopped"] = False
+                    payload["cost_note"] = ""
+                    payload["cost_warning"] = warn_note
+                    _append(pid, "agent", warn_note)
+                else:
+                    payload["cost_stopped"] = False
+                    payload["cost_note"] = ""
+                    payload["cost_warning"] = ""
                 proj.render_shots(pid, False)
                 log_op(project_id=pid, action="正式生成画面", reason="预览确认后按成片档生成并看图校对", target="画面")
                 continue
@@ -905,6 +1069,7 @@ def _autorun(pid: str, account: str = "local", source: str = "对话") -> None:
         release_run(pid)
         mark_agent_thread(False)
         reset_call(tokens)
+        reset_project(project_token)
 
 
 def stop_project(pid: str) -> dict[str, Any]:

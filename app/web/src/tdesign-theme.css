@@ -74,3 +74,42 @@
   --td-brand-color-light-hover: #e6dfff;
   --td-brand-color-disabled: #cfc2ff;
 }
+
+/* 一键生成 / 各环节模型选择弹窗：固定最大高度，中间内容区独立滚动，避免长内容超出屏幕 */
+.qianmu-model-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  overflow: hidden;
+}
+.qianmu-model-picker .t-dialog__header,
+.qianmu-model-picker .t-dialog__footer {
+  flex: 0 0 auto;
+}
+.qianmu-model-picker .t-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(90vh - 136px);
+  overflow-y: auto;
+  padding-right: 8px;
+}
+.mpk-head { gap: 8px; margin-bottom: 8px; }
+.mpk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 780px) {
+  .mpk-grid { grid-template-columns: 1fr; }
+}
+.mpk-stage {
+  border: 1px solid #e6e0d2;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fffdf8;
+  min-width: 0;
+}
+.mpk-stage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.mpk-cap { font-size: 12px; }
+.mpk-note { font-size: 12px; margin-top: 2px; }
+.mpk-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mpk-tier { flex: 0 0 auto; width: 46px; font-size: 12px; color: var(--muted, #77807a); }
+.mpk-effective { font-size: 11.5px; margin-top: 6px; }
+.mpk-save { margin: 10px 0 0; gap: 8px; }
+.mpk-foot { font-size: 12px; margin: 6px 0 0; }

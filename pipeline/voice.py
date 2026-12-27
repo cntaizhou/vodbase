@@ -327,7 +327,7 @@ def tts_langs() -> set[str]:
 TTS_LANGS = {"zh", "en"}
 
 
-def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh") -> dict[str, Any]:
+def _synthesize_local(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh") -> dict[str, Any]:
     available = tts_langs()
     lang = text_lang if text_lang in available else "zh"
     if text_lang and text_lang not in available and text_lang != "zh":
@@ -373,12 +373,50 @@ def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh
     }
 
 
-def preview_line(text: str, dest: Path, voice_name: str = "") -> dict[str, Any]:
-    status = gpt_ready()
-    if not status["ready"]:
-        raise RuntimeError(status["reason"] or NO_VOICE)
+def _synthesize_external_fallback(text: str, dest: Path, project_id: str = "", stage: str = "配音回落") -> dict[str, Any]:
+    from pipeline import tts as tts_lib
+
+    result = tts_lib.synthesize_external(text, dest, project_id=project_id, stage=stage)
+    out = {
+        "path": str(dest),
+        "seconds": media_duration(dest),
+        "voice": str(tts_lib.DEFAULT_VOICE_TYPE),
+        "voice_language": "zh",
+        "engine": "外部语音合成（" + str(result.get("model") or result.get("provider") or "") + "）",
+        "external": True,
+    }
+    return out
+
+
+def synthesize(text: str, dest: Path, voice_name: str = "", text_lang: str = "zh", project_id: str = "") -> dict[str, Any]:
+    """本机 GPT-SoVITS 优先；本机未就绪或合成失败且预设了外部语音模型时，回落外部 TTS 并记用量。"""
+    local_error = ""
+    try:
+        return _synthesize_local(text, dest, voice_name, text_lang)
+    except Exception as exc:  # noqa: BLE001
+        local_error = str(exc)
+    from pipeline import tts as tts_lib
+
+    if text_lang not in {"zh"} and text_lang:
+        raise RuntimeError(local_error)
+    if not tts_lib.configured_external_model(project_id):
+        raise RuntimeError(local_error)
+    try:
+        return _synthesize_external_fallback(text, dest, project_id=project_id, stage="配音回落")
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"{local_error}；外部语音合成也没有成功：{str(exc)[:160]}") from exc
+
+
+def preview_line(text: str, dest: Path, voice_name: str = "", project_id: str = "") -> dict[str, Any]:
     line = (text or "").strip() or "这是一段试听。"
-    return synthesize(line, dest, voice_name)
+    status = gpt_ready()
+    if status["ready"]:
+        return synthesize(line, dest, voice_name, project_id=project_id)
+    from pipeline import tts as tts_lib
+
+    if tts_lib.configured_external_model(project_id):
+        return _synthesize_external_fallback(line, dest, project_id=project_id, stage="试听回落")
+    raise RuntimeError(status["reason"] or NO_VOICE)
 
 
 def _ffmpeg() -> str:
@@ -544,24 +582,31 @@ def remix_existing_voice(shots: list[dict[str, Any]], folder: Path) -> dict[str,
     mixed = mix_voice_timeline(shots, folder, spoken_wavs)
     note = voice_dir / "说明.md"
     note.write_text("本机配音。音色来自已放入的参考人声。文字来自确认稿旁白或对白。画面时长按确认稿和分镜，不因配音拉长。\n", encoding="utf-8")
-    return {"engine": "GPT-SoVITS", "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice()}
+    engine_label = "、".join(sorted(engines)) if engines else "GPT-SoVITS"
+    return {"engine": engine_label, "files": files, "mix": str(mixed.relative_to(folder)).replace("\\", "/"), "voice": find_voice() if find_voice() else {"name": tts_lib.DEFAULT_VOICE_TYPE}}
 
 
-def dub_shots(shots: list[dict[str, Any]], folder: Path, voice_name: str = "") -> dict[str, Any]:
+def dub_shots(shots: list[dict[str, Any]], folder: Path, voice_name: str = "", project_id: str = "") -> dict[str, Any]:
     status = gpt_ready()
-    if not status["ready"]:
+    from pipeline import tts as tts_lib
+
+    external_ready = tts_lib.configured_external_model(project_id)
+    if not status["ready"] and not external_ready:
         raise RuntimeError(status["reason"] or NO_VOICE)
     voice_dir = folder / "配音"
     voice_dir.mkdir(parents=True, exist_ok=True)
     files = []
     spoken_wavs: dict[str, Path] = {}
+    engines: set[str] = set()
     for shot in shots:
         shot_id = str(shot.get("id") or "S00")
         spoken = str(shot.get("dialogue") or shot.get("screen_caption") or "").strip()
         dest = voice_dir / f"{shot_id}.wav"
         duration = _shot_seconds(shot)
         if spoken:
-            info = synthesize(spoken, dest, voice_name)
+            info = synthesize(spoken, dest, voice_name, project_id=project_id)
+            if info.get("engine"):
+                engines.add(str(info.get("engine")))
             spoken_seconds = float(info.get("seconds") or duration)
             spoken_wavs[shot_id] = dest
             files.append({"id": shot_id, "text": spoken, "file": str(dest.relative_to(folder)).replace("\\", "/"), "seconds": spoken_seconds})

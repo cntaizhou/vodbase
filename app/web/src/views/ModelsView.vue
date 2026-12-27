@@ -16,22 +16,22 @@
         <span class="mp-search-icon" aria-hidden="true">
           <t-icon name="search" size="18px" />
         </span>
-        <input v-model="query" class="mp-search-input" :placeholder="t('models.searchPh')" />
+        <t-input v-model="query" class="mp-search-input" :placeholder="t('models.searchPh')" clearable />
         <t-button class="mp-search-btn" theme="primary" @click="focusSearch">{{ t("models.searchBtn") }}</t-button>
       </div>
       <div class="mp-stats">
-        <button class="mp-stat" :class="{ active: usableOnly }" type="button" @click="usableOnly = !usableOnly">
+        <t-button class="mp-stat" :theme="usableOnly ? 'primary' : 'default'" :variant="usableOnly ? 'base' : 'outline'" @click="usableOnly = !usableOnly">
           <span>{{ t("models.statUsable") }}</span>
           <strong>{{ usableCount }}</strong>
-        </button>
-        <button class="mp-stat" :class="{ active: providerFilter !== '' }" type="button" @click="providerFilter = ''">
+        </t-button>
+        <t-button class="mp-stat" :theme="providerFilter !== '' ? 'primary' : 'default'" :variant="providerFilter !== '' ? 'base' : 'outline'" @click="providerFilter = ''">
           <span>{{ t("models.statProviders") }}</span>
           <strong>{{ connectedProviders }}<em>/{{ visibleProviders.length }}</em></strong>
-        </button>
-        <button class="mp-stat" :class="{ active: pendingOnly }" type="button" @click="pendingOnly = !pendingOnly">
+        </t-button>
+        <t-button class="mp-stat" :theme="pendingOnly ? 'primary' : 'default'" :variant="pendingOnly ? 'base' : 'outline'" @click="pendingOnly = !pendingOnly">
           <span>{{ t("models.statPending") }}</span>
           <strong>{{ pendingCount }}</strong>
-        </button>
+        </t-button>
         <div class="mp-stat mp-stat-static">
           <span>{{ t("models.statDynamic") }}</span>
           <strong>{{ dynamicCount }}</strong>
@@ -171,6 +171,7 @@
           <h2>{{ t("models.tierTitle") }}</h2>
           <p class="mp-sub-left">{{ t("models.tierHint") }}</p>
         </div>
+        <router-link class="btn secondary" to="/model-defaults">{{ t("models.tierOpen") }}</router-link>
       </div>
       <div class="mp-tier-grid">
         <article v-for="row in data.tier_defaults" :key="'tier-' + row.group" class="mp-tier-card">
@@ -272,6 +273,7 @@
     <t-dialog
       v-model:visible="dialogOpen"
       dialog-class-name="mp-dialog"
+      attach="body"
       :header="addingModel ? t('models.addModel') : t('models.editModel')"
       :width="680"
       :confirm-btn="{ content: t('common.save'), theme: 'primary' }"

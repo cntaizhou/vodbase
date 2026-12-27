@@ -25,11 +25,12 @@
       <p v-if="ws.error.value" class="banner" style="border-left-color: var(--danger)">{{ ws.error.value }}</p>
       <p v-if="ws.payload.value.last_error" class="muted">{{ ws.payload.value.last_error }}</p>
       <p v-if="ws.fallbackNote.value" class="muted">{{ ws.fallbackNote.value }}</p>
+      <p v-if="costWarning" class="banner" style="border-left-color: var(--warning, #c08a2e)">{{ costWarning }}</p>
       <ul v-if="ws.riskNotes.value.length" class="muted">
         <li v-for="(note, index) in ws.riskNotes.value" :key="index">{{ note }}</li>
       </ul>
       <div class="actions-bar">
-        <t-button theme="primary" variant="base" @click="ws.oneClick" :disabled="ws.busy.value">{{ t("overview.oneClick") }}</t-button>
+        <t-button theme="primary" variant="base" @click="pickerOpen = true" :disabled="ws.busy.value">{{ t("overview.oneClick") }}</t-button>
         <t-button theme="default" variant="outline" @click="$emit('open', 'capabilities')">{{ t("overview.customCombo") }}</t-button>
         <span class="muted" style="font-size: 12px">{{ t("overview.oneClickHint") }}</span>
       </div>
@@ -40,18 +41,18 @@
         <h2>{{ t("overview.confirmTitle") }}</h2>
         <div class="confirm-grid">
           <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.script }">
-            <span>{{ t("overview.script") }}</span>
+            <span>{{ confirmLabels.script }}</span>
             <strong>{{ yesNo(ws.workspace.value?.confirm.script) }}</strong>
           </div>
           <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.preview }">
-            <span>{{ t("overview.preview") }}</span>
+            <span>{{ confirmLabels.preview }}</span>
             <strong>{{ yesNo(ws.workspace.value?.confirm.preview) }}</strong>
           </div>
           <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.film }">
-            <span>{{ t("overview.film") }}</span>
+            <span>{{ confirmLabels.film }}</span>
             <strong>{{ yesNo(ws.workspace.value?.confirm.film) }}</strong>
           </div>
-          <div class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.head && ws.workspace.value?.confirm.body }">
+          <div v-if="showCharacterConfirm" class="confirm-item" :class="{ ok: ws.workspace.value?.confirm.head && ws.workspace.value?.confirm.body }">
             <span>{{ t("overview.threeD") }}</span>
             <strong>{{ t("overview.head") }} {{ yesNo(ws.workspace.value?.confirm.head) }} · {{ t("overview.body") }} {{ yesNo(ws.workspace.value?.confirm.body) }}</strong>
           </div>
@@ -73,6 +74,14 @@
         <p v-if="quoteNote" class="muted">{{ quoteNote }}</p>
       </section>
     </div>
+
+    <ModelPickerDialog
+      v-model:visible="pickerOpen"
+      :project-id="String(ws.projectId.value || '')"
+      :title="t('oc.projectTitle')"
+      :confirm-text="t('oc.projectConfirm')"
+      @confirm="onModelsPicked"
+    />
 
     <section class="card">
       <h2>{{ t("overview.linesTitle") }}</h2>
@@ -108,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import ModelPickerDialog from "../ModelPickerDialog.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import NumberFlow from "@number-flow/vue";
 import { api } from "../../api/client";
@@ -117,6 +127,17 @@ import Tip from "../Tip.vue";
 
 defineEmits<{ open: [station: string] }>();
 const ws = useWorkspace();
+const costWarning = computed(() => String((ws.workspace.value as any)?.cost_warning || ws.payload.value?.cost_warning || ""));
+const confirmLabels = computed(() => {
+  if (ws.kind.value === "graphic") {
+    return { script: ws.scriptWord.value, preview: "画面预览", film: "成图" };
+  }
+  if (ws.kind.value === "three") {
+    return { script: "资产说明", preview: "3D 预览", film: "成片" };
+  }
+  return { script: "剧本", preview: "预览", film: "成片" };
+});
+const showCharacterConfirm = computed(() => ["drama", "anime", "animation", "three"].includes(ws.kind.value));
 
 function yesNo(value: unknown) {
   return value ? t("overview.confirmed") : t("overview.unconfirmed");
@@ -189,4 +210,9 @@ onMounted(() => {
 onUnmounted(() => {
   if (lineTimer) window.clearInterval(lineTimer);
 });
+const pickerOpen = ref(false);
+
+function onModelsPicked() {
+  void ws.oneClick();
+}
 </script>

@@ -104,8 +104,11 @@ def _payload(pid: str) -> dict[str, Any]:
     if not row:
         raise KeyError("作品不存在")
     owner = str(row.get("account") or "local")
-    if current_source() == "指挥接口" and owner != current_account():
-        raise KeyError("作品不存在")
+    account = current_account()
+    if owner != account:
+        # 审阅人由登录中间件按「指定审阅人」放行只读；其他来源一律按作品归属拦截，避免越权
+        if current_source() != "审阅":
+            raise KeyError("作品不存在")
     return row
 
 
@@ -265,6 +268,12 @@ def create_project(data: dict[str, Any]) -> dict[str, Any]:
         from pipeline.intake import _clean_print_spec
 
         payload["print_spec"] = _clean_print_spec(data["print_spec"])
+    if isinstance(data.get("model_overrides"), dict) and data.get("model_overrides"):
+        from models.store import sanitize_model_overrides
+
+        overrides = sanitize_model_overrides(data.get("model_overrides"))
+        if overrides:
+            payload["model_overrides"] = overrides
     if isinstance(data.get("chapters"), list) and data.get("chapters"):
         clean_chapters = []
         for item in data["chapters"]:
@@ -587,7 +596,9 @@ def write_plan_and_script(pid: str) -> dict[str, Any]:
     payload["film_confirmed"] = False
     payload["risk_notes"] = content_risks(payload["script"])
     _write(_dir(pid) / "剧本.md", payload["script"])
-    return _persist(row, payload, "script", "待确认剧本")
+    from pipeline import flows
+
+    return _persist(row, payload, "script", flows.pending_status(work_kind, str(row.get("subtype") or "")))
 
 
 def save_script(pid: str, text: str) -> dict[str, Any]:
@@ -656,27 +667,35 @@ def confirm_script(pid: str) -> dict[str, Any]:
         brand_from_payload(payload, str(row.get("name") or "")),
     )
     folder = _dir(pid)
-    spoken = spoken_text(payload["script"])
-    target = float(payload.get("duration") or 0)
-    measured = 0.0
-    if spoken:
-        status = gpt_ready()
-        if not status.get("ready"):
-            raise RuntimeError("还不能按真实配音对照目标时长。请先准备本机配音，再确认剧本。系统不编造语速。")
-        probe = folder / "配音" / "时长对照.wav"
-        info = synthesize(spoken, probe)
-        measured = float(info.get("seconds") or media_seconds(probe) or 0)
-        payload["spoken_seconds"] = round(measured, 3)
-        payload["spoken_probe"] = "配音/时长对照.wav"
-        if target and measured > target + 0.15:
-            payload["script_confirmed"] = False
-            message = (
-                f"旁白和口播按真实配音是 {measured:.2f} 秒，超过目标时长 {target:.0f} 秒。"
-                "请先改短确认稿，再确认。系统没有改语速。"
-            )
-            payload["last_error"] = message
-            _persist(row, payload, "script", "旁白超出目标时长")
-            raise RuntimeError(message)
+    work_kind = str(row.get("kind") or "promo")
+    if work_kind in {"graphic", "three"}:
+        # 平面作品确认的是文案/脚本，立体内容确认的是资产说明，不做配音时长对照
+        payload.pop("spoken_seconds", None)
+        payload.pop("spoken_probe", None)
+    else:
+        spoken = spoken_text(payload["script"])
+        target = float(payload.get("duration") or 0)
+        measured = 0.0
+        if spoken:
+            status = gpt_ready()
+            from pipeline import tts as tts_lib
+
+            if not status.get("ready") and not tts_lib.configured_external_model(pid):
+                raise RuntimeError("还不能按真实配音对照目标时长。请先准备本机配音，或配置外部语音合成预设，再确认剧本。系统不编造语速。")
+            probe = folder / "配音" / "时长对照.wav"
+            info = synthesize(spoken, probe, project_id=pid)
+            measured = float(info.get("seconds") or media_seconds(probe) or 0)
+            payload["spoken_seconds"] = round(measured, 3)
+            payload["spoken_probe"] = "配音/时长对照.wav"
+            if target and measured > target + 0.15:
+                payload["script_confirmed"] = False
+                message = (
+                    f"旁白和口播按真实配音是 {measured:.2f} 秒，超过目标时长 {target:.0f} 秒。"
+                    "请先改短确认稿，再确认。系统没有改语速。"
+                )
+                payload["last_error"] = message
+                _persist(row, payload, "script", "旁白超出目标时长")
+                raise RuntimeError(message)
     payload["risk_notes"] = content_risks(payload["script"])
     if payload.get("imported_script"):
         payload["imported_confirmed"] = True
@@ -685,9 +704,18 @@ def confirm_script(pid: str) -> dict[str, Any]:
 
         payload["placement_confirmation"] = placement_for_confirmation(payload)
     payload["script_confirmed"] = True
-    payload["character"] = {}
-    _write(folder / "剧本.md", payload["script"])
-    saved = _persist(row, payload, "storyboard", "已确认剧本")
+    if work_kind not in {"graphic", "three"}:
+        payload["character"] = {}
+    script_file = "文案.md" if work_kind == "graphic" and str(row.get("subtype") or "") == "海报" else ("脚本.md" if work_kind == "graphic" else "剧本.md")
+    _write(folder / script_file, payload["script"])
+    from pipeline import flows
+
+    if work_kind == "graphic":
+        saved = _persist(row, payload, "storyboard", flows.confirmed_status(work_kind, str(row.get("subtype") or "")))
+    elif work_kind == "three":
+        saved = _persist(row, payload, "character", flows.confirmed_status(work_kind, str(row.get("subtype") or "")))
+    else:
+        saved = _persist(row, payload, "storyboard", "已确认剧本")
     try:
         from pipeline.units import after_script_confirmed, sync_current
 
@@ -751,7 +779,14 @@ def build_storyboard(pid: str) -> dict[str, Any]:
     kind_now = str(row.get("kind") or "promo")
     if needs_character_assets(kind_now, payload):
         payload = ensure_for_shots(pid, payload, kind_now)
-        row = _persist(row, payload, row.get("step") or "storyboard", row.get("status") or "已确认剧本")
+        from pipeline import flows
+
+        row = _persist(
+            row,
+            payload,
+            row.get("step") or "storyboard",
+            row.get("status") or flows.confirmed_status(kind_now, str(row.get("subtype") or "")),
+        )
         payload = row["payload"]
     kind = _writer_kind(str(row.get("kind") or "promo"))
     prompt = (
@@ -1418,11 +1453,22 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
 
         require_space("正式生成")
         hit, note = cost_limit_reached(pid)
-        if hit:
+        from pipeline.cost import cost_action_value, cost_warning_reached
+
+        if hit and cost_action_value() == "block":
             payload["cost_stopped"] = True
             payload["cost_note"] = note
             _persist(row, payload, row.get("step") or "generate", "因费用上限停下")
             raise RuntimeError(note)
+        warn_hit, warn_note = cost_warning_reached(pid)
+        payload["cost_stopped"] = False
+        payload["cost_note"] = ""
+        if hit:
+            payload["cost_warning"] = note
+        elif warn_hit:
+            payload["cost_warning"] = warn_note
+        else:
+            payload["cost_warning"] = ""
     folder = _dir(pid)
     payload["script"] = repair_script_titles(
         payload.get("script") or "",
@@ -1446,11 +1492,20 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
     payload["current_tier"] = tier
     from pipeline.picture import image_model
 
-    chosen_image = image_model(preview)
+    chosen_image = image_model(preview, project_id=pid)
+    from models.store import resolve_stage_override
+
+    chosen_video, _video_src = resolve_stage_override("视频", tier, pid, providers=("unicom", "volcengine", "vidu"))
+    image_note = (
+        f"图片按 {chosen_image['id']}（默认模型设置或本次所选）出图。"
+        if chosen_image["id"] not in {"Doubao-Seedream-5.0-flash", "Doubao-Seedream-5.5"}
+        else "试看图片用 Doubao-Seedream-5.0-flash，正式图片用 Doubao-Seedream-5.5。"
+    )
     payload["tier_models"] = {
-        "文本": [m["id"] for m in pick_models("文本推理", tier)[:3]],
+        "文本": [m["id"] for m in pick_models("文本推理", tier, project_id=pid)[:3]],
         "图片": [chosen_image["id"]],
-        "说明": "文本只用文本模型。试看图片用 Doubao-Seedream-5.0-flash，正式图片用 Doubao-Seedream-5.5。DeepSeek 不出图。",
+        "视频": [chosen_video["id"]] if chosen_video else [],
+        "说明": "文本只用文本模型。" + image_note + "DeepSeek 不出图。",
     }
 
     def mark(shot_id: str, **kwargs: Any) -> None:
@@ -1547,9 +1602,44 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
         old_film = folder / "final.mp4"
         if old_film.exists():
             old_film.unlink()
+        payload["stopped"] = False
+        payload["last_error"] = ""
+        payload["film_confirmed"] = False
+        if kind_now == "graphic":
+            # 平面作品：正式出图后直接形成可查看的成图，不经过配音、字幕和视频成片
+            payload["voice_preview_done"] = False
+            payload["voice_locked"] = False
+            payload["voice_done"] = False
+            payload["subtitles_ready"] = False
+            payload["subtitles_burned"] = False
+            payload["proofread_done"] = False
+            payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
+            final_rel = _finalize_graphic_output(pid, payload, folder)
+            payload["picture_file"] = final_rel
+            payload["film_file"] = final_rel
+            payload["graphic_final_ready"] = True
+            status = "待确认成图"
+            step = "film"
+            _write(folder / "镜头任务.json", json.dumps(payload["shots"], ensure_ascii=False, indent=2))
+            _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
+            saved = _persist(row, payload, step, status)
+            if str(row.get("subtype") or "") == "连环画":
+                try:
+                    from pipeline.comic_page import compose_comic_pages
+
+                    info = compose_comic_pages(pid)
+                    pages = info.get("pages") or []
+                    if pages:
+                        fresh_row = _payload(pid)
+                        fresh_payload = fresh_row["payload"]
+                        fresh_payload["film_file"] = str(pages[0].get("file") or fresh_payload.get("film_file") or "")
+                        fresh_payload["film_confirmed"] = False
+                        saved = _persist(fresh_row, fresh_payload, "film", "待确认成图")
+                except Exception as exc:  # noqa: BLE001
+                    log_op(project_id=pid, action="连环画拼整页未完成", reason=str(exc)[:160], target="成片")
+            return saved
         payload["picture_file"] = "画面.mp4"
         payload["film_file"] = ""
-        payload["film_confirmed"] = False
         payload["voice_preview_done"] = False
         payload["voice_locked"] = False
         payload["voice_done"] = False
@@ -1557,8 +1647,6 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
         payload["subtitles_burned"] = False
         payload["proofread_done"] = False
         payload["voice_status"] = gpt_ready()
-        payload["stopped"] = False
-        payload["last_error"] = ""
         status, step = "待试听配音", "generate"
         payload.update(_apply_vision_review(pid, payload, preview=False, row=row))
         status = payload.get("vision_status") or status
@@ -1567,6 +1655,42 @@ def _render_shots_inner(pid: str, preview: bool) -> dict[str, Any]:
     _write(folder / "分镜.json", json.dumps(shots, ensure_ascii=False, indent=2))
     _write(folder / "剪辑单.md", "按分镜顺序拼接镜头。正式成片还要配音和字幕。\n")
     return _persist(row, payload, step, status)
+
+
+
+
+def _finalize_graphic_output(pid: str, payload: dict[str, Any], folder: Path) -> str:
+    """平面作品正式出图后，把各张/各格成图复制到 成片/ 并返回主成图相对路径。"""
+    import shutil
+
+    out_dir = folder / "成片"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    shots = payload.get("storyboard") or []
+    poster_files: list[str] = []
+    for index, shot in enumerate(shots, start=1):
+        shot_id = str(shot.get("id") or f"S{index:02d}")
+        still = None
+        for name in ("still.png", "still.jpg", "still.jpeg", "still.webp"):
+            candidate = folder / "shots" / shot_id / name
+            if candidate.is_file() and candidate.stat().st_size > 500:
+                still = candidate
+                break
+        if still is None:
+            continue
+        suffix = still.suffix.lower() or ".png"
+        filename = f"成图{suffix}" if len(shots) == 1 else f"成图-{index}{suffix}"
+        dest = out_dir / filename
+        shutil.copy2(still, dest)
+        poster_files.append(str(dest.relative_to(folder)).replace("\\", "/"))
+    if not poster_files:
+        # 没有独立 still 时退回使用画面.mp4
+        fallback = folder / "画面.mp4"
+        if fallback.is_file():
+            return "画面.mp4"
+        raise RuntimeError("没有找到可用的海报或连环画成图")
+    payload["poster_files"] = poster_files
+    payload["poster_cover"] = poster_files[0]
+    return poster_files[0]
 
 
 def _reconcat_shots(pid: str, payload: dict[str, Any], shots: list[dict[str, Any]], preview: bool) -> None:
@@ -1674,8 +1798,11 @@ def preview_voice(pid: str) -> dict[str, Any]:
     if not (folder / "画面.mp4").exists() and not (folder / "final.mp4").exists():
         raise RuntimeError("正式画面还没有做完，不能试听配音")
     status = gpt_ready()
+    from pipeline import tts as tts_lib
+
+    external_ready = tts_lib.configured_external_model(pid)
     payload["voice_status"] = status
-    if not status.get("ready"):
+    if not status.get("ready") and not external_ready:
         payload["voice_done"] = False
         payload["last_error"] = status.get("reason") or "现在没有可用音色。没有配音，不能假装已经配好。"
         _persist(row, payload, "generate", "配音还没有准备好")
@@ -1689,7 +1816,7 @@ def preview_voice(pid: str) -> dict[str, Any]:
         voice_name = str(combo_options(pid).get("voice_name") or "")
     except Exception:  # noqa: BLE001
         voice_name = ""
-    info = preview_line(spoken, dest, voice_name)
+    info = preview_line(spoken, dest, voice_name, project_id=pid)
     already_locked = bool(payload.get("voice_locked"))
     locked_name = str((payload.get("locked_voice") or {}).get("name") or "")
     preview_voice_name = str(info.get("voice") or "")
@@ -1709,13 +1836,19 @@ def lock_voice(pid: str) -> dict[str, Any]:
     if not payload.get("voice_preview_done"):
         raise RuntimeError("请先试听，再锁定音色")
     voice = find_voice()
-    if not voice:
+    from pipeline import tts as tts_lib
+
+    external_ready = tts_lib.configured_external_model(pid)
+    if not voice and not external_ready:
         raise RuntimeError("现在没有可用音色，不能锁定")
     preview_name = str((payload.get("voice_preview") or {}).get("voice") or "")
-    if preview_name and preview_name != voice["name"]:
+    if voice and preview_name and preview_name != voice["name"] and not external_ready:
         raise RuntimeError("试听用的音色已经变了，请重新试听后再锁定")
     payload["voice_locked"] = True
-    payload["locked_voice"] = {"name": voice["name"], "wav": Path(voice["wav"]).name}
+    if voice:
+        payload["locked_voice"] = {"name": voice["name"], "wav": Path(voice["wav"]).name}
+    else:
+        payload["locked_voice"] = {"name": tts_lib.DEFAULT_VOICE_TYPE, "wav": "", "engine": "外部语音合成"}
     payload["last_error"] = ""
     folder = _dir(pid)
     _write(folder / "配音" / "锁定音色.json", json.dumps(payload["locked_voice"], ensure_ascii=False, indent=2))
@@ -1748,7 +1881,7 @@ def formal_voice(pid: str) -> dict[str, Any]:
         voice_name = str(combo_options(pid).get("voice_name") or "")
     except Exception:  # noqa: BLE001
         voice_name = ""
-    result = dub_shots(shots, folder, voice_name)
+    result = dub_shots(shots, folder, voice_name, project_id=pid)
     payload["storyboard"] = shots
     payload["voice_done"] = True
     payload["voice"] = {
@@ -1926,6 +2059,35 @@ def burn_subtitles_and_assemble(pid: str) -> dict[str, Any]:
 def confirm_film(pid: str) -> dict[str, Any]:
     row = _payload(pid)
     payload = row["payload"]
+    kind = str(row.get("kind") or "promo")
+    folder = _dir(pid)
+    if kind == "graphic":
+        # 海报/连环画确认的是成图或整页图，不经过配音与字幕
+        if not payload.get("film_file"):
+            posters = payload.get("poster_files") or []
+            if posters:
+                payload["film_file"] = posters[0]
+        rel = str(payload.get("film_file") or "")
+        if not rel:
+            raise RuntimeError("还没有成图，确认前请先生成正式成图")
+        target = folder / rel
+        if not target.is_file() and not payload.get("existing_media"):
+            raise RuntimeError("成图文件还没有生成，不能确认")
+        payload["risk_notes"] = content_risks(str(payload.get("script") or ""), extra=_film_visible_text(payload))
+        payload["film_confirmed"] = True
+        payload["last_error"] = ""
+        return _persist(row, payload, "export", "已确认成图")
+    if kind == "three":
+        info = payload.get("character") or {}
+        has_asset = bool(payload.get("three_showcase") or payload.get("model_showcase") or payload.get("existing_media") or info.get("model_file") or payload.get("film_file"))
+        if not has_asset:
+            raise RuntimeError("三维资产还没有做好，不能确认成片")
+        if not payload.get("film_file"):
+            payload["film_file"] = "成片/三维资产.json"
+        payload["risk_notes"] = content_risks(str(payload.get("script") or ""), extra=_film_visible_text(payload))
+        payload["film_confirmed"] = True
+        payload["last_error"] = ""
+        return _persist(row, payload, "export", "已确认成片")
     if not payload.get("film_file"):
         raise RuntimeError("还没有成片")
     if not payload.get("voice_locked"):
@@ -2708,6 +2870,9 @@ def project_view(pid: str) -> dict[str, Any]:
     folder = _dir(pid)
     data = dict(row)
     payload = data.get("payload") or {}
+    from pipeline import flows as flow_lib
+
+    data["status"] = flow_lib.display_status(str(row.get("kind") or "promo"), str(row.get("subtype") or ""), str(row.get("status") or ""))
     if not _usable_name(str(data.get("name") or "")):
         data["name"] = _name_from_payload(pid, payload, str(data.get("name") or ""))
         row["name"] = data["name"]
@@ -2723,18 +2888,22 @@ def project_view(pid: str) -> dict[str, Any]:
     if payload.get("last_error"):
         payload["last_error"] = sanitize_visible(payload.get("last_error"))
     stamp = str(row.get("updated_at") or "").replace(" ", "").replace(":", "")
-    preview_ready = bool(row["payload"].get("preview_file")) and (folder / "preview.mp4").exists()
-    film_ready = bool(row["payload"].get("film_file")) and (folder / "final.mp4").exists()
-    picture_ready = (folder / "画面.mp4").exists()
+    preview_rel = str(row["payload"].get("preview_file") or "preview.mp4")
+    preview_ready = bool(row["payload"].get("preview_file")) and (folder / preview_rel).exists()
+    film_rel = str(row["payload"].get("film_file") or "final.mp4")
+    film_ready = bool(row["payload"].get("film_file")) and (folder / film_rel).exists()
+    picture_rel = str(row["payload"].get("picture_file") or "画面.mp4")
+    picture_ready = (folder / picture_rel).exists() or (folder / "画面.mp4").exists()
     listen_ready = (folder / "配音" / "试听.wav").exists()
     voice_ready = (folder / "配音" / "旁白.wav").exists()
     srt_ready = (folder / "字幕" / "中文.srt").exists()
     account = str(row.get("account") or "local")
     media = f"/media/projects/{account}/{pid}"
+    picture_url_rel = picture_rel if (folder / picture_rel).exists() else "画面.mp4"
     data["files"] = {
-        "preview": f"{media}/preview.mp4?t={stamp}" if preview_ready else "",
-        "picture": f"{media}/画面.mp4?t={stamp}" if picture_ready else "",
-        "film": f"{media}/final.mp4?t={stamp}" if film_ready else "",
+        "preview": f"{media}/{preview_rel}?t={stamp}" if preview_ready else "",
+        "picture": f"{media}/{picture_url_rel}?t={stamp}" if picture_ready else "",
+        "film": f"{media}/{film_rel}?t={stamp}" if film_ready else "",
         "sample": f"/media/{row['payload'].get('sample_file')}?t={stamp}" if row["payload"].get("sample_file") else "",
         "export": f"/media/{row['payload'].get('export_file')}?t={stamp}" if row["payload"].get("export_file") else "",
         "voice_preview": f"{media}/配音/试听.wav?t={stamp}" if listen_ready else "",
@@ -2905,14 +3074,19 @@ def _load_vision_files(pid: str) -> dict[str, Any] | None:
     return None
 
 
-def _waiting_info(payload: dict[str, Any]) -> tuple[str, str]:
-    """返回 (在等什么, 继续时回到哪个分台)。"""
+def _waiting_info(payload: dict[str, Any], kind: str = "promo", subtype: str = "") -> tuple[str, str]:
+    """返回 (在等什么, 继续时回到哪个分台)，按作品类型区分文案、预览与成片说法。"""
     job = payload.get("job") or {}
+    key = kind if kind != "animation" else "anime"
     if not str(payload.get("script") or "").strip() and not payload.get("film_file"):
         if not payload.get("existing_media"):
             return ("", "writer")
     if not payload.get("script_confirmed") and not payload.get("existing_media"):
         if str(payload.get("script") or "").strip():
+            if key == "graphic":
+                return ("确认脚本" if str(subtype or "") == "连环画" else "确认文案", "writer")
+            if key == "three":
+                return ("确认资产说明", "writer")
             return ("确认剧本", "writer")
         return ("开始与策划", "writer")
     from pipeline.character3d import character_waiting
@@ -2922,6 +3096,24 @@ def _waiting_info(payload: dict[str, Any]) -> tuple[str, str]:
         return ("确认头部渲染图", "character")
     if waiting == "body":
         return ("确认全身渲染图", "character")
+    if key == "graphic":
+        if payload.get("preview_file") and not payload.get("preview_confirmed"):
+            return ("确认预览", "storyboard")
+        if payload.get("preview_confirmed") and not (payload.get("film_file") or payload.get("poster_files") or (payload.get("comic_pages") or {}).get("pages")):
+            return ("生成成图", "generate")
+        if (payload.get("film_file") or payload.get("poster_files") or (payload.get("comic_pages") or {}).get("pages")) and not payload.get("film_confirmed"):
+            return ("确认成图", "generate")
+        if str(job.get("delivery_status") or "") == "待客户确认":
+            return ("待客户确认", "export")
+        return ("", "home")
+    if key == "three":
+        if (payload.get("three_showcase") or payload.get("preview_file")) and not payload.get("preview_confirmed") and not payload.get("film_confirmed"):
+            return ("确认 3D 预览", "generate")
+        if (payload.get("three_showcase") or payload.get("model_showcase") or (payload.get("character") or {}).get("model_file")) and not payload.get("film_confirmed"):
+            return ("确认成片", "generate")
+        if str(job.get("delivery_status") or "") == "待客户确认":
+            return ("待客户确认", "export")
+        return ("", "home")
     if payload.get("preview_file") and not payload.get("preview_confirmed"):
         return ("确认预览", "storyboard")
     if payload.get("needs_recut") or payload.get("needs_reproofread"):
@@ -2936,6 +3128,8 @@ def _waiting_info(payload: dict[str, Any]) -> tuple[str, str]:
 
 
 def all_projects(account: str | None = None) -> list[dict[str, Any]]:
+    from pipeline import flows as flow_lib
+
     rows = []
     wanted = account if account is not None else current_account()
     for item in list_projects(wanted):
@@ -2949,14 +3143,14 @@ def all_projects(account: str | None = None) -> list[dict[str, Any]]:
             row["name"] = name
             save_project({**row, "payload": json.dumps(payload, ensure_ascii=False)})
         job = payload.get("job") or {}
-        waiting_for, continue_station = _waiting_info(payload)
+        waiting_for, continue_station = _waiting_info(payload, str(row.get("kind") or "promo"), str(row.get("subtype") or ""))
         rows.append(
             {
                 "id": row["id"],
                 "name": name,
                 "kind": row["kind"],
                 "subtype": row["subtype"],
-                "status": row["status"],
+                "status": flow_lib.display_status(str(row.get("kind") or "promo"), str(row.get("subtype") or ""), str(row.get("status") or "")),
                 "step": row["step"],
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],

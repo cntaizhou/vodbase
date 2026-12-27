@@ -1,233 +1,393 @@
 <template>
-  <main class="page">
+  <main class="page wb-page">
     <FirstRunGuide v-if="showGuide" @done="onGuideDone" />
 
-    <section class="card" v-if="isReviewer">
-      <div class="section-head"><h2>{{ t("wb.reviewing") }}</h2></div>
-      <p class="banner">{{ t("wb.reviewerBanner") }}</p>
-      <p class="muted">{{ t("wb.reviewingHint") }}</p>
-      <p v-if="!reviewTasks.length" class="empty-note">{{ t("wb.reviewingEmpty") }}</p>
-      <div v-for="item in reviewTasks" :key="'rev-' + item.id" class="list-row">
-        <div class="list-row-main">
-          <strong>{{ item.name }}</strong>
-          <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.updated_at }}</span>
-        </div>
-        <router-link class="btn small" :to="continuePath(item)">{{ t("wb.reviewingOpen") }}</router-link>
-      </div>
-    </section>
-    <div class="wb-hero" v-if="!isReviewer">
-      <section class="card wb-hero-main">
-        <div class="eyebrow">{{ t("workbench.eyebrow") }}</div>
-        <h1>{{ t("workbench.title") }}</h1>
-        <p class="muted lead">{{ t("workbench.lead") }}</p>
-        <div class="banner" style="margin-top: 12px">{{ envText }}</div>
-        <div v-if="noModels" class="banner row" style="justify-content: space-between; flex-wrap: wrap">
-          <span>{{ t("guide.noModelBanner") }}</span>
-          <t-button theme="default" variant="outline" size="small" type="button" @click="showGuide = true">{{ t("guide.openGuide") }}</t-button>
-        </div>
-        <div class="mode-buttons">
-          <button class="cta" @click="goMode('oneclick')">{{ t("overview.oneClick") }} <span aria-hidden="true">→</span></button>
-          <t-button theme="default" variant="outline" @click="goMode('custom')">{{ t("overview.customCombo") }}</t-button>
-          <span class="muted" style="font-size: 12.5px">{{ t("wb.modeHint") }}</span>
-        </div>
-        <div class="eyebrow" style="margin-top: 18px; color: var(--muted)">{{ t("workbench.quickTitle") }}</div>
-        <div class="quick-links">
-          <button class="quick-link" type="button" :title="quickHint('writer')" @click="goQuick('writer')">{{ t("workbench.writer") }}</button>
-          <button class="quick-link" type="button" :title="quickHint('promo')" @click="goQuick('promo')">{{ t("workbench.promo") }}</button>
-          <button class="quick-link" type="button" :title="quickHint('graphic')" @click="goQuick('graphic')">{{ t("workbench.graphic") }}</button>
-          <button class="quick-link" type="button" :title="quickHint('social')" @click="goQuick('social')">{{ t("workbench.social") }}</button>
-          <button class="quick-link" type="button" :title="quickHint('cut')" @click="goQuick('cut')">{{ t("workbench.cut") }}</button>
-          <button class="quick-link" type="button" :title="quickHint('multilang')" @click="goQuick('multilang')">{{ t("workbench.multilang") }}</button>
-          <button class="quick-link" type="button" @click="router.push('/templates')">{{ t("workbench.templates") }}</button>
-          <button class="quick-link" type="button" @click="router.push('/assets-library')">{{ t("nav.assets") }}</button>
-        </div>
-        <p class="muted" style="font-size: 12px; margin-top: 6px">{{ t("wb.quickTrail") }}：{{ quickHint('writer') }}；{{ quickHint('promo') }}；{{ quickHint('cut') }}；{{ quickHint('multilang') }}</p>
-      </section>
-
-      <div class="wb-side">
-        <AgentChat @updated="onChatProject" />
-      </div>
-    </div>
-
-    <section class="card wb-types">
-      <div class="section-head">
-        <h2>{{ t("workbench.typesTitle") }}</h2>
-        <span class="muted" style="font-size: 12.5px">{{ t("workbench.typesHint") }}</span>
-      </div>
-      <div class="type-grid">
-        <button v-for="item in types" :key="item.id" class="type-card" @click="go(item)">
-          <span class="type-top">
-            <span class="type-seal">{{ typeSeal(item.id) }}</span>
-            <span class="type-arrow" aria-hidden="true">→</span>
-          </span>
-          <span class="type-name">{{ kindName(item.id, item.name) }}</span>
-          <span class="type-children">{{ item.children.map(childName).join(" · ") }}</span>
-        </button>
-      </div>
-    </section>
-
-    <div class="wb-columns">
-      <section class="card">
-        <div class="section-head"><h2>{{ t("wb.waiting") }}</h2></div>
-        <p class="muted">{{ t("wb.waitingHint") }}</p>
-        <p v-if="!waitingProjects.length" class="empty-note">{{ t("wb.waitingEmpty") }}</p>
-        <div v-for="item in waitingProjects" :key="'wait-' + item.id" class="list-row">
-          <div class="list-row-main">
+    <!-- 审阅人视角 -->
+    <t-card v-if="isReviewer" class="wb-card" :bordered="false">
+      <template #title>
+        <span class="wb-card-title"><ViewListIcon size="18px" />{{ t("wb.reviewing") }}</span>
+      </template>
+      <t-alert theme="info" :message="t('wb.reviewerBanner')" />
+      <p class="muted wb-muted-line">{{ t("wb.reviewingHint") }}</p>
+      <t-empty v-if="!reviewTasks.length" :description="t('wb.reviewingEmpty')" />
+      <t-list v-else :split="false" size="small">
+        <t-list-item v-for="item in reviewTasks" :key="'rev-' + item.id">
+          <div class="wb-row-main">
             <strong>{{ item.name }}</strong>
-            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ t("wb.waitingFor", { name: item.waiting_for || "" }) }}</span>
+            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ item.updated_at }}</span>
           </div>
-          <router-link class="btn small" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
-        </div>
-      </section>
-      <section class="card">
-        <div class="section-head"><h2>{{ t("wb.ongoing") }}</h2></div>
-        <p class="muted">{{ t("wb.ongoingHint") }}</p>
-        <p v-if="!ongoingProjects.length" class="empty-note">{{ t("wb.ongoingEmpty") }}</p>
-        <div v-for="item in ongoingProjects.slice(0, 8)" :key="'do-' + item.id" class="list-row">
-          <div class="list-row-main">
-            <strong>{{ item.name }}</strong>
-            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }}</span>
-          </div>
-          <router-link class="btn secondary small" :to="continuePath(item)">{{ t("workbench.continue") }}</router-link>
-        </div>
-      </section>
-    </div>
+          <template #action>
+            <t-button variant="outline" size="small" @click="router.push(continuePath(item))">{{ t("wb.reviewingOpen") }}</t-button>
+          </template>
+        </t-list-item>
+      </t-list>
+    </t-card>
 
-    <section class="card">
-      <div class="section-head"><h2>{{ t("wb.clients") }}</h2></div>
-      <p class="muted">{{ t("wb.clientsHint") }}</p>
-      <p v-if="!clientGroups.length" class="empty-note">{{ t("wb.clientsEmpty") }}</p>
-      <div class="client-chips">
-        <button
-          v-for="group in clientGroups"
-          :key="'cli-' + group.client"
-          type="button"
-          :class="clientFilter === group.client ? '' : 'secondary'"
-          @click="clientFilter = group.client"
+    <template v-else>
+      <!-- 顶部：主操作区 + 陈景天对话 -->
+      <div class="wb-hero">
+        <t-card class="wb-card wb-hero-main" :bordered="false">
+          <div class="wb-hero-content">
+            <div class="wb-eyebrow">
+              <AppIcon size="15px" />
+              <span>{{ t("workbench.eyebrow") }}</span>
+            </div>
+            <h1>{{ t("workbench.title") }}</h1>
+            <p class="wb-lead">{{ t("workbench.lead") }}</p>
+
+            <div class="wb-alert-row">
+              <t-alert
+                :theme="envReady === false ? 'warning' : 'success'"
+                :message="envText"
+                class="wb-env-alert"
+              />
+              <t-alert v-if="noModels" theme="warning" :message="t('guide.noModelBanner')">
+                <template #operation>
+                  <t-button theme="default" variant="outline" size="small" @click="showGuide = true">{{ t("guide.openGuide") }}</t-button>
+                </template>
+              </t-alert>
+            </div>
+
+            <div class="wb-actions">
+              <t-button theme="primary" size="large" class="wb-cta" @click="openOneClick">
+                <template #icon><PlayCircleIcon /></template>
+                {{ t("overview.oneClick") }}
+              </t-button>
+              <t-button theme="default" variant="outline" size="large" @click="goMode('custom')">
+                <template #icon><LayersIcon /></template>
+                {{ t("overview.customCombo") }}
+              </t-button>
+              <span class="wb-mode-hint">{{ t("wb.modeHint") }}</span>
+            </div>
+
+            <t-divider dashed class="wb-divider" />
+
+            <div class="wb-quick-head">
+              <span class="wb-section-label">{{ t("workbench.quickTitle") }}</span>
+              <t-tooltip :content="t('wb.quickTrail') + '：' + quickTrail">
+                <HelpCircleIcon size="14px" class="wb-help-icon" />
+              </t-tooltip>
+            </div>
+            <div class="wb-quick-grid">
+              <t-tooltip v-for="item in quickItems" :key="item.key" :content="item.hint">
+                <t-button theme="default" variant="outline" class="wb-quick-btn" @click="item.action()">
+                  <template #icon><component :is="item.icon" /></template>
+                  {{ item.label }}
+                </t-button>
+              </t-tooltip>
+            </div>
+            <p class="wb-quick-trail">{{ t("wb.quickTrail") }}：{{ quickTrail }}</p>
+          </div>
+        </t-card>
+
+        <div class="wb-side">
+          <AgentChat @updated="onChatProject" />
+        </div>
+      </div>
+
+      <!-- 选择作品类型 -->
+      <t-card class="wb-card wb-types" :bordered="false">
+        <template #title>
+          <span class="wb-card-title"><ViewModuleIcon size="18px" />{{ t("workbench.typesTitle") }}</span>
+        </template>
+        <template #actions>
+          <span class="muted wb-card-hint">{{ t("workbench.typesHint") }}</span>
+        </template>
+        <div class="type-grid">
+          <t-tooltip v-for="item in types" :key="item.id" :content="item.children.map(childName).join(' · ')">
+            <button type="button" class="type-card" @click="go(item)">
+              <span class="type-top">
+                <span class="type-seal">{{ typeSeal(item.id) }}</span>
+                <ArrowRightIcon size="16px" class="type-arrow" />
+              </span>
+              <span class="type-name">{{ kindName(item.id, item.name) }}</span>
+              <span class="type-children">{{ item.children.map(childName).join(" · ") }}</span>
+            </button>
+          </t-tooltip>
+        </div>
+      </t-card>
+
+      <!-- 待我确认 / 进行中 -->
+      <div class="wb-columns">
+        <t-card class="wb-card" :bordered="false">
+          <template #title>
+            <span class="wb-card-title"><TimeIcon size="18px" />{{ t("wb.waiting") }}</span>
+          </template>
+          <template #actions>
+            <t-tag v-if="waitingProjects.length" variant="light" theme="warning" size="small">{{ waitingProjects.length }}</t-tag>
+          </template>
+          <p class="muted wb-muted-line">{{ t("wb.waitingHint") }}</p>
+          <t-empty v-if="!waitingProjects.length" :description="t('wb.waitingEmpty')" />
+          <t-list v-else :split="false" size="small">
+            <t-list-item v-for="item in waitingProjects" :key="'wait-' + item.id">
+              <div class="wb-row-main">
+                <strong>{{ item.name }}</strong>
+                <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ t("wb.waitingFor", { name: item.waiting_for || "" }) }}</span>
+              </div>
+              <template #action>
+                <t-button theme="primary" size="small" @click="router.push(continuePath(item))">
+                  <template #icon><ArrowRightIcon /></template>
+                  {{ t("workbench.continue") }}
+                </t-button>
+              </template>
+            </t-list-item>
+          </t-list>
+        </t-card>
+
+        <t-card class="wb-card" :bordered="false">
+          <template #title>
+            <span class="wb-card-title"><FilmIcon size="18px" />{{ t("wb.ongoing") }}</span>
+          </template>
+          <template #actions>
+            <t-tag v-if="ongoingProjects.length" variant="light" theme="primary" size="small">{{ ongoingProjects.length }}</t-tag>
+          </template>
+          <p class="muted wb-muted-line">{{ t("wb.ongoingHint") }}</p>
+          <t-empty v-if="!ongoingProjects.length" :description="t('wb.ongoingEmpty')" />
+          <t-list v-else :split="false" size="small">
+            <t-list-item v-for="item in ongoingProjects.slice(0, 8)" :key="'do-' + item.id">
+              <div class="wb-row-main">
+                <strong>{{ item.name }}</strong>
+                <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }}</span>
+              </div>
+              <template #action>
+                <t-button variant="outline" size="small" @click="router.push(continuePath(item))">{{ t("workbench.continue") }}</t-button>
+              </template>
+            </t-list-item>
+          </t-list>
+        </t-card>
+      </div>
+
+      <!-- 按客户分组 -->
+      <t-card class="wb-card" :bordered="false">
+        <template #title>
+          <span class="wb-card-title"><UsergroupIcon size="18px" />{{ t("wb.clients") }}</span>
+        </template>
+        <template #actions>
+          <t-tag v-if="clientFilter" variant="light" theme="primary" size="small" closable @close="clientFilter = ''">
+            {{ clientFilter }}
+          </t-tag>
+        </template>
+        <p class="muted wb-muted-line">{{ t("wb.clientsHint") }}</p>
+        <t-empty v-if="!clientGroups.length" :description="t('wb.clientsEmpty')" />
+        <div v-else class="wb-chip-row">
+          <t-check-tag
+            v-for="group in clientGroups"
+            :key="'cli-' + group.client"
+            :checked="clientFilter === group.client"
+            @change="(checked: boolean) => (clientFilter = checked ? group.client : '')"
+          >
+            {{ group.client }}（{{ group.count }}）
+          </t-check-tag>
+        </div>
+      </t-card>
+
+      <!-- 我的作品 -->
+      <t-card class="wb-card wb-mine" :bordered="false">
+        <template #title>
+          <span class="wb-card-title"><FolderIcon size="18px" />{{ t("workbench.mine") }}</span>
+        </template>
+        <template #actions>
+          <t-tag variant="light" theme="default" size="small">{{ visibleProjects.length }} / {{ activeProjects.length }}</t-tag>
+        </template>
+        <div class="wb-toolbar">
+          <t-input v-model="search" :placeholder="t('wb.searchPh')" clearable class="wb-search-input">
+            <template #prefix-icon><SearchIcon /></template>
+          </t-input>
+          <t-select v-model="kindFilter" :placeholder="t('workbench.filterAll')" clearable class="wb-filter-select">
+            <t-option value="">{{ t("workbench.filterAll") }}</t-option>
+            <t-option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</t-option>
+          </t-select>
+          <t-select v-model="statusFilter" :placeholder="t('wb.allStatus')" clearable class="wb-filter-select">
+            <t-option value="">{{ t("wb.allStatus") }}</t-option>
+            <t-option v-for="item in statusOptions" :key="item" :value="item">{{ item }}</t-option>
+          </t-select>
+          <t-select v-model="deliveryFilter" :placeholder="t('wb.allDelivery')" clearable class="wb-filter-select">
+            <t-option value="">{{ t("wb.allDelivery") }}</t-option>
+            <t-option value="制作中">{{ t("wb.delivery.making") }}</t-option>
+            <t-option value="待客户确认">{{ t("wb.delivery.review") }}</t-option>
+            <t-option value="已交付">{{ t("wb.delivery.delivered") }}</t-option>
+          </t-select>
+          <t-button
+            v-if="search || kindFilter || statusFilter || deliveryFilter || clientFilter"
+            variant="text"
+            theme="default"
+            size="small"
+            @click="resetMineFilters"
+          >
+            {{ t("wb.clearFilters") }}
+          </t-button>
+        </div>
+
+        <t-table
+          v-if="visibleProjects.length"
+          row-key="id"
+          size="small"
+          hover
+          stripe
+          :data="visibleProjects as unknown as TableRow[]"
+          :columns="tableColumns"
+          :sort="tableSort"
+          :pagination="tablePagination"
+          class="wb-table"
+          @sort-change="onTableSortChange"
+          @page-change="onTablePageChange"
         >
-          {{ group.client }}（{{ group.count }}）
-        </button>
-        <t-button theme="default" variant="outline" v-if="clientFilter" type="button" @click="clientFilter = ''">{{ t("wb.allClients") }}</t-button>
-      </div>
-    </section>
+          <template #name="{ row }">
+            <div class="wb-name-cell">
+              <span class="wb-type-seal sm">{{ typeSeal(row.kind || "") }}</span>
+              <div class="wb-row-main">
+                <strong>{{ row.name }}</strong>
+                <span v-if="row.waiting_for" class="muted">{{ t("wb.waitingFor", { name: row.waiting_for }) }}</span>
+              </div>
+            </div>
+          </template>
+          <template #kind="{ row }">
+            <span>{{ kindName(row.kind || "", row.kind) }}</span>
+            <span v-if="row.subtype" class="muted"> · {{ row.subtype }}</span>
+          </template>
+          <template #status="{ row }">
+            <t-tag variant="light" theme="default" size="small">{{ row.status }}</t-tag>
+          </template>
+          <template #delivery_status="{ row }">
+            <t-tag variant="light" :theme="deliveryTheme(row.delivery_status)" size="small">{{ deliveryLabel(row.delivery_status) }}</t-tag>
+          </template>
+          <template #client="{ row }">{{ row.client || t("wb.unfilled") }}</template>
+          <template #deadline="{ row }">{{ row.deadline || t("wb.unfilled") }}</template>
+          <template #updated_at="{ row }">
+            <span class="muted">{{ row.updated_at }}</span>
+          </template>
+          <template #actions="{ row }">
+            <div class="wb-row-actions">
+              <t-button theme="primary" variant="outline" size="small" @click="router.push(continuePath(row))">{{ t("workbench.continue") }}</t-button>
+              <t-tooltip :content="t('wb.archive')">
+                <t-button variant="text" theme="default" size="small" @click="archiveProject(row.id, true)">
+                  <template #icon><OutboxIcon /></template>
+                </t-button>
+              </t-tooltip>
+              <t-tooltip :content="t('wb.toTrash')">
+                <t-button variant="text" theme="danger" size="small" @click="moveToTrash(row.id)">
+                  <template #icon><DeleteIcon /></template>
+                </t-button>
+              </t-tooltip>
+            </div>
+          </template>
+        </t-table>
+        <t-empty v-else :description="t('workbench.empty')" />
+      </t-card>
 
-    <section class="card">
-      <div class="section-head"><h2>{{ t("workbench.mine") }}</h2></div>
-      <div class="toolbar">
-        <t-input v-model="search" :placeholder="t('wb.searchPh')" style="max-width: 250px" />
-        <t-select :placeholder="t('workbench.filterAll')"  v-model="kindFilter" style="max-width: 150px">
-          <t-option value="">{{ t("workbench.filterAll") }}</t-option>
-          <t-option v-for="item in types" :key="item.id" :value="item.id">{{ kindName(item.id, item.name) }}</t-option>
-        </t-select>
-        <t-select :placeholder="t('wb.allStatus')"  v-model="statusFilter" style="max-width: 160px">
-          <t-option value="">{{ t("wb.allStatus") }}</t-option>
-          <t-option v-for="item in statusOptions" :key="item" :value="item">{{ item }}</t-option>
-        </t-select>
-        <t-select :placeholder="t('wb.allDelivery')"  v-model="deliveryFilter" style="max-width: 160px">
-          <t-option value="">{{ t("wb.allDelivery") }}</t-option>
-          <t-option value="制作中">{{ t("wb.delivery.making") }}</t-option>
-          <t-option value="待客户确认">{{ t("wb.delivery.review") }}</t-option>
-          <t-option value="已交付">{{ t("wb.delivery.delivered") }}</t-option>
-        </t-select>
-      </div>
-      <p v-if="!visibleProjects.length" class="empty-note">{{ t("workbench.empty") }}</p>
-      <div v-else class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th @click="toggleSort('name')" style="cursor: pointer">{{ t("wb.col.name") }} <span class="muted">↕</span></th>
-              <th>{{ t("wb.col.kind") }}</th>
-              <th>{{ t("wb.col.status") }}</th>
-              <th>{{ t("wb.col.delivery") }}</th>
-              <th>{{ t("wb.col.client") }}</th>
-              <th>{{ t("wb.col.deadline") }}</th>
-              <th>{{ t("wb.col.updated") }}</th>
-              <th>{{ t("wb.col.actions") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in table.getRowModel().rows" :key="row.original.id">
-              <td>
-                <strong>{{ row.original.name }}</strong>
-                <div v-if="row.original.waiting_for" class="muted">{{ t("wb.waitingFor", { name: row.original.waiting_for }) }}</div>
-              </td>
-              <td>{{ kindName(row.original.kind || "", row.original.kind) }}<span v-if="row.original.subtype"> · {{ row.original.subtype }}</span></td>
-              <td><span class="status-pill">{{ row.original.status }}</span></td>
-              <td>{{ deliveryLabel(row.original.delivery_status) }}</td>
-              <td>{{ row.original.client || t("wb.unfilled") }}</td>
-              <td>{{ row.original.deadline || t("wb.unfilled") }}</td>
-              <td class="muted">{{ row.original.updated_at }}</td>
-              <td>
-                <div class="row" style="gap: 6px; flex-wrap: nowrap">
-                  <router-link class="btn small" :to="continuePath(row.original)">{{ t("workbench.continue") }}</router-link>
-                  <t-button theme="default" variant="outline" size="small" type="button" @click="archiveProject(row.original.id, true)">{{ t("wb.archive") }}</t-button>
-                  <t-button theme="default" variant="outline" size="small" type="button" @click="moveToTrash(row.original.id)">{{ t("wb.toTrash") }}</t-button>
+      <!-- 我的流程 / 已归档 -->
+      <div class="wb-columns">
+        <t-card class="wb-card" :bordered="false">
+          <template #title>
+            <span class="wb-card-title"><LayersIcon size="18px" />{{ t("wb.flows") }}</span>
+          </template>
+          <t-empty v-if="!flows.length" :description="t('wb.flowsEmpty')" />
+          <t-list v-else :split="false" size="small">
+            <t-list-item v-for="item in flows" :key="item.id">
+              <div class="wb-row-main">
+                <strong>{{ item.name }}</strong>
+                <span class="muted">{{ t("wb.flowMeta", { n: item.enabled.length }) }}</span>
+              </div>
+              <template #action>
+                <t-button variant="outline" size="small" @click="startFlow(item)">{{ t("wb.startFlow") }}</t-button>
+              </template>
+            </t-list-item>
+          </t-list>
+        </t-card>
+
+        <t-card class="wb-card" :bordered="false">
+          <template #title>
+            <span class="wb-card-title"><HistoryIcon size="18px" />{{ t("wb.archived") }}</span>
+          </template>
+          <template #actions>
+            <t-tag v-if="archivedProjects.length" variant="light" theme="default" size="small">{{ archivedProjects.length }}</t-tag>
+          </template>
+          <p class="muted wb-muted-line">{{ t("wb.archivedHint") }}</p>
+          <t-empty v-if="!archivedProjects.length" :description="t('wb.archivedEmpty')" />
+          <t-list v-else :split="false" size="small">
+            <t-list-item v-for="item in archivedProjects" :key="'arch-' + item.id">
+              <div class="wb-row-main">
+                <strong>{{ item.name }}</strong>
+                <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }} · {{ item.updated_at }}</span>
+              </div>
+              <template #action>
+                <div class="wb-row-actions">
+                  <t-button variant="outline" size="small" @click="router.push(continuePath(item))">{{ t("wb.view") }}</t-button>
+                  <t-button variant="outline" size="small" @click="archiveProject(item.id, false)">{{ t("wb.unarchive") }}</t-button>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </template>
+            </t-list-item>
+          </t-list>
+        </t-card>
       </div>
-    </section>
 
-    <div class="wb-columns">
-      <section class="card">
-        <div class="section-head"><h2>{{ t("wb.flows") }}</h2></div>
-        <p v-if="!flows.length" class="empty-note">{{ t("wb.flowsEmpty") }}</p>
-        <div v-for="item in flows" :key="item.id" class="list-row">
-          <div class="list-row-main">
-            <strong>{{ item.name }}</strong>
-            <span class="muted">{{ t("wb.flowMeta", { n: item.enabled.length }) }}</span>
-          </div>
-          <t-button theme="default" variant="outline" size="small" type="button" @click="startFlow(item)">{{ t("wb.startFlow") }}</t-button>
-        </div>
-      </section>
+      <!-- 回收站 -->
+      <t-card class="wb-card" id="trash" :bordered="false">
+        <template #title>
+          <span class="wb-card-title"><DeleteIcon size="18px" />{{ t("wb.trash") }}</span>
+        </template>
+        <template #actions>
+          <t-tag v-if="trash.length" variant="light" theme="default" size="small">{{ trash.length }}</t-tag>
+        </template>
+        <p class="muted wb-muted-line">{{ t("wb.trashHint") }}</p>
+        <t-empty v-if="!trash.length" :description="t('wb.trashEmpty')" />
+        <t-list v-else :split="false" size="small">
+          <t-list-item v-for="item in trash" :key="'trash-' + item.id">
+            <div class="wb-row-main">
+              <strong>{{ item.name }}</strong>
+              <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ t("wb.deletedAt", { time: item.deleted_at }) }}</span>
+            </div>
+            <template #action>
+              <div class="wb-row-actions">
+                <t-button variant="outline" size="small" @click="restoreTrash(item.id)">{{ t("wb.restore") }}</t-button>
+                <t-button theme="danger" variant="outline" size="small" @click="purgeTrash(item.id)">{{ t("wb.purge") }}</t-button>
+              </div>
+            </template>
+          </t-list-item>
+        </t-list>
+      </t-card>
+    </template>
 
-      <section class="card">
-        <div class="section-head"><h2>{{ t("wb.archived") }}</h2></div>
-        <p class="muted">{{ t("wb.archivedHint") }}</p>
-        <p v-if="!archivedProjects.length" class="empty-note">{{ t("wb.archivedEmpty") }}</p>
-        <div v-for="item in archivedProjects" :key="'arch-' + item.id" class="list-row">
-          <div class="list-row-main">
-            <strong>{{ item.name }}</strong>
-            <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ deliveryLabel(item.delivery_status) }} · {{ item.updated_at }}</span>
-          </div>
-          <div class="list-row-actions">
-            <router-link class="btn secondary small" :to="continuePath(item)">{{ t("wb.view") }}</router-link>
-            <t-button theme="default" variant="outline" size="small" type="button" @click="archiveProject(item.id, false)">{{ t("wb.unarchive") }}</t-button>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <section class="card" id="trash">
-      <div class="section-head"><h2>{{ t("wb.trash") }}</h2></div>
-      <p class="muted">{{ t("wb.trashHint") }}</p>
-      <p v-if="!trash.length" class="empty-note">{{ t("wb.trashEmpty") }}</p>
-      <div v-for="item in trash" :key="'trash-' + item.id" class="list-row">
-        <div class="list-row-main">
-          <strong>{{ item.name }}</strong>
-          <span class="muted">{{ kindName(item.kind || "", item.kind) }} · {{ item.status }} · {{ t("wb.deletedAt", { time: item.deleted_at }) }}</span>
-        </div>
-        <div class="list-row-actions">
-          <t-button theme="default" variant="outline" size="small" type="button" @click="restoreTrash(item.id)">{{ t("wb.restore") }}</t-button>
-          <t-button theme="default" variant="outline" size="small" type="button" @click="purgeTrash(item.id)">{{ t("wb.purge") }}</t-button>
-        </div>
-      </div>
-    </section>
+    <ModelPickerDialog v-model:visible="oneClickOpen" @confirm="confirmOneClick" />
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, ref, watch, type Component } from "vue";
 import { useRouter } from "vue-router";
-import { createColumnHelper, getCoreRowModel, getSortedRowModel, useVueTable, type SortingState } from "@tanstack/vue-table";
+import {
+  AppIcon,
+  ArrowRightIcon,
+  CutIcon,
+  DeleteIcon,
+  EditIcon,
+  FilmIcon,
+  FolderIcon,
+  HelpCircleIcon,
+  HistoryIcon,
+  ImageIcon,
+  LayersIcon,
+  MobileIcon,
+  OutboxIcon,
+  PaletteIcon,
+  PlayCircleIcon,
+  SearchIcon,
+  TimeIcon,
+  TranslateIcon,
+  UsergroupIcon,
+  VideoIcon,
+  ViewListIcon,
+  ViewModuleIcon,
+} from "tdesign-icons-vue-next";
+import type { PrimaryTableCol, TableSort } from "tdesign-vue-next";
 import { api } from "../api/client";
 import AgentChat from "../components/AgentChat.vue";
+import ModelPickerDialog from "../components/ModelPickerDialog.vue";
 import FirstRunGuide from "../components/FirstRunGuide.vue";
 import { childName, kindName, t } from "../i18n";
 import { confirmDialog, toastError } from "../ui";
 
+type TableRow = Record<string, any>;
 type TypeItem = { id: string; name: string; children: string[]; phase1: boolean };
 type ProjectItem = {
   id: string;
@@ -247,6 +407,7 @@ type ProjectItem = {
 };
 type FlowItem = { id: string; name: string; enabled: string[] };
 type TrashItem = { id: string; name: string; kind?: string; status: string; deleted_at: string };
+type QuickKey = "writer" | "promo" | "graphic" | "social" | "cut" | "multilang";
 
 const SEALS: Record<string, string> = {
   drama: "剧",
@@ -265,6 +426,7 @@ const flows = ref<FlowItem[]>([]);
 const trash = ref<TrashItem[]>([]);
 const clientGroups = ref<{ client: string; count: number }[]>([]);
 const envText = ref(t("workbench.envChecking"));
+const envReady = ref<boolean | null>(null);
 const showGuide = ref(false);
 const noModels = ref(false);
 const search = ref("");
@@ -274,6 +436,10 @@ const deliveryFilter = ref("");
 const clientFilter = ref("");
 const isReviewer = ref(false);
 const reviewTasks = ref<ProjectItem[]>([]);
+const oneClickOpen = ref(false);
+const tableSort = ref<TableSort>({ sortBy: "updated_at", descending: true });
+const tablePage = ref(1);
+const tablePageSize = ref(8);
 
 const statusOptions = computed(() => Array.from(new Set(projects.value.map((item) => item.status).filter(Boolean))));
 const activeProjects = computed(() => projects.value.filter((item) => !item.archived));
@@ -292,45 +458,49 @@ const visibleProjects = computed(() => {
   });
 });
 
-const sorting = ref<SortingState>([]);
-const columnHelper = createColumnHelper<ProjectItem>();
-const columns = [
-  columnHelper.accessor("name", { header: () => t("wb.col.name") }),
-  columnHelper.accessor("kind", { header: () => t("wb.col.kind") }),
-  columnHelper.accessor("status", { header: () => t("wb.col.status") }),
-  columnHelper.accessor("delivery_status", { header: () => t("wb.col.delivery") }),
-  columnHelper.accessor("client", { header: () => t("wb.col.client") }),
-  columnHelper.accessor("deadline", { header: () => t("wb.col.deadline") }),
-  columnHelper.accessor("updated_at", { header: () => t("wb.col.updated") }),
+const tableColumns: PrimaryTableCol<TableRow>[] = [
+  { colKey: "name", title: () => t("wb.col.name"), minWidth: 210, ellipsis: true },
+  { colKey: "kind", title: () => t("wb.col.kind"), minWidth: 110, ellipsis: true },
+  { colKey: "status", title: () => t("wb.col.status"), width: 108 },
+  { colKey: "delivery_status", title: () => t("wb.col.delivery"), width: 110 },
+  { colKey: "client", title: () => t("wb.col.client"), minWidth: 110, ellipsis: true },
+  { colKey: "deadline", title: () => t("wb.col.deadline"), width: 116 },
+  {
+    colKey: "updated_at",
+    title: () => t("wb.col.updated"),
+    width: 160,
+    sorter: (a, b) => String(a.updated_at || "").localeCompare(String(b.updated_at || "")),
+    sortType: "all",
+  },
+  { colKey: "actions", title: () => t("wb.col.actions"), width: 112, fixed: "right" },
 ];
-const table = useVueTable({
-  get data() {
-    return visibleProjects.value;
-  },
-  columns,
-  state: {
-    get sorting() {
-      return sorting.value;
-    },
-  },
-  onSortingChange: (updater) => {
-    sorting.value = typeof updater === "function" ? updater(sorting.value) : updater;
-  },
-  getCoreRowModel: getCoreRowModel(),
-  getSortedRowModel: getSortedRowModel(),
-});
 
 function typeSeal(id: string) {
   return SEALS[id] || "千";
 }
 
-function toggleSort(key: string) {
-  const current = sorting.value[0];
-  if (current && current.id === key) {
-    sorting.value = current.desc ? [] : [{ id: key, desc: true }];
-  } else {
-    sorting.value = [{ id: key, desc: false }];
+const tablePagination = computed(() => ({
+  current: tablePage.value,
+  pageSize: tablePageSize.value,
+  total: visibleProjects.value.length,
+  showPageSize: true,
+  pageSizeOptions: [8, 12, 20, 30],
+  showJumper: false,
+  totalContent: true,
+}));
+
+function onTablePageChange(pageInfo: { current?: number; pageSize?: number }) {
+  if (pageInfo.current) tablePage.value = pageInfo.current;
+  if (pageInfo.pageSize) {
+    tablePageSize.value = pageInfo.pageSize;
+    tablePage.value = 1;
   }
+}
+
+function onTableSortChange(sort: TableSort) {
+  const info = Array.isArray(sort) ? sort[0] : sort;
+  tableSort.value = info && info.sortBy ? info : [];
+  tablePage.value = 1;
 }
 
 function deliveryLabel(value?: string) {
@@ -338,6 +508,12 @@ function deliveryLabel(value?: string) {
   const key = map[value || "制作中"] || "wb.delivery.making";
   const label = t(key);
   return label === key ? value || "" : label;
+}
+
+function deliveryTheme(value?: string): "default" | "warning" | "success" {
+  if (value === "已交付") return "success";
+  if (value === "待客户确认") return "warning";
+  return "default";
 }
 
 function continuePath(item: ProjectItem) {
@@ -352,8 +528,6 @@ function go(item: TypeItem) {
   }
   router.push({ path: "/create", query: { kind: item.id } });
 }
-
-type QuickKey = "writer" | "promo" | "graphic" | "social" | "cut" | "multilang";
 
 function quickTarget(kind: QuickKey): { path: string; label: string } {
   const waiting = waitingProjects.value;
@@ -396,8 +570,51 @@ function goQuick(kind: QuickKey) {
   router.push(quickTarget(kind).path);
 }
 
+const quickItems = computed<{ key: string; label: string; icon: Component; hint: string; action: () => void }[]>(() => [
+  { key: "writer", label: t("workbench.writer"), icon: EditIcon, hint: quickHint("writer"), action: () => goQuick("writer") },
+  { key: "promo", label: t("workbench.promo"), icon: VideoIcon, hint: quickHint("promo"), action: () => goQuick("promo") },
+  { key: "graphic", label: t("workbench.graphic"), icon: ImageIcon, hint: quickHint("graphic"), action: () => goQuick("graphic") },
+  { key: "social", label: t("workbench.social"), icon: MobileIcon, hint: quickHint("social"), action: () => goQuick("social") },
+  { key: "cut", label: t("workbench.cut"), icon: CutIcon, hint: quickHint("cut"), action: () => goQuick("cut") },
+  { key: "multilang", label: t("workbench.multilang"), icon: TranslateIcon, hint: quickHint("multilang"), action: () => goQuick("multilang") },
+  { key: "templates", label: t("workbench.templates"), icon: PaletteIcon, hint: t("workbench.templates"), action: () => router.push("/templates") },
+  { key: "assets", label: t("nav.assets"), icon: FolderIcon, hint: t("nav.assets"), action: () => router.push("/assets-library") },
+]);
+
+const quickTrail = computed(() => {
+  const parts = [quickHint("writer"), quickHint("promo"), quickHint("cut"), quickHint("multilang")];
+  return parts.join("；");
+});
+
+function resetMineFilters() {
+  search.value = "";
+  kindFilter.value = "";
+  statusFilter.value = "";
+  deliveryFilter.value = "";
+  clientFilter.value = "";
+  tablePage.value = 1;
+}
+
+watch([search, kindFilter, statusFilter, deliveryFilter, clientFilter], () => {
+  tablePage.value = 1;
+});
+
 function goMode(mode: string) {
   router.push({ path: "/create", query: { kind: "promo", mode } });
+}
+
+function openOneClick() {
+  oneClickOpen.value = true;
+}
+
+function confirmOneClick(overrides: Record<string, { preview: string; final: string }>) {
+  try {
+    if (Object.keys(overrides).length) sessionStorage.setItem("qianmu_oneclick_overrides", JSON.stringify(overrides));
+    else sessionStorage.removeItem("qianmu_oneclick_overrides");
+  } catch {
+    /* 存不进就按默认走 */
+  }
+  router.push({ path: "/create", query: { kind: "promo", mode: "oneclick" } });
 }
 
 function startFlow(item: FlowItem) {
@@ -481,6 +698,7 @@ onMounted(async () => {
   const flowData = await api<{ items: FlowItem[] }>("/api/workspace/flows");
   flows.value = flowData.items || [];
   const env = await api<{ ready: boolean; node: string; python: string; ffmpeg: string; gpu: string }>("/api/env");
+  envReady.value = Boolean(env.ready);
   envText.value = env.ready
     ? t("workbench.envReady", { gpu: env.gpu })
     : t("workbench.envWait", { node: env.node, python: env.python, ffmpeg: env.ffmpeg });
@@ -498,3 +716,354 @@ function onGuideDone() {
   noModels.value = false;
 }
 </script>
+
+<style scoped>
+.wb-page {
+  --wb-line: #ece7db;
+}
+.wb-card {
+  border-radius: 16px;
+  border: 1px solid var(--wb-line);
+  box-shadow: 0 8px 24px rgba(40, 32, 20, 0.05);
+  margin-bottom: 18px;
+}
+.wb-card :deep(.t-card__header) {
+  padding: 16px 20px 0;
+}
+.wb-card :deep(.t-card__body) {
+  padding: 12px 20px 18px;
+}
+.wb-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.wb-card-hint {
+  font-size: 12.5px;
+}
+.wb-muted-line {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+
+/* 顶部主区 */
+.wb-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 4px;
+}
+.wb-hero > * {
+  min-width: 0;
+}
+.wb-hero-main {
+  margin-bottom: 18px;
+  border: 0;
+  background:
+    radial-gradient(480px 240px at 100% 0%, rgba(31, 77, 58, 0.12), transparent 68%),
+    linear-gradient(135deg, #ffffff 0%, #fbfaf5 56%, #eef4ef 100%);
+  box-shadow: 0 10px 30px rgba(31, 77, 58, 0.08);
+  overflow: hidden;
+}
+.wb-hero-main :deep(.t-card__body) {
+  padding: 28px 28px 24px;
+}
+.wb-hero-content {
+  position: relative;
+  z-index: 1;
+}
+.wb-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid #d6e5db;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--brand);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.wb-hero-main h1 {
+  margin: 12px 0 6px;
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--brand);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+.wb-lead {
+  margin: 0 0 14px;
+  max-width: 680px;
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.wb-alert-row {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.wb-env-alert :deep(.t-alert__message) {
+  font-size: 13px;
+}
+.wb-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+.wb-cta {
+  height: 46px;
+  padding: 0 26px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+  box-shadow: 0 10px 22px rgba(31, 77, 58, 0.24);
+}
+.wb-actions :deep(.t-button--variant-outline) {
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+}
+.wb-mode-hint {
+  margin-left: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 460px;
+  line-height: 1.55;
+}
+.wb-divider {
+  margin: 10px 0 12px;
+}
+.wb-quick-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.wb-section-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.wb-help-icon {
+  color: var(--muted);
+  cursor: help;
+}
+.wb-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.wb-quick-btn {
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink-2);
+  border-color: var(--wb-line);
+  font-weight: 500;
+  height: 36px;
+}
+.wb-quick-btn:hover {
+  background: #fff;
+  color: var(--brand);
+  border-color: rgba(31, 77, 58, 0.35);
+}
+.wb-quick-trail {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.wb-side {
+  margin-bottom: 0;
+}
+
+/* 作品类型 */
+.wb-types :deep(.t-card__body) {
+  padding-top: 12px;
+  padding-bottom: 18px;
+}
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--wb-line);
+  border-radius: 14px;
+  padding: 14px 14px 12px;
+  font-weight: 400;
+  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.04);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.type-card:hover {
+  background: #fff;
+  color: var(--ink);
+  border-color: rgba(31, 77, 58, 0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(40, 32, 20, 0.08);
+}
+.type-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 2px;
+}
+.type-seal {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #e7efe9, #d3e4d9);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+}
+.wb-type-seal {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.type-arrow {
+  color: #a8b0a8;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+.type-card:hover .type-arrow {
+  transform: translateX(3px);
+  color: var(--brand);
+}
+.type-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.type-children {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* 两栏卡片 */
+.wb-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.wb-columns > .wb-card {
+  margin-bottom: 18px;
+}
+.wb-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.wb-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+/* 我的作品 */
+.wb-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.wb-search-input {
+  width: 240px;
+}
+.wb-filter-select {
+  width: 150px;
+}
+.wb-table {
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.wb-table :deep(.t-table__header th) {
+  background: #faf8f3;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5f685f;
+  white-space: nowrap;
+}
+.wb-table :deep(.t-table__row td) {
+  font-size: 13px;
+}
+.wb-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wb-name-cell strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 1180px) {
+  .wb-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wb-quick-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+  .type-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .wb-columns {
+    grid-template-columns: 1fr;
+  }
+  .wb-columns > .wb-card {
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .type-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wb-search-input,
+  .wb-filter-select {
+    width: 100%;
+  }
+}
+</style>

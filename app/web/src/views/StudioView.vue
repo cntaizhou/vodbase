@@ -6,12 +6,13 @@
           <div class="studio-project-line">
             <span class="studio-project-name">{{ ws.project.value?.name || t("studio.work") }}</span>
             <span class="status-pill">{{ ws.project.value?.status || "" }}</span>
-            <span class="status-pill">{{ stationCode(station) }}</span>
+            <span class="status-pill">{{ currentStationCode }}</span>
           </div>
           <div class="studio-project-meta">{{ ws.stepText.value }}</div>
         </div>
-        <div class="row">
+        <div class="row" style="flex-wrap: wrap">
           <router-link class="btn secondary small" to="/">← {{ t("studio.home") }}</router-link>
+          <t-button theme="danger" variant="outline" size="small" type="button" :disabled="deleting" @click="moveToTrash">{{ deleting ? t("common.loading") : t("studio.delete") }}</t-button>
         </div>
       </div>
       <StepBar :steps="steps" :current-station="station" @open="openStation" />
@@ -21,7 +22,7 @@
       <aside class="card studio-side">
         <h3>{{ t("studio.tools") }}</h3>
         <p class="muted">{{ t("studio.toolsHint") }}</p>
-        <StationNav :current="station" @open="openStation" />
+        <StationNav :current="station" :stations="stations" @open="openStation" />
       </aside>
 
       <main class="studio-main">
@@ -47,27 +48,34 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, provide, watch } from "vue";
+import { computed, defineAsyncComponent, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AgentChat from "../components/AgentChat.vue";
 import StationNav from "../components/studio/StationNav.vue";
 import StationShell from "../components/studio/StationShell.vue";
 import StepBar from "../components/studio/StepBar.vue";
 import { WORKSPACE_KEY } from "../workspace/context";
+import { api } from "../api/client";
 import { t } from "../i18n";
-import { STATIONS, nextStation, stationCode, stationName } from "../workspace/stations";
+import { confirmDialog, toastError } from "../ui";
+import { STATIONS, stationCode, stationName } from "../workspace/stations";
 import { createProjectWorkspace } from "../workspace/useProjectWorkspace";
 
 const route = useRoute();
 const router = useRouter();
 const projectId = computed(() => String(route.params.id || ""));
-const station = computed(() => {
-  const id = String(route.params.station || "home");
-  return STATIONS.some((item) => item.id === id) ? id : "home";
-});
-
 const ws = createProjectWorkspace(projectId);
 provide(WORKSPACE_KEY, ws);
+
+type NavStation = { id: string; code: string; name: string; next: string; group?: string };
+const stations = computed<NavStation[]>(() => {
+  const fromWorkspace = ws.workspace.value?.stations || [];
+  return fromWorkspace.length ? fromWorkspace : (STATIONS as NavStation[]);
+});
+const station = computed(() => {
+  const id = String(route.params.station || "home");
+  return stations.value.some((item) => item.id === id) ? id : "home";
+});
 
 const stationComponents: Record<string, unknown> = {
   home: defineAsyncComponent(() => import("../components/stations/OverviewStation.vue")),
@@ -88,8 +96,10 @@ const stationComponents: Record<string, unknown> = {
 };
 const currentComponent = computed(() => stationComponents[station.value] || stationComponents.home);
 const steps = computed(() => ws.workspace.value?.steps || []);
-const stationTitle = computed(() => stationName(station.value));
-const nextId = computed(() => nextStation(station.value));
+const currentStation = computed(() => stations.value.find((item) => item.id === station.value));
+const stationTitle = computed(() => currentStation.value?.name || stationName(station.value));
+const nextId = computed(() => currentStation.value?.next || "");
+const currentStationCode = computed(() => currentStation.value?.code || stationCode(station.value));
 const handoffFiles = computed(() => ws.workspace.value?.handoff?.files || []);
 const stationHints: Record<string, string> = {
   writer: "想法、结构、剧本都在这里写。确认剧本后才往下走。",
@@ -108,10 +118,33 @@ const stationHints: Record<string, string> = {
 };
 const stationHint = computed(() => {
   const key = `hint.${station.value}`;
+  const kind = String(ws.project.value?.kind || "");
+  if (kind === "graphic" && station.value === "writer") return "海报或连环画的文案与脚本在这里写；确认后才进入画面预览。";
+  if (kind === "graphic" && station.value === "storyboard") return "按文案或脚本排画面与分格；确认预览后再正式出图。";
+  if (kind === "graphic" && station.value === "generate") return "确认预览后用成片档正式出图，再确认成图。";
+  if (kind === "three" && station.value === "writer") return "资产说明在这里写；确认后才开始三维生成。";
+  if (kind === "three" && station.value === "character") return "按资产说明生成并确认三维资产。";
+  if (kind === "three" && station.value === "generate") return "查看 3D 成果并确认成片。";
   const value = t(key);
   if (value !== key) return value;
   return stationHints[station.value] || ws.userNeed.value || "";
 });
+
+const deleting = ref(false);
+
+async function moveToTrash() {
+  if (!projectId.value) return;
+  if (!(await confirmDialog({ body: t("studio.deleteConfirm"), danger: true }))) return;
+  deleting.value = true;
+  try {
+    await api(`/api/projects/${encodeURIComponent(projectId.value)}/trash`, { method: "POST" });
+    await router.push("/");
+  } catch (err) {
+    toastError(err instanceof Error ? err.message : t("studio.deleteFailed"));
+  } finally {
+    deleting.value = false;
+  }
+}
 
 function openStation(id: string) {
   router.push(`/project/${projectId.value}/studio/${id}`).catch(() => undefined);
@@ -140,5 +173,14 @@ watch(
     if (projectId.value) void ws.loadWorkspace(value);
   },
   { immediate: true },
+);
+watch(
+  () => ws.workspace.value?.stations,
+  (list) => {
+    if (!list || !list.length) return;
+    if (!list.some((item: NavStation) => item.id === station.value)) {
+      router.replace(`/project/${projectId.value}/studio/home`).catch(() => undefined);
+    }
+  },
 );
 </script>

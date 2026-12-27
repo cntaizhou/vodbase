@@ -1,6 +1,60 @@
 {
   "topics": [
     {
+      "id": "ad-product",
+      "titleZh": "广告产品片",
+      "titleEn": "Product Ads",
+      "reserved": false
+    },
+    {
+      "id": "corporate",
+      "titleZh": "企业宣传片",
+      "titleEn": "Corporate Films",
+      "reserved": false
+    },
+    {
+      "id": "micro-drama",
+      "titleZh": "微短剧",
+      "titleEn": "Micro Drama",
+      "reserved": false
+    },
+    {
+      "id": "story",
+      "titleZh": "剧情短片",
+      "titleEn": "Story Shorts",
+      "reserved": false
+    },
+    {
+      "id": "poster",
+      "titleZh": "海报设计",
+      "titleEn": "Poster Design",
+      "reserved": false
+    },
+    {
+      "id": "anime",
+      "titleZh": "动画动漫",
+      "titleEn": "Anime & Animation",
+      "reserved": false
+    },
+    {
+      "id": "three-d",
+      "titleZh": "立体内容",
+      "titleEn": "3D & Spatial",
+      "reserved": false
+    },
+    {
+      "id": "oriental",
+      "titleZh": "古风美学",
+      "titleEn": "Oriental Aesthetics",
+      "reserved": false
+    },
+    {
+      "id": "documentary",
+      "titleZh": "纪实风光",
+      "titleEn": "Documentary",
+      "reserved": false
+    },
+    {
       "id": "fashion",
       "titleZh": "时尚特写",
       "titleEn": "Fashion Close-Up",
@@ -31,27 +85,9 @@
       "reserved": false
     },
     {
-      "id": "story",
-      "titleZh": "剧情短片",
-      "titleEn": "Story Shorts",
-      "reserved": false
-    },
-    {
       "id": "dance",
       "titleZh": "舞蹈动作",
       "titleEn": "Dance and Action",
-      "reserved": false
-    },
-    {
-      "id": "documentary",
-      "titleZh": "纪实风光",
-      "titleEn": "Documentary",
-      "reserved": false
-    },
-    {
-      "id": "oriental",
-      "titleZh": "古风美学",
-      "titleEn": "Oriental Aesthetics",
       "reserved": false
     },
     {
@@ -61,18 +97,6 @@
       "reserved": false
     },
     {
-      "id": "ad-product",
-      "titleZh": "广告产品片",
-      "titleEn": "Product Ads",
-      "reserved": true
-    },
-    {
-      "id": "corporate",
-      "titleZh": "企业宣传片",
-      "titleEn": "Corporate Films",
-      "reserved": true
-    },
-    {
       "id": "custom",
       "titleZh": "用户自建",
       "titleEn": "My Templates",
@@ -80,6 +104,1648 @@
     }
   ],
   "items": [
+    {
+      "id": "ad-lipstick-silk-swatch",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "丝绒口红一抹显色广告",
+      "titleEn": "Velvet Lipstick One-Swipe Color Ad",
+      "tagsZh": [
+        "美妆个护",
+        "产品特写",
+        "质感光影"
+      ],
+      "tagsEn": [
+        "Beauty",
+        "Product Close-Up",
+        "Texture Lighting"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-elevator-reunion",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·电梯重逢前任上司",
+      "titleEn": "Micro Drama: Elevator Reunion with the Ex",
+      "tagsZh": [
+        "都市情感",
+        "反转",
+        "职场"
+      ],
+      "tagsEn": [
+        "Urban Romance",
+        "Twist",
+        "Workplace"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-tech-office-morning",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "科技公司清晨办公宣传片",
+      "titleEn": "Tech Office Morning Film",
+      "tagsZh": [
+        "企业宣传",
+        "科技",
+        "团队"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Tech",
+        "Team"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-spring-festival-crimson",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "新春国潮红金海报概念",
+      "titleEn": "Chinese New Year Red-Gold Poster Concept",
+      "tagsZh": [
+        "春节海报",
+        "国潮",
+        "红金"
+      ],
+      "tagsEn": [
+        "Festival Poster",
+        "Guochao",
+        "Red Gold"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-healing-countryside-summer",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "日系治愈乡间夏日动画",
+      "titleEn": "Healing Anime Countryside Summer",
+      "tagsZh": [
+        "日系动画",
+        "治愈",
+        "夏日"
+      ],
+      "tagsEn": [
+        "Japanese Anime",
+        "Healing",
+        "Summer"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-product-floating-plinth",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "9:16",
+      "titleZh": "3D产品悬浮展台",
+      "titleEn": "3D Floating Product Plinth",
+      "tagsZh": [
+        "产品3D",
+        "悬浮",
+        "商业"
+      ],
+      "tagsEn": [
+        "Product 3D",
+        "Floating",
+        "Commercial"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "story-lighthouse-letter",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "灯塔守夜人的最后一封信",
+      "titleEn": "The Lighthouse Keeper's Last Letter",
+      "tagsZh": [
+        "电影感",
+        "海边",
+        "亲情"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Seaside",
+        "Family"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "oriental-dunhuang-flying-apsara",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "oriental",
+      "ratio": "16:9",
+      "titleZh": "敦煌飞天·月下反弹琵琶",
+      "titleEn": "Dunhuang Apsara with Pipa Under the Moon",
+      "tagsZh": [
+        "东方美学",
+        "敦煌",
+        "舞蹈"
+      ],
+      "tagsEn": [
+        "Eastern Aesthetic",
+        "Dunhuang",
+        "Dance"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "doc-night-market-craftsman",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "夜市糖画手艺人的手",
+      "titleEn": "Night Market Sugar Painting Craftsman",
+      "tagsZh": [
+        "纪实",
+        "非遗",
+        "烟火气"
+      ],
+      "tagsEn": [
+        "Documentary",
+        "Heritage Craft",
+        "Lived-In"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "transition-mirror-palm-change",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "transition",
+      "ratio": "9:16",
+      "titleZh": "镜前遮镜三连造型切换",
+      "titleEn": "Mirror Palm Three-Outfit Switch",
+      "tagsZh": [
+        "转场变装",
+        "创意风格",
+        "时尚街拍"
+      ],
+      "tagsEn": [
+        "Transition",
+        "Creative",
+        "Street Style"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "dance-rooftop-sunset-duo",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "dance",
+      "ratio": "9:16",
+      "titleZh": "日落天台双人齐舞",
+      "titleEn": "Rooftop Sunset Duo Dance",
+      "tagsZh": [
+        "舞蹈",
+        "日落",
+        "运动"
+      ],
+      "tagsEn": [
+        "Dance",
+        "Sunset",
+        "Sports"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-perfume-glass-prism",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "香水瓶棱镜光影广告",
+      "titleEn": "Perfume Bottle Prism Light Ad",
+      "tagsZh": [
+        "美妆个护",
+        "产品静物",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Beauty",
+        "Product Still Life",
+        "Cinematic"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-contract-marriage",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·民政局门口的契约结婚",
+      "titleEn": "Micro Drama: Contract Marriage at the Registry",
+      "tagsZh": [
+        "都市情感",
+        "甜宠",
+        "轻喜剧"
+      ],
+      "tagsEn": [
+        "Urban Romance",
+        "Sweet",
+        "Light Comedy"
+      ],
+      "durationHint": 9,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-new-energy-factory",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "新能源工厂智能制造宣传片",
+      "titleEn": "New Energy Smart Factory Film",
+      "tagsZh": [
+        "企业宣传",
+        "制造",
+        "工业"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Manufacturing",
+        "Industrial"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-618-beauty-kv",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "618美妆大促主视觉",
+      "titleEn": "Beauty Sale Key Visual",
+      "tagsZh": [
+        "电商海报",
+        "美妆",
+        "促销"
+      ],
+      "tagsEn": [
+        "E-commerce Poster",
+        "Beauty",
+        "Promo"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-guo-comic-xianxia",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "国漫仙侠云海御剑",
+      "titleEn": "Chinese Xianxia Cloud Sea Sword Flight",
+      "tagsZh": [
+        "国漫",
+        "仙侠",
+        "云海"
+      ],
+      "tagsEn": [
+        "Chinese Anime",
+        "Xianxia",
+        "Cloud Sea"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-isometric-mini-city",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "等距微缩城市沙盘",
+      "titleEn": "Isometric Miniature City Diorama",
+      "tagsZh": [
+        "等距",
+        "微缩场景",
+        "治愈"
+      ],
+      "tagsEn": [
+        "Isometric",
+        "Diorama",
+        "Healing"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "story-blind-piano",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "16:9",
+      "titleZh": "盲人调音师与旧钢琴",
+      "titleEn": "The Blind Tuner and the Old Piano",
+      "tagsZh": [
+        "电影感",
+        "温情",
+        "音乐"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Heartwarming",
+        "Music"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "oriental-song-tea-ceremony",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "oriental",
+      "ratio": "4:3",
+      "titleZh": "宋韵点茶与窗外竹影",
+      "titleEn": "Song Dynasty Tea Whisking with Bamboo Shadows",
+      "tagsZh": [
+        "东方美学",
+        "宋韵",
+        "静谧"
+      ],
+      "tagsEn": [
+        "Eastern Aesthetic",
+        "Song Dynasty",
+        "Serene"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "doc-four-seasons-terraces",
+      "kind": "video",
+      "category": [
+        "社媒视频"
+      ],
+      "topic": "documentary",
+      "ratio": "16:9",
+      "titleZh": "梯田四季流转航拍",
+      "titleEn": "Terraced Fields Through Four Seasons",
+      "tagsZh": [
+        "纪实",
+        "风光",
+        "航拍"
+      ],
+      "tagsEn": [
+        "Documentary",
+        "Landscape",
+        "Aerial"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-serum-water-ripple",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "精华液水滴微距广告",
+      "titleEn": "Serum Droplet Macro Ad",
+      "tagsZh": [
+        "美妆个护",
+        "微距",
+        "产品特写"
+      ],
+      "tagsEn": [
+        "Beauty",
+        "Macro",
+        "Product Close-Up"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-period-rebirth-tea",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·古风重生一盏茶",
+      "titleEn": "Micro Drama: Reborn Over a Cup of Tea",
+      "tagsZh": [
+        "古风",
+        "重生",
+        "宅斗"
+      ],
+      "tagsEn": [
+        "Period",
+        "Rebirth",
+        "Court Intrigue"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-craft-manufacturer",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "精密制造匠心企业片",
+      "titleEn": "Precision Craft Manufacturer Film",
+      "tagsZh": [
+        "企业宣传",
+        "匠心",
+        "工业"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Craftsmanship",
+        "Industrial"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-new-product-launch-kv",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "16:9",
+      "titleZh": "新品发布科技光感KV",
+      "titleEn": "Tech Product Launch Key Visual",
+      "tagsZh": [
+        "品牌主视觉",
+        "科技",
+        "发布会"
+      ],
+      "tagsEn": [
+        "Brand KV",
+        "Tech",
+        "Launch Event"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-cyberpunk-rain-street",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "赛博雨夜霓虹街巷动画",
+      "titleEn": "Cyberpunk Rainy Neon Alley Animation",
+      "tagsZh": [
+        "赛博朋克",
+        "霓虹",
+        "雨夜"
+      ],
+      "tagsEn": [
+        "Cyberpunk",
+        "Neon",
+        "Rainy Night"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-glass-material-study",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "1:1",
+      "titleZh": "透明玻璃材质光影研究",
+      "titleEn": "Transparent Glass Material Study",
+      "tagsZh": [
+        "材质",
+        "玻璃",
+        "光影"
+      ],
+      "tagsEn": [
+        "Material",
+        "Glass",
+        "Lighting"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "story-desert-postman",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "沙漠邮差与一辆旧单车",
+      "titleEn": "The Desert Postman and His Old Bicycle",
+      "tagsZh": [
+        "电影感",
+        "公路",
+        "孤独"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Road Movie",
+        "Solitude"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-iced-coffee-splash",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "冰咖啡飞溅定格广告",
+      "titleEn": "Iced Coffee Splash Freeze Ad",
+      "tagsZh": [
+        "食品饮料",
+        "高速摄影",
+        "夏日"
+      ],
+      "tagsEn": [
+        "Food and Drink",
+        "High-Speed",
+        "Summer"
+      ],
+      "durationHint": 5,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-mystery-rainy-alley",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·雨夜巷口第七封信",
+      "titleEn": "Micro Drama: The Seventh Letter in the Rain",
+      "tagsZh": [
+        "悬疑",
+        "反转",
+        "雨夜"
+      ],
+      "tagsEn": [
+        "Mystery",
+        "Twist",
+        "Rainy Night"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-restaurant-brand-story",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "餐饮品牌门店烟火气宣传片",
+      "titleEn": "Restaurant Brand Story Film",
+      "tagsZh": [
+        "企业宣传",
+        "餐饮",
+        "烟火气"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Restaurant",
+        "Lively"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-coffee-menu-poster",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "精品咖啡豆袋海报",
+      "titleEn": "Specialty Coffee Bag Poster",
+      "tagsZh": [
+        "餐饮海报",
+        "咖啡",
+        "质感"
+      ],
+      "tagsEn": [
+        "Cafe Poster",
+        "Coffee",
+        "Texture"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-ghibli-meadow-breeze",
+      "kind": "image",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "手绘治愈风草坡微风白裙",
+      "titleEn": "Hand-Painted Healing Meadow Breeze",
+      "tagsZh": [
+        "治愈",
+        "风景",
+        "插画"
+      ],
+      "tagsEn": [
+        "Healing",
+        "Scenery",
+        "Illustration"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-plush-ip-mascot",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "1:1",
+      "titleZh": "毛绒公仔IP角色设定",
+      "titleEn": "Plush IP Mascot Character",
+      "tagsZh": [
+        "IP角色",
+        "毛绒",
+        "可爱"
+      ],
+      "tagsEn": [
+        "IP Character",
+        "Plush",
+        "Cute"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "story-child-paper-plane",
+      "kind": "video",
+      "category": [
+        "剧情影像",
+        "社媒视频"
+      ],
+      "topic": "story",
+      "ratio": "4:3",
+      "titleZh": "屋顶纸飞机与外婆的院子",
+      "titleEn": "Rooftop Paper Plane and Grandma's Yard",
+      "tagsZh": [
+        "电影感",
+        "童年校园",
+        "亲情"
+      ],
+      "tagsEn": [
+        "Cinematic",
+        "Childhood",
+        "Family"
+      ],
+      "durationHint": 9,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-sparkling-water-citrus",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "气泡水柑橘清爽广告",
+      "titleEn": "Sparkling Water Citrus Ad",
+      "tagsZh": [
+        "食品饮料",
+        "产品静物",
+        "清爽"
+      ],
+      "tagsEn": [
+        "Food and Drink",
+        "Product Still Life",
+        "Fresh"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-campus-seat",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·课桌借橡皮的暗恋",
+      "titleEn": "Micro Drama: A Classroom Crush",
+      "tagsZh": [
+        "校园",
+        "青春",
+        "暗恋"
+      ],
+      "tagsEn": [
+        "Campus",
+        "Youth",
+        "Secret Crush"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-education-campus",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "教育机构校园成长宣传片",
+      "titleEn": "Campus Growth Education Film",
+      "tagsZh": [
+        "企业宣传",
+        "教育",
+        "青春"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Education",
+        "Youth"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-campus-recruit",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "校园招聘青春海报",
+      "titleEn": "Campus Recruitment Youth Poster",
+      "tagsZh": [
+        "招聘海报",
+        "插画",
+        "青春"
+      ],
+      "tagsEn": [
+        "Recruitment Poster",
+        "Illustration",
+        "Youth"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-inks-wash-dragon",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "水墨动画·墨龙腾云",
+      "titleEn": "Ink Wash Animation: Ink Dragon in Clouds",
+      "tagsZh": [
+        "水墨动画",
+        "东方美学",
+        "龙"
+      ],
+      "tagsEn": [
+        "Ink Animation",
+        "Eastern Aesthetic",
+        "Dragon"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-industrial-exploded-view",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "产品工业爆炸图演示",
+      "titleEn": "Industrial Product Exploded View",
+      "tagsZh": [
+        "工业设计",
+        "爆炸图",
+        "科技"
+      ],
+      "tagsEn": [
+        "Industrial Design",
+        "Exploded View",
+        "Tech"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-sneaker-urban-run",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "跑鞋城市夜跑广告",
+      "titleEn": "Sneaker Night Run Ad",
+      "tagsZh": [
+        "鞋服",
+        "运动",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Footwear",
+        "Sports",
+        "Night"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-family-late-noodles",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·凌晨两点的面馆",
+      "titleEn": "Micro Drama: Noodle Shop at 2 AM",
+      "tagsZh": [
+        "亲情",
+        "治愈",
+        "烟火气"
+      ],
+      "tagsEn": [
+        "Family",
+        "Healing",
+        "Lived-In"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-healthcare-clinic",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "医疗健康中心温暖宣传片",
+      "titleEn": "Warm Healthcare Clinic Film",
+      "tagsZh": [
+        "企业宣传",
+        "医疗",
+        "温暖"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Healthcare",
+        "Warm"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-solar-term-rain",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "节气·谷雨青绿水墨海报",
+      "titleEn": "Grain Rain Solar Term Ink Poster",
+      "tagsZh": [
+        "节气海报",
+        "水墨",
+        "东方美学"
+      ],
+      "tagsEn": [
+        "Solar Term Poster",
+        "Ink Wash",
+        "Eastern Aesthetic"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-clay-stop-motion-fox",
+      "kind": "video",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "4:3",
+      "titleZh": "黏土定格·小狐狸的蘑菇屋",
+      "titleEn": "Clay Stop-Motion: Little Fox's Mushroom House",
+      "tagsZh": [
+        "黏土定格",
+        "治愈",
+        "童话"
+      ],
+      "tagsEn": [
+        "Clay Stop-Motion",
+        "Healing",
+        "Fairy Tale"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-architecture-walkthrough",
+      "kind": "video",
+      "category": [
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "极简建筑空间漫游",
+      "titleEn": "Minimal Architecture Walkthrough",
+      "tagsZh": [
+        "建筑",
+        "漫游",
+        "空间"
+      ],
+      "tagsEn": [
+        "Architecture",
+        "Walkthrough",
+        "Space"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-headphones-space",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "降噪耳机悬浮声场广告",
+      "titleEn": "Headphones Floating Soundscape Ad",
+      "tagsZh": [
+        "数码",
+        "产品静物",
+        "高级感"
+      ],
+      "tagsEn": [
+        "Tech",
+        "Product Still Life",
+        "Premium"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-scifi-last-signal",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "16:9",
+      "titleZh": "微短剧·末日最后一格信号",
+      "titleEn": "Micro Drama: Last Bar of Signal",
+      "tagsZh": [
+        "科幻",
+        "末世",
+        "悬疑"
+      ],
+      "tagsEn": [
+        "Sci-Fi",
+        "Post-Apocalyptic",
+        "Mystery"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-city-investment",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "城市招商片航拍与人文",
+      "titleEn": "City Investment Aerial Film",
+      "tagsZh": [
+        "企业宣传",
+        "城市",
+        "航拍"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "City",
+        "Aerial"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-travel-destination-sea",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "海岛旅行目的地海报",
+      "titleEn": "Island Travel Destination Poster",
+      "tagsZh": [
+        "旅游海报",
+        "风景",
+        "清爽"
+      ],
+      "tagsEn": [
+        "Travel Poster",
+        "Scenery",
+        "Fresh"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-pixel-game-town",
+      "kind": "image",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "16:9",
+      "titleZh": "像素RPG小镇夜景",
+      "titleEn": "Pixel RPG Town at Night",
+      "tagsZh": [
+        "像素风",
+        "游戏",
+        "夜景"
+      ],
+      "tagsEn": [
+        "Pixel Art",
+        "Game",
+        "Night"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-lowpoly-landscape",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "低多边形治愈浮岛风景",
+      "titleEn": "Low-Poly Healing Floating Island",
+      "tagsZh": [
+        "低多边形",
+        "风景",
+        "治愈"
+      ],
+      "tagsEn": [
+        "Low Poly",
+        "Scenery",
+        "Healing"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-watch-macro-caliber",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "机械腕表机芯微距广告",
+      "titleEn": "Mechanical Watch Macro Ad",
+      "tagsZh": [
+        "腕表",
+        "机械",
+        "微距"
+      ],
+      "tagsEn": [
+        "Watch",
+        "Mechanism",
+        "Macro"
+      ],
+      "durationHint": 6,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-wuxia-bridge-duel",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·桥头一剑留人",
+      "titleEn": "Micro Drama: One Sword on the Bridge",
+      "tagsZh": [
+        "武侠",
+        "古风",
+        "动作"
+      ],
+      "tagsEn": [
+        "Wuxia",
+        "Period",
+        "Action"
+      ],
+      "durationHint": 10,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "corp-tourism-destination",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "corporate",
+      "ratio": "16:9",
+      "titleZh": "文旅目的地四季风光宣传片",
+      "titleEn": "Tourism Four Seasons Film",
+      "tagsZh": [
+        "企业宣传",
+        "文旅",
+        "风光"
+      ],
+      "tagsEn": [
+        "Corporate",
+        "Tourism",
+        "Landscape"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-concert-live-house",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "音乐现场演出海报",
+      "titleEn": "Live House Concert Poster",
+      "tagsZh": [
+        "演出海报",
+        "霓虹",
+        "潮流"
+      ],
+      "tagsEn": [
+        "Concert Poster",
+        "Neon",
+        "Trendy"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "anime-mecha-launch",
+      "kind": "image",
+      "category": [
+        "动画动漫"
+      ],
+      "topic": "anime",
+      "ratio": "9:16",
+      "titleZh": "机甲少年出发海报",
+      "titleEn": "Mecha Boy Launch Poster",
+      "tagsZh": [
+        "机甲",
+        "热血",
+        "科幻"
+      ],
+      "tagsEn": [
+        "Mecha",
+        "Passionate",
+        "Sci-Fi"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "3d-holographic-ui",
+      "kind": "image",
+      "category": [
+        "平面作品",
+        "立体内容"
+      ],
+      "topic": "three-d",
+      "ratio": "16:9",
+      "titleZh": "全息数据界面概念",
+      "titleEn": "Holographic Data UI Concept",
+      "tagsZh": [
+        "全息",
+        "UI",
+        "科技"
+      ],
+      "tagsEn": [
+        "Holographic",
+        "UI",
+        "Tech"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-electric-car-rain",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "新能源汽车雨夜驶过广告",
+      "titleEn": "EV Rainy Night Drive Ad",
+      "tagsZh": [
+        "汽车",
+        "夜景",
+        "电影感"
+      ],
+      "tagsEn": [
+        "Automotive",
+        "Night",
+        "Cinematic"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-workplace-overtime",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·下班后的会议室",
+      "titleEn": "Micro Drama: The Meeting Room After Hours",
+      "tagsZh": [
+        "职场",
+        "悬疑",
+        "反转"
+      ],
+      "tagsEn": [
+        "Workplace",
+        "Mystery",
+        "Twist"
+      ],
+      "durationHint": 9,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-film-festival-cover",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "16:9",
+      "titleZh": "电影节概念片名封面",
+      "titleEn": "Film Festival Concept Title Cover",
+      "tagsZh": [
+        "电影封面",
+        "电影感",
+        "留白"
+      ],
+      "tagsEn": [
+        "Film Cover",
+        "Cinematic",
+        "Negative Space"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-sofa-sunlit-home",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "ad-product",
+      "ratio": "4:3",
+      "titleZh": "奶油风沙发家居广告图",
+      "titleEn": "Cream Sofa Home Ad Still",
+      "tagsZh": [
+        "家居",
+        "空间",
+        "暖调"
+      ],
+      "tagsEn": [
+        "Home",
+        "Interior",
+        "Warm Tone"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "drama-sweet-neighbor",
+      "kind": "video",
+      "category": [
+        "剧情影像"
+      ],
+      "topic": "micro-drama",
+      "ratio": "9:16",
+      "titleZh": "微短剧·隔壁搬来的猫奴",
+      "titleEn": "Micro Drama: The Cat-Loving New Neighbor",
+      "tagsZh": [
+        "甜宠",
+        "都市",
+        "轻喜剧"
+      ],
+      "tagsEn": [
+        "Sweet",
+        "Urban",
+        "Light Comedy"
+      ],
+      "durationHint": 8,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-fitness-gym-campaign",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "3:4",
+      "titleZh": "健身挑战赛燃感海报",
+      "titleEn": "Fitness Challenge High-Energy Poster",
+      "tagsZh": [
+        "运动海报",
+        "力量",
+        "高对比"
+      ],
+      "tagsEn": [
+        "Sports Poster",
+        "Strength",
+        "High Contrast"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-pet-food-bowl",
+      "kind": "video",
+      "category": [
+        "宣传广告"
+      ],
+      "topic": "ad-product",
+      "ratio": "16:9",
+      "titleZh": "宠物粮鲜肉碗广告",
+      "titleEn": "Pet Food Fresh Bowl Ad",
+      "tagsZh": [
+        "宠物",
+        "食品",
+        "生活"
+      ],
+      "tagsEn": [
+        "Pet",
+        "Food",
+        "Lifestyle"
+      ],
+      "durationHint": 5,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-social-square-grid",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "1:1",
+      "titleZh": "品牌社媒方图极简主视觉",
+      "titleEn": "Minimal Brand Social Square Visual",
+      "tagsZh": [
+        "社媒方图",
+        "极简",
+        "品牌"
+      ],
+      "tagsEn": [
+        "Social Square",
+        "Minimal",
+        "Brand"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "ad-phone-color-bloom",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "ad-product",
+      "ratio": "9:16",
+      "titleZh": "手机新品配色光晕海报图",
+      "titleEn": "Phone Launch Color Bloom Still",
+      "tagsZh": [
+        "数码",
+        "产品静物",
+        "色彩"
+      ],
+      "tagsEn": [
+        "Tech",
+        "Product Still Life",
+        "Color"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
+    {
+      "id": "poster-info-graphic-data",
+      "kind": "image",
+      "category": [
+        "平面作品"
+      ],
+      "topic": "poster",
+      "ratio": "9:16",
+      "titleZh": "数据信息图长图概念",
+      "titleEn": "Data Infographic Long Chart Concept",
+      "tagsZh": [
+        "信息图",
+        "数据",
+        "扁平"
+      ],
+      "tagsEn": [
+        "Infographic",
+        "Data",
+        "Flat"
+      ],
+      "durationHint": null,
+      "singleTake": false,
+      "source": "curated"
+    },
     {
       "id": "dark-room-selfie-grimaces-9s",
       "kind": "video",
@@ -108,8 +1774,8 @@
       "id": "windblown-hair-pine-three-gazes",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "4:3",
@@ -157,8 +1823,7 @@
       "id": "girl-by-streetlamp-wind-amusement-park",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "4:3",
@@ -206,8 +1871,7 @@
       "id": "overhead-leather-sofa-tattooed-woman-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -229,8 +1893,7 @@
       "id": "pajamas-to-black-dress-hard-cut-outfit-change",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -254,8 +1917,7 @@
       "id": "cozy-sofa-lazy-selfie-closeup",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -325,8 +1987,7 @@
       "id": "rooftop-acappella-snap-to-sunrise",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "16:9",
@@ -396,8 +2057,7 @@
       "id": "winter-fitting-room-mirror-selfie",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "3:4",
@@ -445,8 +2105,7 @@
       "id": "maid-twintail-bathtub-wink-video",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -564,8 +2223,7 @@
       "id": "snowfield-white-hat-rack-focus-turn",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -589,8 +2247,8 @@
       "id": "kamakura-seaside-tram-station-girl-glances-back",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -638,8 +2296,7 @@
       "id": "heiress-white-gown-try-on",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -709,8 +2366,7 @@
       "id": "evening-bedroom-japanese-ccd-retro-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "3:4",
@@ -758,8 +2414,7 @@
       "id": "snowy-mountain-pine-breezy-handheld-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "4:3",
@@ -975,8 +2630,7 @@
       "id": "windblown-lolita-closeup-fairground-streetlamp",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "4:3",
@@ -1024,8 +2678,7 @@
       "id": "cool-toned-dreamcore-girl-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -1121,8 +2774,8 @@
       "id": "cinematic-single-tear-snow-closeup",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1194,8 +2847,8 @@
       "id": "blue-hour-snow-mountain-cinematic-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1267,8 +2920,7 @@
       "id": "mori-retro-ccd-girl-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -1292,8 +2944,8 @@
       "id": "sanya-beach-white-dress-youth-film",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1413,8 +3065,7 @@
       "id": "hair-flip-outfit-change-seaside-red-dress",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -1438,8 +3089,7 @@
       "id": "red-lit-kitchen-makeover-transition",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -1535,8 +3185,7 @@
       "id": "subway-car-realistic-storyboard-short",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -1608,8 +3257,8 @@
       "id": "southern-old-fishing-harbor-summer-stroll",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "4:3",
@@ -1655,8 +3304,8 @@
       "id": "girl-herding-buffalo-in-rain",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "16:9",
@@ -1728,8 +3377,8 @@
       "id": "forest-breeze-two-glances",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "剧情影像"
+        "剧情影像",
+        "社媒视频"
       ],
       "topic": "story",
       "ratio": "4:3",
@@ -1753,8 +3402,7 @@
       "id": "overpass-whip-pan-transition-street-style",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "transition",
       "ratio": "9:16",
@@ -1922,8 +3570,7 @@
       "id": "snowfield-white-beret-slow-glance-back",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -1971,8 +3618,7 @@
       "id": "snow-town-hat-woman-gentle-eyes-closed",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "16:9",
@@ -2068,8 +3714,7 @@
       "id": "twilight-rack-focus-scarf-portrait-turn-away",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "16:9",
@@ -2141,8 +3786,7 @@
       "id": "close-up-elongated-face-deadpan-stare",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2212,8 +3856,7 @@
       "id": "night-road-handheld-cardigan-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2237,8 +3880,7 @@
       "id": "auto-show-flash-close-up-fashion-portrait",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -2262,8 +3904,7 @@
       "id": "macro-beauty-eye-to-red-lips",
       "kind": "video",
       "category": [
-        "社媒视频",
-        "宣传广告"
+        "社媒视频"
       ],
       "topic": "fashion",
       "ratio": "9:16",
@@ -3007,8 +4648,7 @@
       "id": "vertical-poster-concept",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -3030,8 +4670,7 @@
       "id": "old-master-portrait-look",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3053,8 +4692,7 @@
       "id": "renaissance-portrait",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3076,8 +4714,7 @@
       "id": "claymation-character",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3099,8 +4736,7 @@
       "id": "photo-with-my-future-self",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "1:1",
@@ -3242,8 +4878,7 @@
       "id": "lipstick-e-commerce",
       "kind": "image",
       "category": [
-        "平面作品",
-        "社媒视频"
+        "平面作品"
       ],
       "topic": "other",
       "ratio": "9:16",
@@ -3263,20 +4898,34 @@
     }
   ],
   "counts": {
-    "total": 132,
-    "video": 120,
-    "image": 12,
+    "total": 200,
+    "video": 167,
+    "image": 33,
     "topics": {
+      "ad-product": 12,
+      "micro-drama": 10,
+      "corporate": 8,
+      "poster": 12,
+      "anime": 8,
+      "three-d": 8,
+      "story": 12,
+      "oriental": 4,
+      "documentary": 7,
+      "transition": 6,
+      "dance": 4,
       "selfie-vlog": 44,
-      "story": 8,
       "fashion": 14,
       "other": 19,
-      "transition": 5,
-      "oriental": 2,
       "pov": 18,
-      "documentary": 5,
-      "dance": 3,
       "retro": 14
+    },
+    "categories": {
+      "宣传广告": 18,
+      "剧情影像": 24,
+      "平面作品": 30,
+      "动画动漫": 8,
+      "立体内容": 8,
+      "社媒视频": 130
     }
   }
 }

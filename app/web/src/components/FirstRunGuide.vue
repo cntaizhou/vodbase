@@ -1,6 +1,7 @@
 <template>
   <t-dialog
     :visible="true"
+    attach="body"
     :header="t('guide.title')"
     :width="720"
     :footer="false"
@@ -15,12 +16,11 @@
       <div v-if="step === 1">
         <h3>{{ t("guide.step1") }}</h3>
         <p class="muted">{{ t("guide.step1Hint") }}</p>
-        <div class="row" style="flex-wrap: wrap">
-          <label v-for="item in mainProviders" :key="item.id" class="row" style="margin: 0; width: auto">
-            <input type="radio" name="guide-provider" style="width: auto" :checked="providerId === item.id" @change="providerId = item.id" />
-            <span>{{ item.name }}<span v-if="item.has_key" class="muted"> · {{ t("guide.hasKey") }}</span></span>
-          </label>
-        </div>
+        <t-radio-group v-model="providerId" style="flex-wrap: wrap">
+          <t-radio v-for="item in mainProviders" :key="item.id" :value="item.id">
+            {{ item.name }}<span v-if="item.has_key" class="muted"> · {{ t("guide.hasKey") }}</span>
+          </t-radio>
+        </t-radio-group>
         <label style="margin-top: 10px">{{ t("guide.keyLabel", { name: providerName(providerId) }) }}</label>
         <div class="row">
           <t-input v-model="key" type="password" :placeholder="t('models.keyPh')" style="max-width: 360px" autocomplete="off" />
@@ -34,31 +34,19 @@
         <h3>{{ t("guide.step2") }}</h3>
         <p class="muted">{{ t("guide.step2Hint") }}</p>
         <p v-if="!textModels.length" class="muted">{{ t("guide.noTextModel") }}</p>
-        <div v-for="item in textModels" :key="item.id" class="cue-row">
-          <label class="row" style="margin: 0; width: auto">
-            <input type="radio" name="guide-model" style="width: auto" :checked="modelId === item.id" @change="modelId = item.id" />
-            <span>
-              <strong>{{ item.name }}</strong>
-              <span class="muted"> · {{ providerName(item.provider) }} · {{ item.id }}</span>
-              <span class="muted"> · {{ (item.tiers || []).join(" / ") }}</span>
-            </span>
-          </label>
-        </div>
+        <t-radio-group v-model="modelId" style="display: flex; flex-direction: column; gap: 6px">
+          <t-radio v-for="item in textModels" :key="item.id" :value="item.id">
+            <strong>{{ item.name }}</strong>
+            <span class="muted"> · {{ providerName(item.provider) }} · {{ item.id }}</span>
+            <span class="muted"> · {{ (item.tiers || []).join(" / ") }}</span>
+          </t-radio>
+        </t-radio-group>
         <label style="margin-top: 10px">{{ t("guide.tierLabel") }}</label>
-        <div class="row" style="flex-wrap: wrap">
-          <label class="row" style="margin: 0; width: auto">
-            <input type="radio" name="guide-tier" style="width: auto" :checked="tierChoice === 'preview'" @change="tierChoice = 'preview'" />
-            <span>{{ t("guide.tierPreview") }}</span>
-          </label>
-          <label class="row" style="margin: 0; width: auto">
-            <input type="radio" name="guide-tier" style="width: auto" :checked="tierChoice === 'final'" @change="tierChoice = 'final'" />
-            <span>{{ t("guide.tierFinal") }}</span>
-          </label>
-          <label class="row" style="margin: 0; width: auto">
-            <input type="radio" name="guide-tier" style="width: auto" :checked="tierChoice === 'both'" @change="tierChoice = 'both'" />
-            <span>{{ t("guide.tierBoth") }}</span>
-          </label>
-        </div>
+        <t-radio-group v-model="tierChoice" variant="default-filled" style="flex-wrap: wrap">
+          <t-radio-button value="preview">{{ t("guide.tierPreview") }}</t-radio-button>
+          <t-radio-button value="final">{{ t("guide.tierFinal") }}</t-radio-button>
+          <t-radio-button value="both">{{ t("guide.tierBoth") }}</t-radio-button>
+        </t-radio-group>
         <p class="muted">{{ t("guide.tierHint") }}</p>
         <p v-if="error" class="muted">{{ error }}</p>
         <div class="row" style="margin-top: 10px">

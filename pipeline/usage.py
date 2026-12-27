@@ -4,7 +4,7 @@ from typing import Any
 
 from app.db import connect
 
-from pipeline.cost import _known_unit_yuan, _model_price_text
+from pipeline.cost import _known_unit_yuan, _model_price_text, estimate_charge
 
 
 def _project_names() -> dict[str, str]:
@@ -14,10 +14,16 @@ def _project_names() -> dict[str, str]:
     return {str(row["id"]): str(row["name"] or row["id"]) for row in rows}
 
 
-def _price_for(model: str) -> tuple[float | None, str]:
+def _price_info(model: str, ok_n: int, tokens_in: int = 0, tokens_out: int = 0, seconds: float = 0.0) -> dict[str, Any]:
     price = _model_price_text(model)
-    unit = _known_unit_yuan(price)
-    return unit, price
+    charge, mode = estimate_charge(price, ok_n, tokens_in, tokens_out, seconds)
+    return {
+        "priced": charge is not None,
+        "price_mode": mode,
+        "unit_yuan": _known_unit_yuan(price),
+        "known_yuan": round(charge, 4) if charge is not None else 0.0,
+        "price_note": price or "价格待核对",
+    }
 
 
 def _empty_bucket() -> dict[str, Any]:
@@ -38,16 +44,22 @@ def _add_row(bucket: dict[str, Any], row: Any) -> None:
     failed = calls - ok_n
     elapsed = int(row["elapsed_ms"] or 0)
     model = str(row["model"] or "")
-    unit, _ = _price_for(model)
+    info = _price_info(
+        model,
+        ok_n,
+        int(row["tokens_in"] or 0),
+        int(row["tokens_out"] or 0),
+        float(row["seconds"] or 0),
+    )
     bucket["calls"] += calls
     bucket["ok"] += ok_n
     bucket["failed"] += failed
     bucket["elapsed_ms"] += elapsed
-    if unit is None:
+    if not info["priced"]:
         bucket["unknown_calls"] += calls
     else:
         bucket["priced_calls"] += ok_n
-        bucket["known_yuan"] = round(bucket["known_yuan"] + unit * ok_n, 4)
+        bucket["known_yuan"] = round(bucket["known_yuan"] + float(info["known_yuan"] or 0), 4)
 
 
 def _round(bucket: dict[str, Any]) -> dict[str, Any]:
@@ -58,7 +70,7 @@ def _round(bucket: dict[str, Any]) -> dict[str, Any]:
 
 
 def usage_summary(project_id: str | None = None) -> dict[str, Any]:
-    """本机用量与费用估算（按项目汇总）。价格待核对或按量计价的模型只记次数，不编造金额。"""
+    """本机用量与费用估算（按项目汇总）。价格待核对或无法按记录折算的模型只记调用次数，不编造金额。"""
     names = _project_names()
     conn = connect()
     where = ""
@@ -69,7 +81,9 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
     project_rows = conn.execute(
         f"""
         SELECT project_id, model, COUNT(*) AS n, COALESCE(SUM(ok), 0) AS ok_n,
-               COALESCE(SUM(elapsed_ms), 0) AS elapsed_ms, MAX(created_at) AS last_at
+               COALESCE(SUM(elapsed_ms), 0) AS elapsed_ms, MAX(created_at) AS last_at,
+               COALESCE(SUM(tokens_in), 0) AS tokens_in, COALESCE(SUM(tokens_out), 0) AS tokens_out,
+               COALESCE(SUM(seconds), 0) AS seconds
         FROM usage_log {where}
         GROUP BY project_id, model
         ORDER BY project_id
@@ -79,7 +93,9 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
     detail_rows = conn.execute(
         f"""
         SELECT provider, model, capability, tier, COUNT(*) AS n, COALESCE(SUM(ok), 0) AS ok_n,
-               COALESCE(SUM(elapsed_ms), 0) AS elapsed_ms
+               COALESCE(SUM(elapsed_ms), 0) AS elapsed_ms,
+               COALESCE(SUM(tokens_in), 0) AS tokens_in, COALESCE(SUM(tokens_out), 0) AS tokens_out,
+               COALESCE(SUM(seconds), 0) AS seconds
         FROM usage_log {where}
         GROUP BY provider, model, capability, tier
         ORDER BY n DESC
@@ -112,7 +128,13 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
         )
         _add_row(bucket, row)
         bucket["last_at"] = max(str(bucket.get("last_at") or ""), str(row["last_at"] or ""))
-        unit, price = _price_for(str(row["model"] or ""))
+        info = _price_info(
+            str(row["model"] or ""),
+            int(row["ok_n"] or 0),
+            int(row["tokens_in"] or 0),
+            int(row["tokens_out"] or 0),
+            float(row["seconds"] or 0),
+        )
         bucket["models"].append(
             {
                 "model": str(row["model"] or ""),
@@ -120,10 +142,7 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
                 "ok": int(row["ok_n"] or 0),
                 "failed": int(row["n"] or 0) - int(row["ok_n"] or 0),
                 "elapsed_ms": int(row["elapsed_ms"] or 0),
-                "priced": unit is not None,
-                "unit_yuan": unit,
-                "price_note": price or "价格待核对",
-                "known_yuan": round(unit * int(row["ok_n"] or 0), 4) if unit is not None else 0.0,
+                **info,
             }
         )
 
@@ -141,7 +160,13 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
 
     models: list[dict[str, Any]] = []
     for row in detail_rows:
-        unit, price = _price_for(str(row["model"] or ""))
+        info = _price_info(
+            str(row["model"] or ""),
+            int(row["ok_n"] or 0),
+            int(row["tokens_in"] or 0),
+            int(row["tokens_out"] or 0),
+            float(row["seconds"] or 0),
+        )
         n = int(row["n"] or 0)
         ok_n = int(row["ok_n"] or 0)
         models.append(
@@ -154,10 +179,7 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
                 "ok": ok_n,
                 "failed": n - ok_n,
                 "elapsed_ms": int(row["elapsed_ms"] or 0),
-                "priced": unit is not None,
-                "unit_yuan": unit,
-                "price_note": price or "价格待核对",
-                "known_yuan": round(unit * ok_n, 4) if unit is not None else 0.0,
+                **info,
             }
         )
 
@@ -170,7 +192,7 @@ def usage_summary(project_id: str | None = None) -> dict[str, Any]:
     summary = _round(total)
     return {
         "estimate": True,
-        "note": "这是本机用量汇总和费用估算，不是账单。价格待核对或按量计费的模型只记调用次数，不写金额。",
+        "note": "这是本机用量汇总和费用估算，不是账单。价格待核对或无法按记录折算的模型只记调用次数，不写金额。",
         "project_id": project_id or "",
         "totals": summary,
         "projects": projects,

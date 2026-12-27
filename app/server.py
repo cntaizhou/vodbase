@@ -21,7 +21,7 @@ from app.disk import cleanup_temp, disk_status, guard_3d_generation
 from app.envcheck import check_env
 from app.errors import user_message
 from app.paths import FONTS, OUTPUTS, PROJECTS, ROOT, RUNTIME, WEB_DIST, ensure_dirs
-from app.runtime_ctx import bind_call, current_account, reset_call
+from app.runtime_ctx import bind_call, bind_project, current_account, reset_call, reset_project
 from app.toolpath import ensure_tool_path
 from models.client import check_unicom_text, check_unicom_video, list_unicom_models
 from models.store import load_settings, public_config, save_local, load_local, save_settings, write_example
@@ -161,9 +161,15 @@ async def auth_middleware(request: Request, call_next):
                     if target and not auth.is_assigned_reviewer(account, target):
                         return JSONResponse({"detail": "这部作品没有指定给当前审阅人。"}, status_code=403)
     tokens = bind_call(account["id"], "审阅" if account.get("role") == "reviewer" else "网页")
+    project_token = None
+    parts_path = path.strip("/").split("/")
+    if len(parts_path) >= 3 and parts_path[0] == "api" and parts_path[1] == "projects":
+        project_token = bind_project(parts_path[2])
     try:
         return await call_next(request)
     finally:
+        if project_token is not None:
+            reset_project(project_token)
         reset_call(tokens)
 
 
@@ -194,6 +200,7 @@ class ProjectIn(BaseModel):
     novel_name: str = ""
     chapters: list[dict[str, Any]] | None = None
     novel_chapter_index: int = 0
+    model_overrides: dict[str, Any] | None = None
 
 
 class IntakeIn(BaseModel):
@@ -274,6 +281,8 @@ class SettingsIn(BaseModel):
     language: str | None = None
     watermark_text: str | None = None
     cost_limit: float | None = None
+    cost_action: str | None = None
+    cost_warn_ratio: float | None = None
     output_dir: str | None = None
     default_aspect: str | None = None
     default_platforms: list[str] | None = None
@@ -291,6 +300,19 @@ class BackupIn(BaseModel):
 class CodeAnimAttachIn(BaseModel):
     engine: str = ""
     enabled: bool = True
+
+
+class StageModelsIn(BaseModel):
+    stage_models: dict[str, Any] = {}
+
+
+class ModelOverridesIn(BaseModel):
+    overrides: dict[str, Any] = {}
+    save_as_default: bool = False
+
+
+class OneClickIn(BaseModel):
+    model_overrides: dict[str, Any] | None = None
 
 
 class PostizConfigIn(BaseModel):
@@ -481,6 +503,7 @@ class FlowIn(BaseModel):
     enabled: list[str] = []
     disabled: list[str] = []
     options: dict[str, Any] | None = None
+    model_overrides: dict[str, Any] | None = None
 
 
 class StationIn(BaseModel):
@@ -526,6 +549,7 @@ class ChatAttach(BaseModel):
     name: str = ""
     text: str = ""
     image: str = ""
+    file_data: str = ""
 
 
 class ChatIn(BaseModel):
@@ -868,6 +892,69 @@ def models(request: Request) -> dict[str, Any]:
     return public_config()
 
 
+@app.get("/api/model-defaults")
+def model_defaults_get(request: Request, project_id: str = "") -> dict[str, Any]:
+    from app.db import get_project
+    from models.store import stage_model_matrix
+
+    account = _request_account(request) or {}
+    pid = project_id.strip()
+    is_admin = account.get("role") == "admin"
+    if pid and not is_admin:
+        row = get_project(pid)
+        if not row or str(row.get("account") or "local") != str(account.get("id") or current_account()):
+            raise HTTPException(404, "作品不存在")
+    data = stage_model_matrix(pid)
+    if not is_admin:
+        # 普通用户只用于一键生成选模型，不下发原价等模型管理字段
+        for stage in data.get("stages") or []:
+            for opt in stage.get("options") or []:
+                opt.pop("price", None)
+            for tier in ("preview", "final"):
+                eff = (stage.get("effective") or {}).get(tier)
+                if isinstance(eff, dict):
+                    eff.pop("price", None)
+    return data
+
+
+@app.post("/api/model-defaults")
+def model_defaults_save(body: StageModelsIn, request: Request) -> dict[str, Any]:
+    _require_admin(request)
+    from models.store import save_stage_models
+
+    try:
+        return save_stage_models(body.stage_models)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/projects/{pid}/model-overrides")
+def project_model_overrides_get(pid: str) -> dict[str, Any]:
+    from models.store import project_model_overrides
+
+    try:
+        proj.project_view(pid)
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    return {"overrides": project_model_overrides(pid)}
+
+
+@app.post("/api/projects/{pid}/model-overrides")
+def project_model_overrides_save(pid: str, body: ModelOverridesIn) -> dict[str, Any]:
+    try:
+        from models.store import project_model_overrides as _project_overrides
+        from models.store import stage_model_matrix
+
+        ws.save_model_overrides(pid, body.overrides, save_as_default=body.save_as_default)
+        return {"ok": True, "overrides": _project_overrides(pid), "matrix": stage_model_matrix(pid)}
+    except KeyError as exc:
+        raise HTTPException(404, user_message(exc, "作品不存在")) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(400, user_message(exc, "本次模型没有保存。")) from exc
+
+
 @app.post("/api/models/key")
 def save_key(body: KeyIn, request: Request) -> dict[str, Any]:
     _require_admin(request)
@@ -1125,6 +1212,23 @@ def update_settings(body: SettingsIn) -> dict[str, Any]:
         if days < 0 or days > 3650:
             raise HTTPException(400, "回收站保留天数要在 0 到 3650 之间。")
         data["trash_retention_days"] = days
+    if "cost_action" in data:
+        action = str(data.get("cost_action") or "block").strip().lower()
+        if action not in {"block", "warn"}:
+            raise HTTPException(400, "费用上限动作只能是 block（停下）或 warn（仅提醒）。")
+        data["cost_action"] = action
+    if "cost_warn_ratio" in data:
+        raw_ratio = data.get("cost_warn_ratio")
+        if raw_ratio in (None, ""):
+            data["cost_warn_ratio"] = 0
+        else:
+            try:
+                ratio = float(raw_ratio)
+            except (TypeError, ValueError):
+                raise HTTPException(400, "费用预警比例要填 0 到 100 的数字。")
+            if ratio < 0 or ratio > 100:
+                raise HTTPException(400, "费用预警比例要在 0 到 100 之间（0 表示关闭）。")
+            data["cost_warn_ratio"] = ratio
     if "listen_host" in data:
         host_value = str(data.get("listen_host") or "127.0.0.1").strip()
         if host_value not in {"127.0.0.1", "0.0.0.0"}:
@@ -1646,6 +1750,13 @@ def system_status() -> dict[str, Any]:
     }
 
 
+@app.get("/api/tts/status")
+def tts_status(project_id: str = "") -> dict[str, Any]:
+    from pipeline import tts as tts_lib
+
+    return tts_lib.status(project_id.strip())
+
+
 @app.get("/api/usage")
 def usage_view(project_id: str = "") -> dict[str, Any]:
     from pipeline.usage import usage_summary
@@ -1688,9 +1799,9 @@ def project_save_combo(pid: str, body: ComboIn) -> dict[str, Any]:
 
 
 @app.post("/api/projects/{pid}/one-click")
-def project_one_click(pid: str) -> dict[str, Any]:
+def project_one_click(pid: str, body: OneClickIn | None = None) -> dict[str, Any]:
     try:
-        return ws.start_oneclick(pid)
+        return ws.start_oneclick(pid, body.model_overrides if body else None)
     except KeyError as exc:
         raise HTTPException(404, user_message(exc, "作品不存在")) from exc
     except Exception as exc:  # noqa: BLE001

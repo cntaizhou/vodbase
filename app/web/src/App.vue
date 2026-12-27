@@ -1,4 +1,5 @@
 <template>
+  <t-config-provider :global-config="tdConfig">
   <div class="app-shell">
     <header class="topbar-shell" v-if="!onLogin">
       <div class="topbar-inner">
@@ -12,11 +13,7 @@
         <nav class="top-nav">
           <router-link to="/" active-class="" exact-active-class="active">{{ t("nav.workbench") }}</router-link>
           <router-link to="/assets-library" active-class="active">{{ t("nav.assets") }}</router-link>
-          <router-link to="/usage" active-class="active">{{ t("nav.usage") }}</router-link>
-          <router-link to="/ops" active-class="active">{{ t("nav.ops") }}</router-link>
           <router-link to="/templates" active-class="active">{{ t("nav.templates") }}</router-link>
-          <router-link v-if="isAdmin" to="/models" active-class="active">{{ t("nav.models") }}</router-link>
-          <router-link v-if="isAdmin" to="/settings#postiz">{{ t("nav.publish") }}</router-link>
           <router-link to="/settings" active-class="active">{{ t("nav.settings") }}</router-link>
         </nav>
         <div class="top-actions">
@@ -27,29 +24,6 @@
           <t-button variant="outline" @click="toggleLang">{{ isEnglish() ? t("lang.zh") : t("lang.en") }}</t-button>
           <t-button v-if="me" variant="outline" @click="logout">{{ t("auth.logout") }}</t-button>
         </div>
-      </div>
-      <div class="status-bar">
-        <t-tag v-if="status" variant="light" theme="default" class="status-pill" :title="status.local_url || ''">
-          {{ t("top.local", { url: status.local_url || "127.0.0.1" }) }}
-        </t-tag>
-        <t-tag v-if="status" variant="light" :theme="status.env?.ready ? 'success' : 'warning'" class="status-pill">
-          {{ status.env?.ready ? t("top.envReady") : t("top.envWait") }}
-        </t-tag>
-        <t-tag v-if="status" variant="light" :theme="status.gpu_in_use === true ? 'success' : 'default'" class="status-pill" :title="status.gpu_detail || ''">
-          {{ gpuText }}
-        </t-tag>
-        <t-tag v-if="status" variant="light" theme="default" class="status-pill">
-          {{ t("top.disk") }} <NumberFlow :value="status.disk?.free_mb ?? 0" :format="{ maximumFractionDigits: 0 }" /> MB
-        </t-tag>
-        <t-tag v-for="url in status?.lan_urls || []" :key="url" variant="light" theme="default" class="status-pill" :title="url">
-          {{ t("top.lan") }} {{ url }}
-        </t-tag>
-        <t-tag v-if="status" variant="light" theme="default" class="status-pill">
-          {{ t("top.costLimit") }} {{ status.cost_limit === null || status.cost_limit === undefined ? t("top.costUnset") : status.cost_limit + " " + t("top.yuan") }}
-        </t-tag>
-        <t-tag v-if="status" variant="light" :theme="(status.usable_models || 0) > 0 ? 'success' : 'warning'" class="status-pill">
-          {{ (status.usable_models || 0) > 0 ? t("top.models", { n: status.usable_models || 0 }) : t("top.noModels") }}
-        </t-tag>
       </div>
     </header>
     <div v-if="panelOpen" class="notify-panel card">
@@ -76,29 +50,21 @@
     </div>
     <router-view />
   </div>
+  </t-config-provider>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import NumberFlow from "@number-flow/vue";
+import type { GlobalConfigProvider } from "tdesign-vue-next";
+import zhConfig from "tdesign-vue-next/es/locale/zh_CN";
+import enConfig from "tdesign-vue-next/es/locale/en_US";
 import { api } from "./api/client";
 import { isEnglish, setLanguage, t } from "./i18n";
 import { toastError, toastOk } from "./ui";
 
-type Status = {
-  env?: { ready?: boolean; gpu?: string; gpu_detail?: string };
-  disk?: { free_mb?: number };
-  cost_limit?: number | null;
-  local_url?: string;
-  lan_urls?: string[];
-  listen_host?: string;
-  public_note?: string;
-  gpu_in_use?: boolean | null;
-  gpu_detail?: string;
-  usable_models?: number;
-  usable_text_models?: number;
-};
+const tdConfig = computed(() => (isEnglish() ? enConfig : zhConfig) as unknown as GlobalConfigProvider);
+
 type NotificationItem = {
   id: number;
   kind: string;
@@ -122,28 +88,11 @@ const meTitle = computed(() => {
   if (!item) return "";
   return [item.display_name && item.display_name !== item.username ? item.display_name : "", item.email || ""].filter(Boolean).join(" · ") || item.username;
 });
-const status = ref<Status | null>(null);
 const notifications = ref<NotificationItem[]>([]);
 const unread = ref(0);
 const panelOpen = ref(false);
 const seen = ref<number>(0);
-const gpuText = computed(() => {
-  if (!status.value) return "";
-  if (status.value.gpu_in_use === true) return t("top.gpuBusy");
-  if (status.value.gpu_in_use === false) return t("top.gpuIdle");
-  return t("top.gpuNone");
-});
-const gpuPillClass = computed(() => (status.value?.gpu_in_use === true ? "ok" : ""));
-let timer: number | undefined;
 let notifyTimer: number | undefined;
-
-async function loadStatus() {
-  try {
-    status.value = await api<Status>("/api/status");
-  } catch {
-    /* 状态摘要失败不挡住页面 */
-  }
-}
 
 async function loadNotifications(announce = false) {
   try {
@@ -207,16 +156,12 @@ onMounted(async () => {
     /* 设置读取失败不挡页面 */
   }
   setLanguage(data.language || "zh-CN");
-  await Promise.all([loadStatus(), loadNotifications(false)]);
-  timer = window.setInterval(() => {
-    void loadStatus();
-  }, 15000);
+  await loadNotifications(false);
   notifyTimer = window.setInterval(() => {
     void loadNotifications(true);
   }, 5000);
 });
 onUnmounted(() => {
-  if (timer) window.clearInterval(timer);
   if (notifyTimer) window.clearInterval(notifyTimer);
 });
 </script>

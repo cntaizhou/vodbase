@@ -56,6 +56,8 @@ def needs_character_assets(kind: str, payload: dict[str, Any]) -> bool:
         return str(payload.get("subtype") or "3D 角色") == "3D 角色"
     if kind in {"drama", "animation", "anime"}:
         return True
+    if kind in {"graphic", "promo", "social"}:
+        return False
     text = " ".join(
         str(payload.get(key) or "")
         for key in ("script", "plan", "idea", "style")
@@ -293,7 +295,7 @@ def _look_extra(payload: dict[str, Any]) -> str:
 
 def _generate_look(pid: str, payload: dict[str, Any], kind: str, dest: Path) -> dict[str, Any]:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    model = image_model(True)
+    model = image_model(True, project_id=pid)
     aspect = str(payload.get("aspect") or ("9:16" if kind in {"drama", "social"} else "16:9"))
     # 接口要求画面面积至少 921600。竖屏用 720x1280，横屏用 1280x720，都属于 720p。
     size = "720x1280" if str(aspect).replace("：", ":") in {"9:16", "9/16", "3:4"} else "1280x720"

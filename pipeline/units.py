@@ -244,7 +244,14 @@ def after_script_confirmed(pid: str) -> dict[str, Any]:
     if mode == "compose" and all_confirmed and not payload.get("whole_composed"):
         return _compose_all(row, payload, units)
     row["payload"] = payload
-    proj._persist(row, payload, row.get("step") or "script", row.get("status") or "已确认剧本")
+    from pipeline import flows
+
+    proj._persist(
+        row,
+        payload,
+        row.get("step") or "script",
+        row.get("status") or flows.confirmed_status(str(row.get("kind") or "promo"), str(row.get("subtype") or "")),
+    )
     return row
 
 
@@ -257,7 +264,14 @@ def _compose_all(row: dict[str, Any], payload: dict[str, Any], units: list[dict[
         payload["whole_source"] = f"这一段已确认，可以直接写分镜、看成片；成片确认后才能导出。"
         (proj._dir(pid) / "整片.md").write_text(str(payload.get("script") or ""), encoding="utf-8")
         row["payload"] = payload
-        proj._persist(row, payload, "storyboard", "已确认剧本")
+        from pipeline import flows
+
+        proj._persist(
+            row,
+            payload,
+            "storyboard",
+            flows.confirmed_status(str(row.get("kind") or "promo"), str(row.get("subtype") or "")),
+        )
         return row
     parts = []
     for item in units:

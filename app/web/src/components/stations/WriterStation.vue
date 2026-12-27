@@ -30,7 +30,7 @@
       <div class="row" style="margin-top: 8px">
         <label class="row" style="margin: 0; width: auto">
           <span class="muted">{{ t("writer.unitCount", { type: units.unit_type || t("writer.unitDefault") }) }}</span>
-          <input v-model.number="unitCount" type="number" min="1" max="60" style="width: 80px" />
+          <t-input-number v-model="unitCount" min="1" max="60" theme="normal" style="width: 110px" />
         </label>
         <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.updateUnitCount(unitCount)">{{ t("writer.saveCount") }}</t-button>
         <t-button theme="default" variant="outline" type="button" :disabled="ws.busy.value" @click="ws.planUnitRoutes()">{{ t("writer.planRoutes") }}</t-button>
@@ -44,17 +44,9 @@
       </div>
     </section>
     <section class="card">
-      <div class="row" style="margin-bottom: 10px">
-        <button
-          v-for="item in tabs"
-          :key="item.id"
-          type="button"
-          :class="item.id === tab ? '' : 'secondary'"
-          @click="tab = item.id"
-        >
-          {{ item.name }}
-        </button>
-      </div>
+      <t-radio-group v-model="tab" variant="default-filled" style="margin-bottom: 10px">
+        <t-radio-button v-for="item in tabs" :key="item.id" :value="item.id">{{ item.name }}</t-radio-button>
+      </t-radio-group>
 
       <div v-if="tab === 'idea'">
         <h2>{{ t("writer.ideaTitle") }}</h2>
@@ -66,15 +58,16 @@
         <div v-if="(ws.payload.value.novel_chapters || []).length" style="margin-top: 10px">
           <h3>{{ t("writer.chapters") }}</h3>
           <div class="row">
-            <button
+            <t-button
               v-for="item in ws.payload.value.novel_chapters"
               :key="'wc-' + item.index"
-              type="button"
-              :class="item.index === ws.payload.value.novel_chapter_index ? '' : 'secondary'"
+              size="small"
+              :theme="item.index === ws.payload.value.novel_chapter_index ? 'primary' : 'default'"
+              :variant="item.index === ws.payload.value.novel_chapter_index ? 'base' : 'outline'"
               @click="ws.loadChapter(item.index)"
             >
               {{ item.title }} ({{ t("writer.chars", { n: item.chars }) }})
-            </button>
+            </t-button>
           </div>
         </div>
         <div style="margin-top: 12px">
@@ -113,10 +106,25 @@
         <p class="muted">{{ t("writer.structureHint") }}</p>
         <pre class="plain">{{ ws.payload.value.plan || "还没有写出结构。可以回到主工作台用陈景天或一键生成先写策划。" }}</pre>
         <h3>{{ t("writer.skills") }}</h3>
-        <div class="row">
-          <label v-for="item in skills" :key="item.id" class="row" style="margin: 0; width: auto" :title="item.can">
-            <input type="checkbox" style="width: auto" :checked="pickedSkills.includes(item.id)" @change="toggleSkill(item.id)" />
-            <span>{{ item.name }}</span>
+        <p class="muted" style="font-size: 12px; margin-top: 0">{{ t("writer.skillsHint") }}</p>
+        <p v-if="!skills.length" class="muted">{{ t("writer.skillsEmpty") }}</p>
+        <div v-else class="skill-pick-grid">
+          <label
+            v-for="item in skills"
+            :key="item.id"
+            class="skill-pick"
+            :class="{ picked: pickedSkills.includes(item.id) }"
+            :title="item.id"
+          >
+            <t-checkbox :checked="pickedSkills.includes(item.id)" @change="toggleSkill(item.id)" />
+            <span class="skill-pick-main">
+              <span class="skill-pick-title">
+                <strong>{{ item.name }}</strong>
+                <code>{{ item.short_id || item.id }}</code>
+                <span v-if="item.group" class="muted skill-pick-group">{{ item.group }}</span>
+              </span>
+              <span class="muted skill-pick-desc">{{ item.can }}</span>
+            </span>
           </label>
         </div>
         <label>{{ t("writer.templates") }}</label>
@@ -128,7 +136,7 @@
       </div>
 
       <div v-else-if="tab === 'script'">
-        <h2>{{ t("writer.scriptTitle") }}</h2>
+        <h2>{{ scriptHeading }}</h2>
         <t-button theme="default" variant="outline" @click="ws.saveAsTemplate" :disabled="ws.busy.value">{{ t("project.saveTemplate") }}</t-button>
         <p v-if="!ws.payload.value.script_confirmed && ws.payload.value.script" class="muted">{{ ws.scriptConfirmHint.value }}</p>
         <p v-if="ws.payload.value.input_mode === 'script'" class="muted">{{ t("writer.importedHint") }}</p>
@@ -146,7 +154,7 @@
         <div class="row" style="margin-top: 10px">
           <t-button theme="default" variant="outline" @click="ws.saveScript">{{ t("writer.saveScript") }}</t-button>
           <t-button theme="default" variant="outline" @click="ws.revert">{{ t("writer.revert") }}</t-button>
-          <button class="confirm-pop" @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">{{ t("writer.confirmScript") }}</button>
+          <t-button theme="primary" variant="base" class="confirm-pop" @click="ws.confirmScript" :disabled="ws.payload.value.script_confirmed || !ws.script.value.trim() || ws.busy.value">{{ confirmScriptLabel }}</t-button>
         </div>
       </div>
 
@@ -232,21 +240,34 @@ const placementSummary = computed(() => {
     "植入不破坏人物动机和情节；确认稿正文和植入清单一起确认，改动含品牌的对白或动作后要重新确认。",
   ];
 });
-const tabs = [
-  { id: "idea", name: "想法 / 小说" },
-  { id: "structure", name: "结构" },
-  { id: "script", name: "剧本" },
-  { id: "visual", name: "视觉设定" },
-];
+const tabs = computed(() => {
+  const kind = ws.kind.value;
+  const scriptTitle = kind === "graphic" ? `${ws.scriptWord.value}` : kind === "three" ? "资产说明" : "剧本";
+  return [
+    { id: "idea", name: "想法 / 小说" },
+    { id: "structure", name: "结构" },
+    { id: "script", name: scriptTitle },
+    { id: "visual", name: "视觉设定" },
+  ];
+});
+const confirmScriptLabel = computed(() => {
+  if (ws.kind.value === "graphic" || ws.kind.value === "three") return `确认${ws.scriptWord.value}`;
+  return t("writer.confirmScript");
+});
+const scriptHeading = computed(() => {
+  if (ws.kind.value === "graphic") return ws.scriptWord.value;
+  if (ws.kind.value === "three") return "资产说明";
+  return t("writer.scriptTitle");
+});
 const tab = ref("script");
-const skills = ref<{ id: string; name: string; can: string }[]>([]);
+const skills = ref<{ id: string; name: string; can: string; group?: string; short_id?: string }[]>([]);
 const pickedSkills = ref<string[]>([]);
 const templatesText = ref("");
 const saving = ref(false);
 const skillNote = ref("");
 
 async function loadSkills() {
-  const data = await api<{ writer_skills: { id: string; name: string; can: string }[] }>("/api/workspace/capabilities");
+  const data = await api<{ writer_skills: { id: string; name: string; can: string; group?: string; short_id?: string }[] }>("/api/workspace/capabilities");
   skills.value = data.writer_skills || [];
   const options = (ws.workspace.value?.combo.options || {}) as Record<string, any>;
   pickedSkills.value = [...(options.writer_skills || [])];

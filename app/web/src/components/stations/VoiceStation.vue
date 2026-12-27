@@ -59,9 +59,9 @@
       <div v-if="ws.cueDraft.value.length" class="cue-list">
         <div v-for="(cue, index) in ws.cueDraft.value" :key="index" class="cue-row">
           <label>{{ t("voice.cueStart", { n: index + 1 }) }}</label>
-          <input v-model.number="cue.start" type="number" step="any" min="0" @input="ws.cueDirty.value = true" />
+          <t-input-number v-model="cue.start" step="0.1" min="0" theme="normal" @change="ws.cueDirty.value = true" />
           <label>{{ t("voice.cueEnd") }}</label>
-          <input v-model.number="cue.end" type="number" step="any" min="0" @input="ws.cueDirty.value = true" />
+          <t-input-number v-model="cue.end" step="0.1" min="0" theme="normal" @change="ws.cueDirty.value = true" />
           <label>{{ t("voice.cueText") }}</label>
           <t-textarea v-model="cue.text" :autosize="{ minRows: 2 }" @input="ws.cueDirty.value = true" />
         </div>
@@ -77,12 +77,9 @@
     <section class="card">
       <h2>{{ t("voice.multiTitle") }}</h2>
       <p class="muted">{{ t("voice.multiHint") }}</p>
-      <div class="row" style="margin-bottom: 8px">
-        <label v-for="(name, code) in languages" :key="code" class="row" style="margin: 0; width: auto">
-          <input type="checkbox" style="width: auto" :checked="picked.includes(String(code))" @change="toggle(String(code))" />
-          <span>{{ name }}（{{ code }}）</span>
-        </label>
-      </div>
+      <t-checkbox-group v-model="picked" style="margin-bottom: 8px">
+        <t-checkbox v-for="(name, code) in languages" :key="code" :value="String(code)">{{ name }}（{{ code }}）</t-checkbox>
+      </t-checkbox-group>
       <div class="row">
         <t-button theme="primary" variant="base" type="button" :disabled="translating || !picked.length || !ws.payload.value.subtitles_ready" @click="translate">
           {{ translating ? t("voice.translating") : t("voice.translate") }}
@@ -118,8 +115,7 @@
       <p class="muted">{{ t("voice.dubVersionHint") }}</p>
       <p class="muted">{{ t("voice.foreignLockHint") }}</p>
       <div v-for="item in savedLangs" :key="'dub-' + item.code" class="cue-row">
-        <label class="row" style="margin: 0; width: auto">
-          <input type="checkbox" style="width: auto" :checked="dubPicked.includes(item.code)" @change="toggleDub(item.code)" />
+        <t-checkbox :checked="dubPicked.includes(item.code)" @change="toggleDub(item.code)">
           <span>
             <strong>{{ item.name }}（{{ item.code }}）</strong>
             <span class="muted">
@@ -127,7 +123,7 @@
               <span v-if="voicePreviewFor(item.code)?.voice"> · {{ t("voice.previewVoiceName", { name: voicePreviewFor(item.code)?.voice }) }}</span>
             </span>
           </span>
-        </label>
+        </t-checkbox>
         <div class="row" style="margin-top: 6px">
           <audio v-if="previewUrlFor(item.code)" :src="previewUrlFor(item.code)" controls style="max-width: 260px" />
           <span v-if="voicePreviewFor(item.code)?.text" class="muted">{{ t("voice.previewSentence", { text: voicePreviewFor(item.code)?.text }) }}</span>

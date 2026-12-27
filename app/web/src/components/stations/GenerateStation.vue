@@ -46,36 +46,23 @@
       <p v-if="!ws.payload.value.preview_confirmed" class="muted" style="font-size: 12px">{{ t("gen.videoNeedPreview") }}</p>
       <p v-if="videoNote" class="muted">{{ videoNote }}</p>
       <div class="table-wrap" style="margin-top: 8px">
-        <table>
-          <thead>
-            <tr>
-              <th>{{ t("gen.shotCol") }}</th>
-              <th>{{ t("gen.statusCol") }}</th>
-              <th>{{ t("gen.routeCol") }}</th>
-              <th>{{ t("gen.engineCol") }}</th>
-              <th>{{ t("models.actions") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="shot in ws.payload.value.storyboard || []" :key="'v-' + shot.id">
-              <td>
-                <strong>{{ shot.id }}</strong>
-                <div class="muted">{{ shot.visual }}</div>
-              </td>
-              <td>{{ shotState(shot.id).status || "—" }}</td>
-              <td>{{ shot.route || shotState(shot.id).route || "—" }}</td>
-              <td>{{ shotState(shot.id).engine || "—" }}</td>
-              <td>
-                <div class="row" style="gap: 6px; flex-wrap: nowrap">
-                  <t-button size="small" variant="outline" :loading="cineBusy === shot.id" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runCinetic(shot.id)">{{ t("gen.cineticBtn") }}</t-button>
-                  <t-button size="small" variant="outline" :loading="lemoBusy === shot.id" :disabled="!!videoBusy || !!cineBusy || !!lemoBusy || ws.busy.value" @click="runLemo(shot.id)">{{ t("gen.lemoBtn") }}</t-button>
-                  <t-button size="small" variant="outline" :loading="videoBusy === shot.id + ':preview'" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runVideo(shot.id, 'preview')">{{ t("gen.videoPreview") }}</t-button>
-                  <t-button size="small" theme="primary" :loading="videoBusy === shot.id + ':final'" :disabled="!!videoBusy || ws.busy.value || !ws.payload.value.preview_confirmed" @click="runVideo(shot.id, 'final')">{{ t("gen.videoFinal") }}</t-button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <t-table :row-key="'id'" :data="shotRows" :columns="shotColumns" size="small" table-layout="auto">
+          <template #shot="{ row }">
+            <strong>{{ row.id }}</strong>
+            <div class="muted">{{ row.visual }}</div>
+          </template>
+          <template #status="{ row }">{{ shotState(row.id).status || "—" }}</template>
+          <template #route="{ row }">{{ row.route || shotState(row.id).route || "—" }}</template>
+          <template #engine="{ row }">{{ shotState(row.id).engine || "—" }}</template>
+          <template #actions="{ row }">
+            <div class="row" style="gap: 6px; flex-wrap: nowrap">
+              <t-button size="small" variant="outline" :loading="cineBusy === row.id" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runCinetic(row.id)">{{ t("gen.cineticBtn") }}</t-button>
+              <t-button size="small" variant="outline" :loading="lemoBusy === row.id" :disabled="!!videoBusy || !!cineBusy || !!lemoBusy || ws.busy.value" @click="runLemo(row.id)">{{ t("gen.lemoBtn") }}</t-button>
+              <t-button size="small" variant="outline" :loading="videoBusy === row.id + ':preview'" :disabled="!!videoBusy || !!cineBusy || ws.busy.value" @click="runVideo(row.id, 'preview')">{{ t("gen.videoPreview") }}</t-button>
+              <t-button size="small" theme="primary" :loading="videoBusy === row.id + ':final'" :disabled="!!videoBusy || ws.busy.value || !ws.payload.value.preview_confirmed" @click="runVideo(row.id, 'final')">{{ t("gen.videoFinal") }}</t-button>
+            </div>
+          </template>
+        </t-table>
       </div>
     </section>
     <ArtStyleLibrary v-if="styleKinds.includes(String(ws.project.value?.kind || ''))" />
@@ -83,7 +70,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import type { PrimaryTableCol } from "tdesign-vue-next";
 import { api } from "../../api/client";
 import { t } from "../../i18n";
 import { useWorkspace } from "../../workspace/context";
@@ -91,6 +79,14 @@ import ArtStyleLibrary from "./ArtStyleLibrary.vue";
 
 const ws = useWorkspace();
 const styleKinds = ["anime", "graphic", "promo", "social"];
+const shotRows = computed(() => (ws.payload.value.storyboard || []) as Record<string, any>[]);
+const shotColumns: PrimaryTableCol[] = [
+  { colKey: "shot", title: () => t("gen.shotCol") },
+  { colKey: "status", title: () => t("gen.statusCol") },
+  { colKey: "route", title: () => t("gen.routeCol") },
+  { colKey: "engine", title: () => t("gen.engineCol") },
+  { colKey: "actions", title: () => t("models.actions") },
+];
 const videoBusy = ref("");
 const cineBusy = ref("");
 const lemoBusy = ref("");

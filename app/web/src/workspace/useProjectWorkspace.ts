@@ -23,7 +23,7 @@ type NoteItem = { time?: number; text: string; shot_id?: string; applied?: boole
 export type WorkspaceView = {
   project: Project;
   station: { id: string; name: string; next: string };
-  stations: { id: string; code: string; name: string; next: string }[];
+  stations: { id: string; code: string; name: string; next: string; group?: string }[];
   steps: { id: string; name: string; station: string; status: string }[];
   handoff: { files: { name: string; writer: string; exists: boolean }[] };
   assets: { id: string; kind: string; name: string; url: string; station: string }[];
@@ -40,7 +40,9 @@ export type WorkspaceView = {
     flow_id?: string;
     flow_name?: string;
   };
-  flows: { id: string; name: string; enabled: string[] }[];
+  flows: { id: string; name: string; enabled: string[]; model_overrides?: Record<string, { preview: string; final: string }> }[];
+  model_overrides?: Record<string, { preview: string; final: string }>;
+  cost_warning?: string;
   capabilities: { items: { id: string; name: string; can: string; status: string; limits?: string }[] };
   reserved: { id: string; name: string; status: string; note: string }[];
   previs?: {
@@ -126,10 +128,21 @@ export function createProjectWorkspace(projectId: Ref<string>) {
   const payload = computed(() => (project.value?.payload || {}) as Record<string, any>);
   const files = computed(() => project.value?.files || {});
   const jianyingStatus = computed(() => project.value?.jianying_status || {});
+  const kind = computed(() => String(project.value?.kind || "promo"));
+  const subtype = computed(() => String(payload.value.subtype || ""));
+  const isGraphic = computed(() => kind.value === "graphic");
+  const isThree = computed(() => kind.value === "three");
+  const scriptWord = computed(() => {
+    if (isGraphic.value) return subtype.value === "连环画" ? "脚本" : "文案";
+    if (isThree.value) return "资产说明";
+    return "剧本";
+  });
   const characterNeeded = computed(() => {
-    if (payload.value.character?.needed) return true;
+    if (isGraphic.value || kind.value === "promo" || kind.value === "social") return false;
     if (payload.value.character?.mode === "skip") return false;
-    if (["drama", "animation"].includes(String(project.value?.kind || ""))) return true;
+    if (kind.value === "three") return subtype.value === "3D 角色" || Boolean(payload.value.character?.needed);
+    if (["drama", "anime", "animation"].includes(kind.value)) return true;
+    if (payload.value.character?.needed) return true;
     const text = `${payload.value.script || ""} ${payload.value.idea || ""}`;
     return ["人物", "角色", "女主", "男主", "女生", "男生"].some((word) => text.includes(word));
   });
@@ -142,28 +155,54 @@ export function createProjectWorkspace(projectId: Ref<string>) {
   });
   const characterRenders = computed(() => (project.value?.character_renders || []) as { name: string; url: string }[]);
 
+  function stepLabel(item: { id: string; name: string }) {
+    const key = `step.${item.id}`;
+    const value = t(key);
+    return value === key ? item.name : value;
+  }
   const stepText = computed(() => {
-    const map: Record<string, string> = {
-      input: "第 1 步，共 7 步：开始",
-      script: "第 3 步，共 7 步：确认剧本",
-      character: "确认剧本之后：角色定妆",
-      storyboard: "第 4 步，共 7 步：看分镜和试看",
-      preview: "第 4 步，共 7 步：看分镜和试看",
-      generate: "第 5 步，共 7 步：正式生成",
-      proofread: "第 5 步，共 7 步：校对字幕",
-      film: "第 6 步，共 7 步：看成片",
-      export: "第 7 步，共 7 步：导出",
-    };
-    return map[project.value?.step || ""] || project.value?.step || "";
+    const list = workspace.value?.steps || [];
+    if (list.length) {
+      let index = list.findIndex((item) => item.status === "current" || item.status === "waiting");
+      if (index < 0) {
+        const lastDone = list.map((item) => item.status === "done").lastIndexOf(true);
+        index = Math.min(lastDone + 1, list.length - 1);
+      }
+      if (payload.value.film_confirmed) index = list.length - 1;
+      if (project.value?.status === "已确认成片" || project.value?.status === "已确认成图") index = list.length - 1;
+      return `第 ${index + 1} 步，共 ${list.length} 步：${stepLabel(list[index])}`;
+    }
+    return kind.value === "graphic" ? "海报/连环画流程" : kind.value === "three" ? "立体内容流程" : "第 1 步，共 7 步：开始";
   });
   const needsReconfirm = computed(() => (project.value?.status || "") === "待重新确认剧本");
-  const scriptConfirmHint = computed(() =>
-    needsReconfirm.value ? "回改后要重新确认剧本。确认前不能正式生成。" : "请确认眼前这份剧本。确认前不能正式生成。",
-  );
+  const scriptConfirmHint = computed(() => {
+    if (isGraphic.value || isThree.value) {
+      return needsReconfirm.value
+        ? `回改后要重新确认${scriptWord.value}。确认前不能正式生成。`
+        : `请确认眼前这份${scriptWord.value}。确认前不能正式生成。`;
+    }
+    return needsReconfirm.value ? "回改后要重新确认剧本。确认前不能正式生成。" : "请确认眼前这份剧本。确认前不能正式生成。";
+  });
   const userNeed = computed(() => {
     if (!payload.value.script_confirmed) {
-      if (!payload.value.script) return "看一遍剧本，可以改字，满意后点确认剧本";
-      return needsReconfirm.value ? "回改后重新确认剧本" : "确认眼前这份剧本";
+      if (!payload.value.script) return `看一遍${scriptWord.value}，可以改字，满意后点确认${scriptWord.value}`;
+      return needsReconfirm.value ? `回改后重新确认${scriptWord.value}` : `确认眼前这份${scriptWord.value}`;
+    }
+    if (isGraphic.value) {
+      if (!payload.value.storyboard?.length) return "写出画面分镜并做出画面预览";
+      if (!payload.value.preview_confirmed) return "看预览图，满意后点确认预览";
+      if (!files.value.picture && !payload.value.poster_files) return "开始正式出图";
+      if (!payload.value.film_confirmed) return "看成图，满意后点确认成图";
+      return "到导出台导出成图；需要印刷时按尺寸导出印刷 PDF";
+    }
+    if (isThree.value) {
+      if (payload.value.character?.head_ready && !payload.value.character?.head_confirmed && payload.value.character?.mode === "3d")
+        return "先看头部渲染图，满意后点确认头部";
+      if (payload.value.character?.body_ready && !payload.value.character?.body_confirmed && payload.value.character?.mode === "3d")
+        return "再看全身渲染图，满意后点确认全身";
+      if (!payload.value.three_showcase && !payload.value.model_showcase && !payload.value.film_confirmed) return "生成 3D 成果并查看预览";
+      if (!payload.value.film_confirmed) return "查看 3D 成果，满意后点确认成片";
+      return "到导出台导出三维资产和展示文件";
     }
     if (payload.value.needs_recut) return "重新粗剪，然后重做字幕并再校对";
     if (payload.value.needs_reproofread) return "重做字幕时间轴并再校对";
@@ -185,7 +224,20 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     return "选择水印并导出。需要时再导出母带、分轨、字幕和封面";
   });
   const nextText = computed(() => {
-    if (!payload.value.script_confirmed) return "确认后才会写分镜，并且还不会正式生成";
+    if (!payload.value.script_confirmed) {
+      if (isGraphic.value) return "确认文案或脚本后才会进入画面预览，并且还不会正式出图";
+      if (isThree.value) return "确认资产说明后才会做三维生成";
+      return "确认后才会写分镜，并且还不会正式生成";
+    }
+    if (isGraphic.value) {
+      if (!payload.value.preview_confirmed) return "确认预览后才正式出图";
+      if (!payload.value.film_confirmed) return "确认成图后才能导出";
+      return "可以到导出台导出成图或印刷 PDF";
+    }
+    if (isThree.value) {
+      if (!payload.value.film_confirmed) return "确认成片后才能导出";
+      return "可以到导出台导出三维资产";
+    }
     if (payload.value.needs_recut || payload.value.needs_reproofread) return "完成重剪和再校对之前，这次成片确认作废";
     if (payload.value.character?.mode === "3d" && !payload.value.character?.head_confirmed) return "确认头部后才做全身";
     if (payload.value.character?.mode === "3d" && !payload.value.character?.body_confirmed) return "确认全身后才写分镜和出镜头";
@@ -965,6 +1017,11 @@ export function createProjectWorkspace(projectId: Ref<string>) {
     characterReady,
     characterRenders,
     stepText,
+    kind,
+    subtype,
+    isGraphic,
+    isThree,
+    scriptWord,
     scriptConfirmHint,
     userNeed,
     nextText,

@@ -9,9 +9,10 @@ from typing import Any
 from app.db import delete_trash, list_trash, log_op, move_project_to_trash, now, restore_project_from_trash
 from app.paths import DATA, OUTPUTS, PROJECTS
 from app.runtime_ctx import current_account
+from pipeline import flows
 from pipeline import project as proj
 from pipeline.capabilities import scan_capabilities
-from pipeline.cost import cost_limit_value
+from pipeline.cost import cost_limit_value, cost_warning_reached
 
 LOCKED_CAPABILITIES = {
     "vision",
@@ -19,22 +20,7 @@ LOCKED_CAPABILITIES = {
     "command-api",
 }
 
-STATIONS: list[dict[str, Any]] = [
-    {"id": "home", "code": "W0", "name": "主工作台", "next": "writer"},
-    {"id": "writer", "code": "W1", "name": "编剧台", "next": "assets"},
-    {"id": "assets", "code": "W2", "name": "数字资产台", "next": "character"},
-    {"id": "character", "code": "W3", "name": "三维资产台", "next": "previs"},
-    {"id": "previs", "code": "W12", "name": "预演台", "next": "storyboard"},
-    {"id": "storyboard", "code": "W4", "name": "分镜台", "next": "director"},
-    {"id": "director", "code": "W5", "name": "导演拍摄台", "next": "generate"},
-    {"id": "canvas", "code": "W6", "name": "画布台", "next": "generate"},
-    {"id": "generate", "code": "W7", "name": "画面生成台", "next": "code"},
-    {"id": "code", "code": "W13", "name": "代码动画台", "next": "voice"},
-    {"id": "voice", "code": "W8", "name": "配音字幕台", "next": "timeline"},
-    {"id": "timeline", "code": "W9", "name": "剪辑时间线台", "next": "export"},
-    {"id": "export", "code": "W10", "name": "导出台", "next": ""},
-    {"id": "capabilities", "code": "W11", "name": "能力库与我的流程", "next": "writer"},
-]
+STATIONS: list[dict[str, Any]] = flows.STATIONS
 
 HANDOFF_FILES = [
     ("策划.md", "编剧台"),
@@ -93,11 +79,8 @@ RESERVED_ROUTES = [
 ]
 
 
-def station_by_id(station_id: str) -> dict[str, Any]:
-    for item in STATIONS:
-        if item["id"] == station_id:
-            return item
-    return STATIONS[0]
+def station_by_id(station_id: str, kind: str = "promo", subtype: str = "") -> dict[str, Any]:
+    return flows.station_for(kind, station_id, subtype)
 
 
 def _folder(pid: str) -> Path:
@@ -174,6 +157,8 @@ def _sanitize_options(raw: Any) -> dict[str, Any]:
 
 
 def load_flows() -> list[dict[str, Any]]:
+    from models.store import sanitize_model_overrides
+
     data = _read_json(_flows_path(), {"items": []})
     items = data.get("items") if isinstance(data, dict) else data
     if not isinstance(items, list):
@@ -182,12 +167,15 @@ def load_flows() -> list[dict[str, Any]]:
     for item in items:
         row = dict(item)
         row["options"] = _sanitize_options(row.get("options"))
+        row["model_overrides"] = sanitize_model_overrides(row.get("model_overrides") or {})
         row["disabled"] = [str(x) for x in (row.get("disabled") or []) if str(x).strip()]
         result.append(row)
     return result
 
 
 def save_flow(body: dict[str, Any]) -> dict[str, Any]:
+    from models.store import sanitize_model_overrides
+
     items = load_flows()
     flow_id = str(body.get("id") or uuid.uuid4().hex[:10])
     enabled = _sanitize_enabled(body.get("enabled") or [])
@@ -199,6 +187,7 @@ def save_flow(body: dict[str, Any]) -> dict[str, Any]:
         "mode": "custom",
         "enabled": enabled,
         "options": _sanitize_options(body.get("options")),
+        "model_overrides": sanitize_model_overrides(body.get("model_overrides") or {}),
         "disabled": [str(x) for x in (body.get("disabled") or []) if str(x).strip()],
         "updated_at": now(),
         "locked": sorted(LOCKED_CAPABILITIES),
@@ -333,7 +322,9 @@ def combo_brief(pid: str) -> str:
     options = combo.get("options") or {}
     option_bits = []
     if options.get("writer_skills"):
-        option_bits.append("编剧技能 " + "、".join(options["writer_skills"]))
+        from pipeline.capabilities import skill_display_name
+
+        option_bits.append("编剧技能 " + "、".join(skill_display_name(str(item)) for item in options["writer_skills"]))
     if options.get("writer_templates"):
         option_bits.append("参考模板 " + "、".join(options["writer_templates"]))
     if options.get("character_mode"):
@@ -989,13 +980,17 @@ def _assets_list(pid: str, view: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _steps(view: dict[str, Any]) -> list[dict[str, Any]]:
+    """按作品类型返回各自的步骤条与完成状态。"""
+    kind = str(view.get("kind") or "promo")
+    subtype = str(view.get("subtype") or "")
+    key = flows.normalize_kind(kind, subtype)
     payload = view.get("payload") or {}
     files = view.get("files") or {}
     character = payload.get("character") or {}
-    needed = bool(character.get("needed")) or str(view.get("kind") or "") in {"drama", "animation"}
-    ready_3d = (not needed) or character.get("mode") in {"2d", "skip"} or (
-        character.get("head_confirmed") and character.get("body_confirmed")
-    )
+    current_step = str(view.get("step") or "")
+    script_done = bool(payload.get("script_confirmed"))
+    preview_done = bool(payload.get("preview_confirmed"))
+    film_done = bool(payload.get("film_confirmed"))
 
     def state(done: bool, current: bool, waiting: bool = False) -> str:
         if waiting:
@@ -1006,22 +1001,80 @@ def _steps(view: dict[str, Any]) -> list[dict[str, Any]]:
             return "current"
         return "todo"
 
-    script_done = bool(payload.get("script_confirmed"))
-    preview_done = bool(payload.get("preview_confirmed"))
-    film_done = bool(payload.get("film_confirmed"))
-    current_step = str(view.get("step") or "")
-    items = [
-        {"id": "start", "name": "开始与策划", "station": "writer", "status": state(bool(payload.get("plan") or payload.get("script")), current_step == "input")},
-        {"id": "script", "name": "确认剧本", "station": "writer", "status": state(script_done, not script_done and bool(payload.get("script")), bool(payload.get("script")) and not script_done)},
-        {"id": "character", "name": "角色定妆", "station": "character", "status": state(bool(ready_3d and script_done), script_done and not ready_3d, bool(character.get("head_ready") and not character.get("head_confirmed")) or bool(character.get("body_ready") and not character.get("body_confirmed")))},
-        {"id": "storyboard", "name": "分镜和试看", "station": "storyboard", "status": state(preview_done, script_done and bool(ready_3d) and not preview_done)},
-        {"id": "preview", "name": "确认预览", "station": "storyboard", "status": state(preview_done, bool(files.get("preview")) and not preview_done, bool(files.get("preview")) and not preview_done)},
-        {"id": "generate", "name": "正式生成", "station": "generate", "status": state(bool(files.get("picture") or payload.get("existing_media")), preview_done and not files.get("picture"))},
-        {"id": "voice", "name": "音色锁定", "station": "voice", "status": state(bool(payload.get("voice_locked")), bool(files.get("picture")) and not payload.get("voice_locked"), bool(payload.get("voice_preview_done")) and not payload.get("voice_locked"))},
-        {"id": "proofread", "name": "字幕校对", "station": "voice", "status": state(bool(payload.get("proofread_done")), bool(payload.get("voice_done")) and not payload.get("proofread_done"), bool(payload.get("subtitles_ready")) and not payload.get("proofread_done"))},
-        {"id": "film", "name": "看成片", "station": "timeline", "status": state(film_done, bool(files.get("film")) and not film_done, bool(files.get("film")) and not film_done)},
-        {"id": "export", "name": "导出", "station": "export", "status": state(bool(files.get("export") or files.get("sample")), film_done and not files.get("export"))},
-    ]
+    statuses: dict[str, str] = {}
+    if key == "graphic":
+        script = str(payload.get("script") or "")
+        preview_ready = bool(payload.get("preview_file") or files.get("preview") or payload.get("preview_confirmed"))
+        picture_ready = bool(files.get("picture") or payload.get("picture_file") or payload.get("poster_files") or payload.get("existing_media"))
+        film_ready = bool(
+            payload.get("film_file")
+            or payload.get("poster_files")
+            or (payload.get("comic_pages") or {}).get("pages")
+            or files.get("film")
+        )
+        export_ready = bool(files.get("export") or files.get("sample") or payload.get("export_file") or payload.get("sample_file"))
+        script_id = "scriptComic" if subtype == "连环画" else "scriptCopy"
+        statuses.update(
+            {
+                "start": state(bool(payload.get("plan") or script), current_step == "input"),
+                script_id: state(script_done, not script_done and bool(script), bool(script) and not script_done),
+                "previewImage": state(preview_ready, script_done and not preview_ready, bool(payload.get("preview_file")) and not preview_done),
+                "confirmPreviewImage": state(preview_done, preview_ready and not preview_done, bool(payload.get("preview_file")) and not preview_done),
+                "generateImage": state(picture_ready, preview_done and not picture_ready),
+                "confirmImage": state(film_done, film_ready and not film_done, film_ready and not film_done),
+                "export": state(export_ready, film_done and not export_ready),
+            }
+        )
+    elif key == "three":
+        info = payload.get("character") or {}
+        model_ready = bool(
+            info.get("model_file")
+            or info.get("head_confirmed") and info.get("body_confirmed")
+            or payload.get("three_showcase")
+            or payload.get("model_showcase")
+            or payload.get("existing_media")
+        )
+        preview_ready = bool(payload.get("three_showcase") or payload.get("preview_file") or preview_done)
+        statuses.update(
+            {
+                "start": state(bool(payload.get("plan") or payload.get("script")), current_step == "input"),
+                "scriptAsset": state(script_done, not script_done and bool(payload.get("script")), bool(payload.get("script")) and not script_done),
+                "assetBuild": state(model_ready, script_done and not model_ready, bool(info.get("head_ready") and not info.get("head_confirmed")) or bool(info.get("body_ready") and not info.get("body_confirmed"))),
+                "preview3d": state(preview_ready, script_done and not preview_ready),
+                "confirmPreview3d": state(preview_done, preview_ready and not preview_done, preview_ready and not preview_done),
+                "confirmAsset": state(film_done, model_ready and not film_done, model_ready and not film_done),
+                "export": state(bool(files.get("export") or files.get("sample") or payload.get("export_file") or payload.get("sample_file")), film_done and not (files.get("export") or files.get("sample"))),
+            }
+        )
+    else:
+        needed = bool(character.get("needed")) or key in {"drama", "anime"}
+        ready_3d = (not needed) or character.get("mode") in {"2d", "skip"} or (
+            character.get("head_confirmed") and character.get("body_confirmed")
+        )
+        statuses.update(
+            {
+                "start": state(bool(payload.get("plan") or payload.get("script")), current_step == "input"),
+                "script": state(script_done, not script_done and bool(payload.get("script")), bool(payload.get("script")) and not script_done),
+                "character": state(bool(ready_3d and script_done), script_done and not ready_3d, bool(character.get("head_ready") and not character.get("head_confirmed")) or bool(character.get("body_ready") and not character.get("body_confirmed"))),
+                "storyboard": state(preview_done, script_done and bool(ready_3d) and not preview_done),
+                "preview": state(preview_done, bool(files.get("preview")) and not preview_done, bool(files.get("preview")) and not preview_done),
+                "generate": state(bool(files.get("picture") or payload.get("existing_media")), preview_done and not files.get("picture")),
+                "voice": state(bool(payload.get("voice_locked") or payload.get("subtitles_burned")), bool(files.get("picture")) and not payload.get("voice_locked") and not payload.get("subtitles_burned"), bool(payload.get("voice_preview_done")) and not payload.get("voice_locked")),
+                "proofread": state(bool(payload.get("proofread_done")), bool(payload.get("subtitles_ready")) and not payload.get("proofread_done"), bool(payload.get("subtitles_ready")) and not payload.get("proofread_done")),
+                "film": state(film_done, bool(files.get("film")) and not film_done, bool(files.get("film")) and not film_done),
+                "export": state(bool(files.get("export") or files.get("sample")), film_done and not files.get("export")),
+            }
+        )
+    items: list[dict[str, Any]] = []
+    for step in flows.steps_for(kind, subtype):
+        items.append(
+            {
+                "id": step["id"],
+                "name": step["name"],
+                "station": step["station"],
+                "status": statuses.get(step["id"], "todo"),
+            }
+        )
     return items
 
 
@@ -1071,7 +1124,9 @@ def write_handoff_index(pid: str) -> dict[str, Any]:
                 "url": f"/media/projects/{account}/{pid}/{quote(name)}" if exists else "",
             }
         )
-    index = {"project_id": pid, "updated_at": now(), "files": files, "stations": STATIONS}
+    view_kind = str(proj.get_project(pid).get("kind") or "promo") if proj.get_project(pid) else "promo"
+    view_subtype = str((proj.get_project(pid) or {}).get("subtype") or "") if proj.get_project(pid) else ""
+    index = {"project_id": pid, "updated_at": now(), "files": files, "stations": flows.stations_for(view_kind, view_subtype)}
     _write_json(folder / "交接.json", index)
     lines = ["# 交接", "", f"更新时间：{index['updated_at']}", ""]
     for item in files:
@@ -1098,7 +1153,10 @@ def _audio_assets_view(pid: str) -> dict[str, Any]:
 
 
 def send_next(pid: str, station_id: str) -> dict[str, Any]:
-    station = station_by_id(station_id)
+    row = proj.get_project(pid) or {}
+    kind = str(row.get("kind") or "promo")
+    subtype = str(row.get("subtype") or "")
+    station = station_by_id(station_id, kind, subtype)
     if station_id in {"storyboard", "assets", "generate"}:
         write_shot_prompts(pid)
     write_handoff_index(pid)
@@ -1140,10 +1198,14 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
     canvas = load_canvas(pid)
     from app.disk import disk_status
 
+    kind = str(view.get("kind") or "promo")
+    subtype = str(view.get("subtype") or "")
+    stations = flows.stations_for(kind, subtype)
+    station = station_by_id(station_id, kind, subtype)
     return {
         "project": view,
-        "station": station_by_id(station_id),
-        "stations": STATIONS,
+        "station": station,
+        "stations": stations,
         "steps": _steps(view),
         "handoff": write_handoff_index(pid),
         "assets": _assets_list(pid, view),
@@ -1156,12 +1218,14 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
         "previs": previs_info(pid),
         "three_showcase": payload.get("three_showcase") or {},
         "model_showcase": payload.get("model_showcase") or {},
+        "model_overrides": payload.get("model_overrides") or {},
         "audio_assets": _audio_assets_view(pid),
         "schedule": (_read_json(_folder(pid) / "调度记录.json", {"items": []}).get("items") or [])[:20],
         "lines": _lines_view(pid),
         "units": _units_view(pid),
         "disk": disk_status(),
         "cost_limit": cost_limit_value(),
+        "cost_warning": str(payload.get("cost_warning") or (cost_warning_reached(pid)[1] if pid else "")),
         "confirm": {
             "script": bool(payload.get("script_confirmed")),
             "preview": bool(payload.get("preview_confirmed")),
@@ -1176,7 +1240,39 @@ def workspace_view(pid: str, station_id: str = "home") -> dict[str, Any]:
     }
 
 
-def start_oneclick(pid: str) -> dict[str, Any]:
+def save_model_overrides(pid: str, overrides: dict[str, Any] | None = None, save_as_default: bool = False) -> dict[str, Any]:
+    """保存本作品的模型覆盖（一键生成 / 自定义时选的模型）；不影响全局默认，除非明确要求写回全局默认。"""
+    from models.store import sanitize_model_overrides, save_stage_models
+
+    row = proj._payload(pid)
+    payload = row["payload"]
+    clean = sanitize_model_overrides(overrides or {})
+    if save_as_default and clean:
+        selected = {
+            cap: {"preview": v.get("preview") or "", "final": v.get("final") or ""}
+            for cap, v in clean.items()
+            if v.get("preview") or v.get("final")
+        }
+        if selected:
+            save_stage_models(selected)
+    payload["model_overrides"] = clean
+    proj._persist(row, payload, row.get("step") or "input", row.get("status") or "")
+    reason = "、".join(f"{cap}({v.get('preview') or '-'}/{v.get('final') or '-'})" for cap, v in clean.items()) or "清空（全部使用全局默认）"
+    log_op(project_id=pid, action="设置本次模型", reason=reason[:300], target="模型选择")
+    _append_schedule(pid, "设置本次模型", reason[:200], "模型选择")
+    if save_as_default and clean:
+        log_op(project_id=pid, action="保存为全局默认模型", reason=reason[:300], target="默认模型设置")
+    return workspace_view(pid, "home")
+
+
+def start_oneclick(pid: str, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    if overrides is not None:
+        from models.store import sanitize_model_overrides
+
+        row_now = proj._payload(pid)
+        payload_now = row_now["payload"]
+        payload_now["model_overrides"] = sanitize_model_overrides(overrides)
+        proj._persist(row_now, payload_now, row_now.get("step") or "input", row_now.get("status") or "")
     save_combo(pid, {"mode": "oneclick"})
     view = proj.project_view(pid)
     payload = view.get("payload") or {}
@@ -1218,6 +1314,12 @@ def start_custom(pid: str, body: dict[str, Any] | None = None) -> dict[str, Any]
     if unavailable:
         log_op(project_id=pid, action="组合里有不可用能力", reason=f"{', '.join(unavailable)} 改用备用做法", target="能力库")
     row = proj._payload(pid)
+    if isinstance(body.get("model_overrides"), dict):
+        from models.store import sanitize_model_overrides
+
+        payload_now = row.get("payload") or {}
+        payload_now["model_overrides"] = sanitize_model_overrides(body.get("model_overrides"))
+        row = proj._persist(row, payload_now, row.get("step") or "script", row.get("status") or "待确认剧本")
     if combo.get("options") and combo.get("options", {}).get("character_mode") == "skip":
         payload_now = row.get("payload") or {}
         payload_now["character"] = {"needed": False, "mode": "skip", "ready_for_shots": True, "skip_note": "按自定义组合跳过角色定妆。"}
@@ -1287,7 +1389,14 @@ def trash_move(pid: str) -> dict[str, Any]:
     return result
 
 
+def _trash_owned(pid: str) -> bool:
+    rows = list_trash()
+    return any(str(row.get("id")) == str(pid) for row in rows)
+
+
 def trash_restore(pid: str) -> dict[str, Any]:
+    if not _trash_owned(pid):
+        raise KeyError(pid)
     item = restore_project_from_trash(pid)
     log_op(project_id=pid, action="从回收站恢复", reason="用户把作品从回收站恢复", target=str(item.get("name") or pid))
     return {"id": pid, "name": item.get("name") or pid, "restored": True}
@@ -1297,10 +1406,7 @@ def trash_purge(pid: str) -> dict[str, Any]:
     rows = list_trash()
     item = next((row for row in rows if str(row.get("id")) == str(pid)), None)
     if not item:
-        # 兼容已恢复或不属于当前账号的条目
-        if not delete_trash(pid):
-            raise KeyError(pid)
-        return {"id": pid, "purged": True}
+        raise KeyError(pid)
     folder = PROJECTS / str(item.get("account") or "local") / pid
     if folder.exists():
         import shutil
@@ -1367,7 +1473,13 @@ def capability_library() -> dict[str, Any]:
         "locked": sorted(LOCKED_CAPABILITIES),
         "flows": load_flows(),
         "writer_skills": [
-            {"id": item["id"], "name": item.get("name") or item["id"], "can": item.get("can") or ""}
+            {
+                "id": item["id"],
+                "name": item.get("name") or item["id"],
+                "can": item.get("can") or "",
+                "group": "短剧创作" if str(item.get("id", "")).split("/")[0] == "drama-skills" else "编剧方法",
+                "short_id": str(item.get("id", "")).split("/")[-1],
+            }
             for item in enriched
             if item.get("kind") == "技能" and str(item.get("id", "")).split("/")[0] in {"drama-skills", "screenwriting-skills"}
         ],

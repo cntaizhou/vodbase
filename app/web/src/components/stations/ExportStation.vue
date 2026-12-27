@@ -10,7 +10,7 @@
         </div>
         <div style="flex: 1; min-width: 160px">
           <label>{{ t("overview.jobDeadline") }}</label>
-          <input v-model="job.deadline" type="date" />
+          <t-date-picker v-model="job.deadline" format="YYYY-MM-DD" value-type="YYYY-MM-DD" style="width: 100%" />
         </div>
         <div style="min-width: 150px">
           <label>{{ t("exp.jobStatus") }}</label>
@@ -22,15 +22,12 @@
         </div>
         <div style="min-width: 130px">
           <label>{{ t("exp.agreedRevisions") }}</label>
-          <input v-model="agreedText" type="number" min="0" :placeholder="t('exp.optional')" />
+          <t-input-number v-model="agreedText" min="0" theme="normal" :placeholder="t('exp.optional')" style="width: 100%" />
         </div>
       </div>
       <label>{{ t("exp.scope") }}</label>
       <t-input v-model="job.scope" :placeholder="t('exp.scopePh')" />
-      <label class="row" style="margin-top: 10px">
-        <input v-model="job.promo_authorized" type="checkbox" style="width: auto" />
-        {{ t("exp.promoAuth") }}
-      </label>
+      <t-checkbox v-model="job.promo_authorized" style="margin-top: 10px">{{ t("exp.promoAuth") }}</t-checkbox>
       <label>{{ t("exp.note") }}</label>
       <t-input v-model="job.note" :placeholder="t('exp.optional')" />
       <label>{{ t("exp.reviewers") }}</label>
@@ -98,12 +95,9 @@
       <h2>{{ t("exp.langTitle") }}</h2>
       <p class="muted">{{ t("exp.langHint") }}</p>
       <p v-if="!ws.payload.value.subtitles_ready" class="muted">{{ t("exp.langNeedSubtitles") }}</p>
-      <div class="row" style="margin-bottom: 8px">
-        <label v-for="(name, code) in langOptions" :key="'lg-' + code" class="field-check">
-          <input type="checkbox" style="width: auto" :checked="langPicked.includes(String(code))" @change="toggleLang(String(code))" />
-          <span>{{ name }}（{{ code }}）</span>
-        </label>
-      </div>
+      <t-checkbox-group v-model="langPicked" style="margin-bottom: 8px">
+        <t-checkbox v-for="(name, code) in langOptions" :key="'lg-' + code" :value="String(code)">{{ name }}（{{ code }}）</t-checkbox>
+      </t-checkbox-group>
       <div class="row">
         <t-button :disabled="langBusy || !langPicked.length || !ws.payload.value.subtitles_ready" @click="translateLangs">{{ langBusy ? t("common.loading") : t("exp.langBtn") }}</t-button>
         <router-link class="btn secondary" :to="`/project/${ws.projectId.value}/studio/voice`">{{ t("exp.langOpenVoice") }}</router-link>
@@ -121,7 +115,7 @@
         <div class="row" style="align-items: flex-end">
           <div>
             <label>{{ t("exp.promoLabelPh") }}</label>
-            <input v-model="promoLabel" :placeholder="t('exp.promoDefaultLabel')" style="width: 170px" />
+            <t-input v-model="promoLabel" :placeholder="t('exp.promoDefaultLabel')" style="width: 170px" />
           </div>
           <div>
             <label>{{ t("exp.promoStartShot") }}</label>
@@ -163,10 +157,9 @@
             </t-select>
           </div>
           <div class="row" style="gap: 10px; padding-bottom: 4px">
-            <label v-for="item in specAspects" :key="'sa-' + item" class="field-check">
-              <input type="checkbox" style="width: auto" :checked="promoSpecAspects.includes(item)" @change="togglePromoSpec(item)" />
-              <span>{{ item }}</span>
-            </label>
+            <t-checkbox-group v-model="promoSpecAspects" style="gap: 10px">
+              <t-checkbox v-for="item in specAspects" :key="'sa-' + item" :value="item">{{ item }}</t-checkbox>
+            </t-checkbox-group>
           </div>
           <t-button variant="outline" :disabled="promoSpecsBusy || !promoSpecAspects.length" @click="exportPromoSpecsNow">{{ promoSpecsBusy ? t("common.loading") : t("exp.promoSpecsBtn") }}</t-button>
         </div>
@@ -192,15 +185,15 @@
       <div class="row">
         <div>
           <label>{{ t("exp.widthMm") }}</label>
-          <input v-model.number="printWidth" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" style="width: 120px" />
+          <t-input-number v-model="printWidth" min="0.1" step="0.1" theme="normal" :placeholder="t('exp.optional')" style="width: 120px" />
         </div>
         <div>
           <label>{{ t("exp.heightMm") }}</label>
-          <input v-model.number="printHeight" type="number" min="0.1" step="0.1" :placeholder="t('exp.optional')" style="width: 120px" />
+          <t-input-number v-model="printHeight" min="0.1" step="0.1" theme="normal" :placeholder="t('exp.optional')" style="width: 120px" />
         </div>
         <div>
           <label>{{ t("exp.bleedMm") }}</label>
-          <input v-model.number="printBleed" type="number" min="0" step="0.1" :placeholder="t('exp.optional')" style="width: 120px" />
+          <t-input-number v-model="printBleed" min="0" step="0.1" theme="normal" :placeholder="t('exp.optional')" style="width: 120px" />
         </div>
         <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="savePrintSpec">{{ t("exp.savePrint") }}</t-button>
         <t-button theme="primary" variant="base" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed" @click="doExportPrintPdf">{{ t("exp.exportPrint") }}</t-button>
@@ -259,21 +252,22 @@
           <t-input v-model="brandKit.footer_text" :placeholder="t('exp.footerPh')" />
         </div>
       </div>
-      <label class="row" style="margin-top: 6px">
-        <input v-model="brandKit.confirmed" type="checkbox" style="width: auto" />
-        {{ t("exp.brandConfirm") }}
-      </label>
+      <t-checkbox v-model="brandKit.confirmed" style="margin-top: 6px">{{ t("exp.brandConfirm") }}</t-checkbox>
       <div class="row" style="margin-top: 6px">
         <t-button theme="default" variant="outline" type="button" :disabled="jobBusy" @click="saveBrandKit">{{ t("exp.saveBrand") }}</t-button>
       </div>
       <h3>{{ t("exp.options") }}</h3>
-      <div class="row">
-        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="15" style="width: auto" /> {{ t("exp.secOption") }}</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adDurations" type="checkbox" :value="30" style="width: auto" /> {{ t("exp.sec30Option") }}</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="16:9" style="width: auto" /> {{ t("exp.landscape") }}</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="9:16" style="width: auto" /> {{ t("exp.vertical") }}</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adAspects" type="checkbox" value="1:1" style="width: auto" /> {{ t("exp.square") }}</label>
-        <label class="row" style="margin: 0; width: auto"><input v-model="adUseBrand" type="checkbox" style="width: auto" /> {{ t("exp.reuseBrand") }}</label>
+      <div class="row" style="flex-wrap: wrap; align-items: center">
+        <t-checkbox-group v-model="adDurations">
+          <t-checkbox :value="15">{{ t("exp.secOption") }}</t-checkbox>
+          <t-checkbox :value="30">{{ t("exp.sec30Option") }}</t-checkbox>
+        </t-checkbox-group>
+        <t-checkbox-group v-model="adAspects">
+          <t-checkbox value="16:9">{{ t("exp.landscape") }}</t-checkbox>
+          <t-checkbox value="9:16">{{ t("exp.vertical") }}</t-checkbox>
+          <t-checkbox value="1:1">{{ t("exp.square") }}</t-checkbox>
+        </t-checkbox-group>
+        <t-checkbox v-model="adUseBrand">{{ t("exp.reuseBrand") }}</t-checkbox>
       </div>
       <div class="row" style="margin-top: 8px">
         <t-button theme="default" variant="outline" type="button" :disabled="jobBusy || !ws.payload.value.film_confirmed || !adDurations.length || !adAspects.length" @click="doExportAdVersions">导出广告版本</t-button>
@@ -310,21 +304,16 @@
           <t-option v-for="item in watermarks" :key="item.id" :value="item.id">{{ item.name }} ({{ item.kind === "image" ? t("exp.wmKindImage") : t("exp.wmKindText") }})</t-option>
         </t-select>
         <p class="muted">{{ t("exp.wmHint") }}</p>
-        <label class="row" style="margin-top: 8px">
-          <input v-model="ws.filmWatermark.value" type="checkbox" style="width: auto" />
-          {{ t("exp.filmWatermark") }}
-        </label>
-        <label class="row" style="margin-top: 10px">
-          <input v-model="ws.exportJianying.value" type="checkbox" />
-          {{ t("project.jianyingAlso") }}
-        </label>
+        <t-checkbox v-model="ws.filmWatermark.value" style="margin-top: 8px">{{ t("exp.filmWatermark") }}</t-checkbox>
+        <t-checkbox v-model="ws.exportJianying.value" style="margin-top: 10px">{{ t("project.jianyingAlso") }}</t-checkbox>
         <p class="muted">{{ t("project.jianyingHint") }}</p>
         <div class="row" style="margin-top: 10px">
           <t-button theme="primary" variant="base" @click="ws.exportSample">{{ t("exp.exportSample") }}</t-button>
           <t-button theme="default" variant="outline" @click="ws.exportFilm">{{ t("exp.exportFilm") }}</t-button>
         </div>
-        <video v-if="ws.files.value.sample" :src="ws.files.value.sample" controls></video>
-        <video v-if="ws.files.value.export" :src="ws.files.value.export" controls></video>
+        <img v-if="ws.kind.value === 'graphic' && ws.files.value.film" :src="ws.files.value.film" :alt="ws.scriptWord.value" style="max-width: 420px; border-radius: 10px; background: #f4f1ea" />
+        <video v-if="ws.kind.value !== 'graphic' && ws.files.value.sample" :src="ws.files.value.sample" controls></video>
+        <video v-if="ws.kind.value !== 'graphic' && ws.files.value.export" :src="ws.files.value.export" controls></video>
         <p class="muted" v-if="ws.payload.value.watermark_reason">{{ ws.payload.value.watermark_reason }}</p>
         <p class="muted" v-if="ws.payload.value.film_watermark_reason">{{ ws.payload.value.film_watermark_reason }}</p>
         <p v-if="ws.payload.value.sample_file">{{ t("exp.sampleFile", { file: ws.payload.value.sample_file }) }}</p>
@@ -345,7 +334,7 @@
         <p v-if="ws.files.value.jianying_note">{{ t("project.jianyingNoteFile") }}{{ ws.files.value.jianying_note }}</p>
         <h3>{{ t("exp.coverTitle") }}</h3>
         <label>{{ t("exp.coverTime") }}</label>
-        <input v-model.number="ws.coverTime.value" type="number" step="any" min="0" />
+        <t-input-number v-model="ws.coverTime.value" step="0.1" min="0" theme="normal" />
         <label>{{ t("exp.coverText") }}</label>
         <t-input v-model="ws.coverTitle.value" />
         <t-button theme="default" variant="outline" @click="ws.pickCover" :disabled="ws.busy.value">{{ t("exp.pickCover") }}</t-button>
@@ -365,12 +354,9 @@
         <p v-if="ws.files.value.cover_export">{{ t("exp.coverFile", { file: ws.files.value.cover_export }) }}</p>
         <h3>{{ t("exp.platformTitle") }}</h3>
         <p class="muted">{{ t("exp.platformHint") }}</p>
-        <div class="row" style="margin-bottom: 8px">
-          <label v-for="item in platforms" :key="item" class="row" style="margin: 0; width: auto">
-            <input type="checkbox" style="width: auto" :checked="platformPicked.includes(item)" @change="togglePlatform(item)" />
-            <span>{{ item }}</span>
-          </label>
-        </div>
+        <t-checkbox-group v-model="platformPicked" style="margin-bottom: 8px">
+          <t-checkbox v-for="item in platforms" :key="item" :value="item">{{ item }}</t-checkbox>
+        </t-checkbox-group>
         <div class="row">
           <t-button theme="default" variant="outline" type="button" :disabled="platformBusy || !platformPicked.length" @click="doExportPlatforms">
             {{ platformBusy ? t("exp.exporting") : t("exp.exportPlatforms") }}

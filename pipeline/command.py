@@ -10,7 +10,7 @@ from app.paths import PROJECTS, ROOT
 from app.runtime_ctx import bind_call, current_account, reset_call
 from pipeline import project as proj
 from pipeline.agent import THREADS, _current_confirm, _waiting_text, handle_message, load_chat
-from pipeline.cost import cost_limit_reached
+from pipeline.cost import cost_limit_reached, cost_warning_reached
 from pipeline.runtime import is_running, run_status
 
 
@@ -97,6 +97,7 @@ def build_result(
         "waiting_for": "",
         "stopped_for_cost": False,
         "cost_note": "",
+        "cost_warning": "",
         "error": error,
         "handled": handled or ("已处理" if not error else "没有做成"),
         "preview": "",
@@ -116,6 +117,10 @@ def build_result(
         folder = PROJECTS / "local" / project_id
     waiting_for = _waiting_item(payload)
     cost_hit, cost_note = cost_limit_reached(project_id)
+    from pipeline.cost import cost_action_value
+
+    cost_blocks = cost_action_value() == "block"
+    warn_hit, warn_note = cost_warning_reached(project_id)
     last_error = str(payload.get("last_error") or "")
     result.update(
         {
@@ -124,8 +129,9 @@ def build_result(
             "status": str(view.get("status") or ""),
             "waiting_confirm": bool(waiting_for),
             "waiting_for": waiting_for,
-            "stopped_for_cost": bool(payload.get("cost_stopped") or cost_hit),
-            "cost_note": str(payload.get("cost_note") or cost_note),
+            "stopped_for_cost": bool(cost_blocks and (payload.get("cost_stopped") or cost_hit)),
+            "cost_note": str((payload.get("cost_note") if cost_blocks else "") or cost_note),
+            "cost_warning": str(payload.get("cost_warning") or (warn_note if warn_hit else "")),
             "error": error or last_error,
             "preview": _abs_if_exists(folder / "preview.mp4"),
             "film": _abs_if_exists(folder / "final.mp4"),

@@ -16,7 +16,7 @@
           <t-option value="">{{ t("ops.allProjects") }}</t-option>
           <t-option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</t-option>
         </t-select>
-        <input v-model="actionFilter" :placeholder="t('ops.actionPh')" style="max-width: 220px" @keydown.enter="reload" />
+        <t-input v-model="actionFilter" :placeholder="t('ops.actionPh')" style="max-width: 220px" @enter="reload" />
         <t-button theme="default" variant="outline" type="button" @click="reload">{{ t("ops.filter") }}</t-button>
         <t-button theme="default" variant="outline" type="button" @click="clearFilters">{{ t("ops.clear") }}</t-button>
       </div>
@@ -25,35 +25,14 @@
     </section>
     <section class="card">
       <p v-if="!items.length" class="muted">{{ t("ops.empty") }}</p>
-      <div v-else class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{{ t("ops.time") }}</th>
-              <th>{{ t("ops.account") }}</th>
-              <th>{{ t("ops.actor") }}</th>
-              <th>{{ t("ops.project") }}</th>
-              <th>{{ t("ops.action") }}</th>
-              <th>{{ t("ops.reason") }}</th>
-              <th>{{ t("ops.target") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in items" :key="row.id">
-              <td>{{ row.created_at }}</td>
-              <td>{{ row.account || "local" }}</td>
-              <td>{{ actorName(row.actor, row.source) }}</td>
-              <td>
-                <router-link v-if="row.project_id" :to="`/project/${row.project_id}/studio/home`">{{ projectName(row.project_id) }}</router-link>
-                <span v-else class="muted">—</span>
-              </td>
-              <td>{{ actionName(row.action) }}</td>
-              <td class="muted">{{ row.reason || "" }}</td>
-              <td class="muted">{{ row.target || "" }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <t-table v-else row-key="id" :data="items" :columns="columns" size="small" table-layout="auto">
+        <template #project="{ row }">
+          <router-link v-if="row.project_id" :to="`/project/${row.project_id}/studio/home`">{{ projectName(row.project_id) }}</router-link>
+          <span v-else class="muted">—</span>
+        </template>
+        <template #reason="{ row }"><span class="muted">{{ row.reason || "" }}</span></template>
+        <template #target="{ row }"><span class="muted">{{ row.target || "" }}</span></template>
+      </t-table>
       <div class="row" style="margin-top: 10px">
         <t-button theme="default" variant="outline" type="button" :disabled="offset <= 0" @click="prevPage">{{ t("ops.prev") }}</t-button>
         <span class="muted">{{ t("ops.page", { page: page, pages: pages }) }}</span>
@@ -65,6 +44,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import type { PrimaryTableCol } from "tdesign-vue-next";
 import { api } from "../api/client";
 import { t } from "../i18n";
 
@@ -90,6 +70,15 @@ const projectFilter = ref("");
 const actionFilter = ref("");
 const error = ref("");
 
+const columns: PrimaryTableCol[] = [
+  { colKey: "created_at", title: () => t("ops.time") },
+  { colKey: "account", title: () => t("ops.account"), cell: (_h: any, { row }: any) => row.account || "local" },
+  { colKey: "actor", title: () => t("ops.actor"), cell: (_h: any, { row }: any) => actorName(row.actor, row.source) },
+  { colKey: "project", title: () => t("ops.project") },
+  { colKey: "action", title: () => t("ops.action"), cell: (_h: any, { row }: any) => actionName(row.action) },
+  { colKey: "reason", title: () => t("ops.reason") },
+  { colKey: "target", title: () => t("ops.target") },
+];
 const page = computed(() => Math.floor(offset.value / limit) + 1);
 const pages = computed(() => Math.max(1, Math.ceil(total.value / limit)));
 
