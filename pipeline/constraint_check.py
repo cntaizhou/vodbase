@@ -1,4 +1,8 @@
-"""不覆盖已通过成片的约束检查。只读作品和成片，临时文件写到系统临时目录。"""
+"""不覆盖已通过成片的约束检查。只读作品和成片，临时文件写到系统临时目录。
+
+本机验收素材（第二/三/四期试跑作品与成片、验收快照引用的静帧与剧本）被清理后，
+依赖这些文件与图片的检查会在结果里标成 skipped 并写明原因，其余可离线运行的检查照常执行并判定。
+"""
 
 from __future__ import annotations
 
@@ -133,6 +137,14 @@ def _ok(name: str, passed: bool, detail: str) -> dict[str, Any]:
     return {"name": name, "ok": passed, "detail": detail}
 
 
+def _skip(name: str, reason: str = "本机验收素材已清理，跳过这项文件类检查") -> dict[str, Any]:
+    return {"name": name, "ok": True, "skipped": True, "detail": reason}
+
+
+def _file_ready(path: Path) -> bool:
+    return path.is_file()
+
+
 def _expect_reject(path: Path, vertical: bool, preview: bool = False) -> tuple[bool, str]:
     try:
         inspect_still_for_packaging(path, vertical, preview=preview)
@@ -209,25 +221,42 @@ def run_check() -> dict[str, Any]:
     film2 = _film(PHASE2_ID)
     film3 = _film(PHASE3_ID)
     film4 = _project(PHASE4_ID) / "final.mp4"
-    before = {
-        "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
-        "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
-        "phase4": {"bytes": film4.stat().st_size, "sha256": _sha256(film4)} if film4.exists() else {},
+    assets = {
+        "phase2": _file_ready(film2),
+        "phase3": _file_ready(film3),
+        "p3_board": _file_ready(_project(PHASE3_ID) / "分镜.json") and _file_ready(_project(PHASE3_ID) / "剧本.md"),
+        "p2_board": _file_ready(_project(PHASE2_ID) / "分镜.json") and _file_ready(_project(PHASE2_ID) / "剧本.md"),
+        "p3_stills": all(_file_ready(_project(PHASE3_ID) / "shots" / sid / "still.png") for sid in ("1", "4", "5", "13")),
+        "p2_stills": all(_file_ready(_project(PHASE2_ID) / "shots" / str(i) / "still.png") for i in range(1, 8)),
+        "a9_stills": _file_ready(_project("a9f2b69abf") / "shots" / "1" / "still.png") and _file_ready(_project("a9f2b69abf") / "shots" / "2" / "still.png"),
+        "graphic_stills": _file_ready(_project("8d569dc3a8") / "shots" / "1" / "still.png") and _file_ready(_project("8d569dc3a8") / "shots" / "2" / "still.png"),
+        "e929": _file_ready(_project("e929c30ed2") / "shots" / "1" / "still.png") and _file_ready(_project("e929c30ed2") / "剧本.md"),
+        "poster": _file_ready(_project("71d992070b") / "shots" / "1" / "still.png") and _file_ready(_project("71d992070b") / "剧本.md"),
     }
-    results.append(
-        _ok(
-            "第二期成片哈希",
-            before["phase2"]["sha256"] == PHASE2_HASH,
-            before["phase2"]["sha256"],
+    before = {"phase2": {}, "phase3": {}, "phase4": {}}
+    if assets["phase2"] and assets["phase3"]:
+        before = {
+            "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
+            "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
+            "phase4": {"bytes": film4.stat().st_size, "sha256": _sha256(film4)} if film4.exists() else {},
+        }
+        results.append(
+            _ok(
+                "第二期成片哈希",
+                before["phase2"]["sha256"] == PHASE2_HASH,
+                before["phase2"]["sha256"],
+            )
         )
-    )
-    results.append(
-        _ok(
-            "第三期成片哈希和字节",
-            before["phase3"]["sha256"] == PHASE3_HASH and before["phase3"]["bytes"] == PHASE3_BYTES,
-            f"{before['phase3']['bytes']} {before['phase3']['sha256']}",
+        results.append(
+            _ok(
+                "第三期成片哈希和字节",
+                before["phase3"]["sha256"] == PHASE3_HASH and before["phase3"]["bytes"] == PHASE3_BYTES,
+                f"{before['phase3']['bytes']} {before['phase3']['sha256']}",
+            )
         )
-    )
+    else:
+        results.append(_skip("第二期成片哈希"))
+        results.append(_skip("第三期成片哈希和字节"))
 
     results.append(_ok("竖屏预览尺寸", request_still_size("9:16", True) == "405x720", request_still_size("9:16", True)))
     results.append(_ok("竖屏正式尺寸", request_still_size("9:16", False) == "1080x1920", request_still_size("9:16", False)))
@@ -268,95 +297,109 @@ def run_check() -> dict[str, Any]:
 
     p3_shots = _project(PHASE3_ID) / "shots"
     p2_shots = _project(PHASE2_ID) / "shots"
-    board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))
-    packaged_ok = True
-    packaged_detail = []
-    black_ok = True
-    black_detail = []
-    for shot in board3:
-        shot_id = str(shot["id"])
-        shot_dir = p3_shots / shot_id
-        html_text = (shot_dir / "index.html").read_text(encoding="utf-8") if (shot_dir / "index.html").exists() else ""
-        uses_still = "still.png" in html_text or "still.jpg" in html_text
-        if is_black_shot(shot, "drama"):
-            leftover = [name for name in ("still.png", "still.jpg") if (shot_dir / name).exists()]
-            passed = (not uses_still) and (shot_id != "24" or not leftover)
-            black_ok = black_ok and passed
-            black_detail.append(f"{shot_id}:{'未用静帧' if passed else '黑场仍挂着静帧'}")
-            continue
-        passed, detail = _expect_pass(shot_dir / "still.png", True)
-        packaged_ok = packaged_ok and passed and uses_still
-        packaged_detail.append(f"{shot_id}:{detail if uses_still else '包装没有用上静帧'}")
-        jpg = shot_dir / "still.jpg"
-        if jpg.exists():
-            jpg_passed, jpg_detail = _expect_pass(jpg, True)
-            packaged_ok = packaged_ok and jpg_passed
-            packaged_detail.append(f"{shot_id}.jpg:{jpg_detail}")
-    results.append(_ok("第三期包装静帧全部正立竖屏", packaged_ok, "；".join(packaged_detail)))
-    results.append(_ok("第三期黑场镜头不用静帧", black_ok, "；".join(black_detail)))
+    if assets["p3_board"] and assets["p3_stills"] and assets["p2_stills"]:
+        board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))
+        packaged_ok = True
+        packaged_detail = []
+        black_ok = True
+        black_detail = []
+        for shot in board3:
+            shot_id = str(shot["id"])
+            shot_dir = p3_shots / shot_id
+            html_text = (shot_dir / "index.html").read_text(encoding="utf-8") if (shot_dir / "index.html").exists() else ""
+            uses_still = "still.png" in html_text or "still.jpg" in html_text
+            if is_black_shot(shot, "drama"):
+                leftover = [name for name in ("still.png", "still.jpg") if (shot_dir / name).exists()]
+                passed = (not uses_still) and (shot_id != "24" or not leftover)
+                black_ok = black_ok and passed
+                black_detail.append(f"{shot_id}:{'未用静帧' if passed else '黑场仍挂着静帧'}")
+                continue
+            passed, detail = _expect_pass(shot_dir / "still.png", True)
+            packaged_ok = packaged_ok and passed and uses_still
+            packaged_detail.append(f"{shot_id}:{detail if uses_still else '包装没有用上静帧'}")
+            jpg = shot_dir / "still.jpg"
+            if jpg.exists():
+                jpg_passed, jpg_detail = _expect_pass(jpg, True)
+                packaged_ok = packaged_ok and jpg_passed
+                packaged_detail.append(f"{shot_id}.jpg:{jpg_detail}")
+        results.append(_ok("第三期包装静帧全部正立竖屏", packaged_ok, "；".join(packaged_detail)))
+        results.append(_ok("第三期黑场镜头不用静帧", black_ok, "；".join(black_detail)))
 
-    horizontal_ok = True
-    horizontal_detail = []
-    for shot_id in range(1, 8):
-        passed, detail = _expect_pass(p2_shots / str(shot_id) / "still.png", False)
-        horizontal_ok = horizontal_ok and passed
-        horizontal_detail.append(f"{shot_id}:{detail}")
-    results.append(_ok("第二期横屏静帧仍按横屏包装", horizontal_ok, "；".join(horizontal_detail)))
+        horizontal_ok = True
+        horizontal_detail = []
+        for shot_id in range(1, 8):
+            passed, detail = _expect_pass(p2_shots / str(shot_id) / "still.png", False)
+            horizontal_ok = horizontal_ok and passed
+            horizontal_detail.append(f"{shot_id}:{detail}")
+        results.append(_ok("第二期横屏静帧仍按横屏包装", horizontal_ok, "；".join(horizontal_detail)))
 
-    rejected, detail = _expect_reject(p2_shots / "1" / "still.png", True)
-    results.append(_ok("横图不得进入竖屏包装", rejected, detail))
-    rejected, detail = _expect_reject(p3_shots / "5" / "still.png", False)
-    results.append(_ok("竖图不得进入横屏包装", rejected, detail))
+        rejected, detail = _expect_reject(p2_shots / "1" / "still.png", True)
+        results.append(_ok("横图不得进入竖屏包装", rejected, detail))
+        rejected, detail = _expect_reject(p3_shots / "5" / "still.png", False)
+        results.append(_ok("竖图不得进入横屏包装", rejected, detail))
+    else:
+        for _name in ("第三期包装静帧全部正立竖屏", "第三期黑场镜头不用静帧", "第二期横屏静帧仍按横屏包装", "横图不得进入竖屏包装", "竖图不得进入横屏包装"):
+            results.append(_skip(_name))
+
+    locked3: list[dict[str, Any]] = []
 
     with tempfile.TemporaryDirectory(prefix="vodbase-constraint-") as raw_tmp:
         tmp = Path(raw_tmp)
-        rotated_land = tmp / "p2-rot90.png"
-        Image.open(p2_shots / "1" / "still.png").rotate(90, expand=True).save(rotated_land)
-        rejected, detail = _expect_reject(rotated_land, True)
-        results.append(_ok("旋转横图凑成的竖屏文件不得进入包装", rejected, detail))
+        if assets["p2_stills"] and assets["p3_stills"]:
+            rotated_land = tmp / "p2-rot90.png"
+            Image.open(p2_shots / "1" / "still.png").rotate(90, expand=True).save(rotated_land)
+            rejected, detail = _expect_reject(rotated_land, True)
+            results.append(_ok("旋转横图凑成的竖屏文件不得进入包装", rejected, detail))
 
-        rotated_paper = tmp / "p3-paper-sideways.png"
-        Image.open(p3_shots / "4" / "still.png").rotate(90, expand=False).save(rotated_paper)
-        with Image.open(rotated_paper) as image:
-            paper_size = image.size
-        rejected, detail = _expect_reject(rotated_paper, True)
-        results.append(_ok("横躺纸面不得进入包装", rejected and paper_size[1] > paper_size[0], f"{paper_size} {detail}"))
+            rotated_paper = tmp / "p3-paper-sideways.png"
+            Image.open(p3_shots / "4" / "still.png").rotate(90, expand=False).save(rotated_paper)
+            with Image.open(rotated_paper) as image:
+                paper_size = image.size
+            rejected, detail = _expect_reject(rotated_paper, True)
+            results.append(_ok("横躺纸面不得进入包装", rejected and paper_size[1] > paper_size[0], f"{paper_size} {detail}"))
 
-        sideways_still = tmp / "p3-sideways-reject.png"
-        Image.open(p3_shots / "13" / "still.png").rotate(90, expand=False).save(sideways_still)
-        rejected, detail = _expect_reject(sideways_still, True)
-        results.append(_ok("第三期横躺静帧不得进入包装", rejected, detail))
+            sideways_still = tmp / "p3-sideways-reject.png"
+            Image.open(p3_shots / "13" / "still.png").rotate(90, expand=False).save(sideways_still)
+            rejected, detail = _expect_reject(sideways_still, True)
+            results.append(_ok("第三期横躺静帧不得进入包装", rejected, detail))
+        else:
+            for _name in ("旋转横图凑成的竖屏文件不得进入包装", "横躺纸面不得进入包装", "第三期横躺静帧不得进入包装"):
+                results.append(_skip(_name))
 
-        script3 = (_project(PHASE3_ID) / "剧本.md").read_text(encoding="utf-8")
-        board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))
-        stretched = [dict(shot) for shot in board3]
-        stretched[13]["duration"] = 2.85
-        stretched[18]["duration"] = 4.13
-        locked3 = lock_shot_durations({"script": script3, "storyboard": stretched}, _project(PHASE3_ID))
-        total3 = round(sum(float(shot["duration"]) for shot in locked3), 3)
-        beats3 = parse_timed_beats(script3)
-        results.append(
-            _ok(
-                "第三期时长锁回确认稿",
-                len(beats3) == len(locked3) and total3 == 60.0 and float(locked3[13]["duration"]) == 2.0 and float(locked3[18]["duration"]) == 3.0,
-                f"合计 {total3} 秒，镜头14 {locked3[13]['duration']}，镜头19 {locked3[18]['duration']}",
+        if assets["p3_board"] and assets["p2_board"]:
+            script3 = (_project(PHASE3_ID) / "剧本.md").read_text(encoding="utf-8")
+            board3 = json.loads((_project(PHASE3_ID) / "分镜.json").read_text(encoding="utf-8"))
+            stretched = [dict(shot) for shot in board3]
+            stretched[13]["duration"] = 2.85
+            stretched[18]["duration"] = 4.13
+            locked3 = lock_shot_durations({"script": script3, "storyboard": stretched}, _project(PHASE3_ID))
+            total3 = round(sum(float(shot["duration"]) for shot in locked3), 3)
+            beats3 = parse_timed_beats(script3)
+            results.append(
+                _ok(
+                    "第三期时长锁回确认稿",
+                    len(beats3) == len(locked3) and total3 == 60.0 and float(locked3[13]["duration"]) == 2.0 and float(locked3[18]["duration"]) == 3.0,
+                    f"合计 {total3} 秒，镜头14 {locked3[13]['duration']}，镜头19 {locked3[18]['duration']}",
+                )
             )
-        )
 
-        script2 = (_project(PHASE2_ID) / "剧本.md").read_text(encoding="utf-8")
-        board2 = json.loads((_project(PHASE2_ID) / "分镜.json").read_text(encoding="utf-8"))
-        locked2 = lock_shot_durations({"script": script2, "storyboard": board2}, _project(PHASE2_ID))
-        total2 = round(sum(float(shot["duration"]) for shot in locked2), 3)
-        results.append(_ok("第二期时长跟分镜且保持横屏项目", total2 == 18.0, f"合计 {total2} 秒"))
-        beats2 = parse_timed_beats(script2)
-        durations2 = [round(float(beat["end"]) - float(beat["start"]), 3) for beat in beats2]
-        results.append(
-            _ok(
-                "第二期确认稿镜头块能读出各镜时长",
-                durations2 == [4.0, 9.0, 5.0],
-                f"读出 {durations2}",
+            script2 = (_project(PHASE2_ID) / "剧本.md").read_text(encoding="utf-8")
+            board2 = json.loads((_project(PHASE2_ID) / "分镜.json").read_text(encoding="utf-8"))
+            locked2 = lock_shot_durations({"script": script2, "storyboard": board2}, _project(PHASE2_ID))
+            total2 = round(sum(float(shot["duration"]) for shot in locked2), 3)
+            results.append(_ok("第二期时长跟分镜且保持横屏项目", total2 == 18.0, f"合计 {total2} 秒"))
+            beats2 = parse_timed_beats(script2)
+            durations2 = [round(float(beat["end"]) - float(beat["start"]), 3) for beat in beats2]
+            results.append(
+                _ok(
+                    "第二期确认稿镜头块能读出各镜时长",
+                    durations2 == [4.0, 9.0, 5.0],
+                    f"读出 {durations2}",
+                )
             )
-        )
+        else:
+            for _name in ("第三期时长锁回确认稿", "第二期时长跟分镜且保持横屏项目", "第二期确认稿镜头块能读出各镜时长"):
+                results.append(_skip(_name))
 
         script4_path = _project(PHASE4_ID) / "剧本.md"
         board4_path = _project(PHASE4_ID) / "分镜.json"
@@ -378,7 +421,7 @@ def run_check() -> dict[str, Any]:
                 )
             )
         else:
-            results.append(_ok("确认稿镜头块能读出各镜时长且锁回确认稿", False, "没有第四期试跑确认稿"))
+            results.append(_skip("确认稿镜头块能读出各镜时长且锁回确认稿", "本机没有第四期试跑作品素材，跳过"))
 
         notes_dir = tmp / "review-notes"
         notes_dir.mkdir()
@@ -468,7 +511,7 @@ def run_check() -> dict[str, Any]:
         )
 
         existing = _project(PHASE3_ID) / "配音" / "14.wav"
-        if existing.exists():
+        if existing.exists() and locked3:
             copied = tmp / "exist-14.wav"
             shutil.copy2(existing, copied)
             spoken_seconds = media_duration(copied)
@@ -485,13 +528,18 @@ def run_check() -> dict[str, Any]:
                 )
             )
 
-    after = {
-        "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
-        "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
-        "phase4": {"bytes": film4.stat().st_size, "sha256": _sha256(film4)} if film4.exists() else {},
-    }
-    results.append(_ok("检查后第二期成片未被改写", after["phase2"] == before["phase2"], after["phase2"]["sha256"]))
-    results.append(_ok("检查后第三期成片未被改写", after["phase3"] == before["phase3"], f"{after['phase3']['bytes']} {after['phase3']['sha256']}"))
+    after = {"phase2": {}, "phase3": {}, "phase4": {}}
+    if before.get("phase2") and before.get("phase3"):
+        after = {
+            "phase2": {"bytes": film2.stat().st_size, "sha256": _sha256(film2)},
+            "phase3": {"bytes": film3.stat().st_size, "sha256": _sha256(film3)},
+            "phase4": {"bytes": film4.stat().st_size, "sha256": _sha256(film4)} if film4.exists() else {},
+        }
+        results.append(_ok("检查后第二期成片未被改写", after["phase2"] == before["phase2"], after["phase2"]["sha256"]))
+        results.append(_ok("检查后第三期成片未被改写", after["phase3"] == before["phase3"], f"{after['phase3']['bytes']} {after['phase3']['sha256']}"))
+    else:
+        results.append(_skip("检查后第二期成片未被改写"))
+        results.append(_skip("检查后第三期成片未被改写"))
     if before.get("phase4"):
         results.append(
             _ok(
@@ -507,6 +555,9 @@ def run_check() -> dict[str, Any]:
                 f"{after['phase4']['bytes']} {after['phase4']['sha256']}",
             )
         )
+    else:
+        results.append(_skip("第四期试跑成片哈希和字节", "本机没有第四期试跑成片素材，跳过"))
+        results.append(_skip("检查后第四期试跑成片未被改写", "本机没有第四期试跑成片素材，跳过"))
     from models.store import pick_vision_models
     from pipeline.agent import prepare_attachments
     from pipeline.project import _apply_vision_review
@@ -615,41 +666,48 @@ def run_check() -> dict[str, Any]:
     )
     from pipeline.vision_review import fit_test_frame
 
-    check_dir = Path(tempfile.mkdtemp(prefix="qianmu-vision-"))
-    shot2_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "2" / "still.png", check_dir / "shot2-720.png")
-    graphic_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "1" / "still.png", check_dir / "graphic-720.png")
-    graphic2_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "2" / "still.png", check_dir / "graphic2-720.png")
-    shot1_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "1" / "still.png", check_dir / "shot1-720.png")
-    paper_issues = _local_issues(
-        shot2_720,
-        {"visual": "热气在纸面上逐笔舒展，纸面质感清晰"},
-        False,
-        False,
-        {"script": "纸面保持素净无字"},
-        "promo",
-    )
-    results.append(
-        _ok(
-            "纸面有痕迹时本机检查不能当成通过",
-            bool(paper_issues) and not judge_ok(True, [], paper_issues) and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
-            "；".join(str(item.get("detail") or "") for item in paper_issues),
+    if assets["a9_stills"] and assets["graphic_stills"]:
+        check_dir = Path(tempfile.mkdtemp(prefix="qianmu-vision-"))
+        shot2_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "2" / "still.png", check_dir / "shot2-720.png")
+        graphic_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "1" / "still.png", check_dir / "graphic-720.png")
+        graphic2_720 = fit_test_frame(_project("8d569dc3a8") / "shots" / "2" / "still.png", check_dir / "graphic2-720.png")
+        shot1_720 = fit_test_frame(_project("a9f2b69abf") / "shots" / "1" / "still.png", check_dir / "shot1-720.png")
+        paper_issues = _local_issues(
+            shot2_720,
+            {"visual": "热气在纸面上逐笔舒展，纸面质感清晰"},
+            False,
+            False,
+            {"script": "纸面保持素净无字"},
+            "promo",
         )
-    )
-    cup_issues = _local_issues(
-        graphic_720,
-        {"visual": "横版海报，浅色纸面，中间一只深色茶杯，没有字。"},
-        False,
-        False,
-        {},
-        "graphic",
-    )
-    results.append(
-        _ok(
-            "分镜要茶杯时圆环不能当成通过",
-            bool(cup_issues) and not judge_ok(True, [], cup_issues) and any("茶杯" in str(item.get("detail") or "") for item in cup_issues),
-            "；".join(str(item.get("detail") or "") for item in cup_issues),
+        results.append(
+            _ok(
+                "纸面有痕迹时本机检查不能当成通过",
+                bool(paper_issues) and not judge_ok(True, [], paper_issues) and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
+                "；".join(str(item.get("detail") or "") for item in paper_issues),
+            )
         )
-    )
+        cup_issues = _local_issues(
+            graphic_720,
+            {"visual": "横版海报，浅色纸面，中间一只深色茶杯，没有字。"},
+            False,
+            False,
+            {},
+            "graphic",
+        )
+        results.append(
+            _ok(
+                "分镜要茶杯时圆环不能当成通过",
+                bool(cup_issues) and not judge_ok(True, [], cup_issues) and any("茶杯" in str(item.get("detail") or "") for item in cup_issues),
+                "；".join(str(item.get("detail") or "") for item in cup_issues),
+            )
+        )
+    else:
+        results.append(_skip("纸面有痕迹时本机检查不能当成通过"))
+        results.append(_skip("分镜要茶杯时圆环不能当成通过"))
+        paper_issues = []
+        shot1_issues = []
+
     graphic_view = _fixture_view(fixtures, "8d569dc3a8")
     graphic_review = (graphic_view.get("payload") or {}).get("vision_review") or {}
     graphic_shot2 = next((item for item in graphic_review.get("shots") or [] if str(item.get("shot_id")) == "2"), {})
@@ -661,21 +719,24 @@ def run_check() -> dict[str, Any]:
             remaining_text or str(graphic_shot2.get("note") or ""),
         )
     )
-    circle_issues = _local_issues(
-        graphic2_720,
-        {"visual": "左格茶杯，右格小山。"},
-        False,
-        False,
-        {"script": "画面不要出字。纸面保持素面。"},
-        "graphic",
-    )
-    results.append(
-        _ok(
-            "画面里的圆不能当成纸面痕迹",
-            not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in circle_issues),
-            "；".join(str(item.get("detail") or "") for item in circle_issues) or "没有纸面痕迹",
+    if assets["a9_stills"] and assets["graphic_stills"]:
+        circle_issues = _local_issues(
+            graphic2_720,
+            {"visual": "左格茶杯，右格小山。"},
+            False,
+            False,
+            {"script": "画面不要出字。纸面保持素面。"},
+            "graphic",
         )
-    )
+        results.append(
+            _ok(
+                "画面里的圆不能当成纸面痕迹",
+                not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in circle_issues),
+                "；".join(str(item.get("detail") or "") for item in circle_issues) or "没有纸面痕迹",
+            )
+        )
+    else:
+        results.append(_skip("画面里的圆不能当成纸面痕迹"))
     results.append(
         _ok(
             "平面作品镜头2剩下问题不再写假的纸面痕迹",
@@ -683,24 +744,27 @@ def run_check() -> dict[str, Any]:
             remaining_text or str(graphic_shot2.get("note") or ""),
         )
     )
-    shot1_issues = _local_issues(
-        shot1_720,
-        {"visual": "窗边木桌，自然光斜落，一杯热茶静置，杯口升起一缕白气；旁边纸面素净无字"},
-        False,
-        False,
-        {"script": "纸面保持素净无字"},
-        "promo",
-    )
-    results.append(
-        _ok(
-            "浅淡痕迹和印刷字迹仍要拦住",
-            bool(shot1_issues)
-            and bool(paper_issues)
-            and any("纸面" in str(item.get("detail") or "") for item in shot1_issues)
-            and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
-            "镜头1：" + "；".join(str(item.get("detail") or "") for item in shot1_issues),
+    if assets["a9_stills"] and assets["graphic_stills"]:
+        shot1_issues = _local_issues(
+            shot1_720,
+            {"visual": "窗边木桌，自然光斜落，一杯热茶静置，杯口升起一缕白气；旁边纸面素净无字"},
+            False,
+            False,
+            {"script": "纸面保持素净无字"},
+            "promo",
         )
-    )
+        results.append(
+            _ok(
+                "浅淡痕迹和印刷字迹仍要拦住",
+                bool(shot1_issues)
+                and bool(paper_issues)
+                and any("纸面" in str(item.get("detail") or "") for item in shot1_issues)
+                and any("纸面" in str(item.get("detail") or "") for item in paper_issues),
+                "镜头1：" + "；".join(str(item.get("detail") or "") for item in shot1_issues),
+            )
+        )
+    else:
+        results.append(_skip("浅淡痕迹和印刷字迹仍要拦住"))
     look_sentence = "请只根据附图说明画面里有什么。不要改这部连环画。"
     results.append(
         _ok(
@@ -802,55 +866,64 @@ def run_check() -> dict[str, Any]:
     Image.new("RGB", (1424, 800), (245, 240, 230)).save(oversized)
     rejected, detail = _expect_reject(oversized, False, preview=True)
     results.append(_ok("试看画面超过 1280×720 要拦住", rejected and "1280" in detail, detail))
-    upright_land = _project("e929c30ed2") / "shots" / "1" / "still.png"
-    passed, detail = _expect_pass(upright_land, False, preview=False)
-    results.append(_ok("横屏正立图不能当成没有正立", passed, detail))
-    e929_local = _local_issues(
-        upright_land,
-        {"visual": "浅米白纸底，左格深色茶杯"},
-        False,
-        False,
-        {"script": (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8")},
-        "graphic",
-    )
-    results.append(
-        _ok(
-            "浅米白纸面看不到字迹时不能写成纸面有痕迹",
-            not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in e929_local),
-            "；".join(str(item.get("detail") or "") for item in e929_local) or "没有纸面痕迹",
+    if assets["e929"]:
+        upright_land = _project("e929c30ed2") / "shots" / "1" / "still.png"
+        passed, detail = _expect_pass(upright_land, False, preview=False)
+        results.append(_ok("横屏正立图不能当成没有正立", passed, detail))
+        e929_local = _local_issues(
+            upright_land,
+            {"visual": "浅米白纸底，左格深色茶杯"},
+            False,
+            False,
+            {"script": (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8")},
+            "graphic",
         )
-    )
-    poster_still = _project("71d992070b") / "shots" / "1" / "still.png"
-    poster_local = _local_issues(
-        poster_still,
-        {"visual": "横版海报，浅色纸面，中间一只深色茶杯。纸面素净。"},
-        False,
-        False,
-        {"script": (_project("71d992070b") / "剧本.md").read_text(encoding="utf-8")},
-        "graphic",
-    )
-    results.append(
-        _ok(
-            "干净浅色海报纸面不能写成纸面有痕迹",
-            poster_still.exists()
-            and not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in poster_local),
-            "；".join(str(item.get("detail") or "") for item in poster_local) or "没有纸面痕迹",
+        results.append(
+            _ok(
+                "浅米白纸面看不到字迹时不能写成纸面有痕迹",
+                not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in e929_local),
+                "；".join(str(item.get("detail") or "") for item in e929_local) or "没有纸面痕迹",
+            )
         )
-    )
+    else:
+        results.append(_skip("横屏正立图不能当成没有正立"))
+        results.append(_skip("浅米白纸面看不到字迹时不能写成纸面有痕迹"))
+    if assets["poster"]:
+        poster_still = _project("71d992070b") / "shots" / "1" / "still.png"
+        poster_local = _local_issues(
+            poster_still,
+            {"visual": "横版海报，浅色纸面，中间一只深色茶杯。纸面素净。"},
+            False,
+            False,
+            {"script": (_project("71d992070b") / "剧本.md").read_text(encoding="utf-8")},
+            "graphic",
+        )
+        results.append(
+            _ok(
+                "干净浅色海报纸面不能写成纸面有痕迹",
+                not any("纸面有字迹或浅淡痕迹" in str(item.get("detail") or "") for item in poster_local),
+                "；".join(str(item.get("detail") or "") for item in poster_local) or "没有纸面痕迹",
+            )
+        )
+    else:
+        results.append(_skip("干净浅色海报纸面不能写成纸面有痕迹"))
     from pipeline.project import keep_confirmed_script
 
-    dropped = keep_confirmed_script(
-        (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8"),
-        [{"id": "1", "visual": "浅米白纸底，整页左右两格等宽。左格内，深色茶杯。"}],
-        "graphic",
-    )
-    results.append(
-        _ok(
-            "分镜要保留确认稿右格小山",
-            "小山" in str(dropped[0].get("visual") or ""),
-            str(dropped[0].get("visual") or ""),
+    if assets["e929"]:
+        dropped = keep_confirmed_script(
+            (_project("e929c30ed2") / "剧本.md").read_text(encoding="utf-8"),
+            [{"id": "1", "visual": "浅米白纸底，整页左右两格等宽。左格内，深色茶杯。"}],
+            "graphic",
         )
-    )
+        results.append(
+            _ok(
+                "分镜要保留确认稿右格小山",
+                "小山" in str(dropped[0].get("visual") or ""),
+                str(dropped[0].get("visual") or ""),
+            )
+        )
+    else:
+        results.append(_skip("分镜要保留确认稿右格小山"))
     view_src = (ROOT / "app" / "web" / "src" / "workspace" / "useProjectWorkspace.ts").read_text(encoding="utf-8")
     results.append(
         _ok(
@@ -935,9 +1008,11 @@ def run_check() -> dict[str, Any]:
     )
 
     failed = [item for item in results if not item["ok"]]
+    skipped = [item["name"] for item in results if item.get("skipped")]
     return {
         "ok": not failed,
         "failed": failed,
+        "skipped": skipped,
         "results": results,
         "films": after,
     }

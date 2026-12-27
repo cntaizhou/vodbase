@@ -94,16 +94,31 @@
           <span class="muted wb-card-hint">{{ t("workbench.typesHint") }}</span>
         </template>
         <div class="type-grid">
-          <t-tooltip v-for="item in types" :key="item.id" :content="item.children.map(childName).join(' · ')">
-            <button type="button" class="type-card" @click="go(item)">
-              <span class="type-top">
-                <span class="type-seal">{{ typeSeal(item.id) }}</span>
-                <ArrowRightIcon size="16px" class="type-arrow" />
-              </span>
-              <span class="type-name">{{ kindName(item.id, item.name) }}</span>
-              <span class="type-children">{{ item.children.map(childName).join(" · ") }}</span>
-            </button>
-          </t-tooltip>
+          <button
+            v-for="item in types"
+            :key="item.id"
+            type="button"
+            class="type-card"
+            :style="typeStyle(item.id)"
+            @click="go(item)"
+          >
+            <span class="type-watermark" aria-hidden="true">{{ typeSeal(item.id) }}</span>
+            <span class="type-top">
+              <span class="type-badge"><component :is="typeMeta(item.id).icon" size="20px" /></span>
+              <span class="type-arrow"><ArrowRightIcon size="16px" /></span>
+            </span>
+            <span class="type-name">{{ kindName(item.id, item.name) }}</span>
+            <span class="type-chips">
+              <t-tooltip :content="item.children.map(childName).join(' · ')">
+                <span class="type-chip" v-for="name in shownChildren(item)" :key="name">{{ name }}</span>
+              </t-tooltip>
+              <span v-if="extraCount(item)" class="type-chip type-chip-more">+{{ extraCount(item) }}</span>
+            </span>
+            <span class="type-foot">
+              <span class="type-count">{{ t("workbench.typesCount", { n: item.children.length }) }}</span>
+              <span class="type-go">{{ t("workbench.typesStart") }}</span>
+            </span>
+          </button>
         </div>
       </t-card>
 
@@ -372,9 +387,11 @@ import {
   PaletteIcon,
   PlayCircleIcon,
   SearchIcon,
+  SoundIcon,
   TimeIcon,
   TranslateIcon,
   UsergroupIcon,
+  VideoCameraIcon,
   VideoIcon,
   ViewListIcon,
   ViewModuleIcon,
@@ -418,6 +435,36 @@ const SEALS: Record<string, string> = {
   audio: "声",
   social: "社",
 };
+
+// 每种作品类型的图标与主题色，让类型卡片一眼能分开
+const TYPE_META: Record<string, { icon: Component; tone: string; ink: string }> = {
+  drama: { icon: FilmIcon, tone: "#e8eef7", ink: "#2f5d9e" },
+  promo: { icon: VideoCameraIcon, tone: "#fdeee2", ink: "#b4622a" },
+  anime: { icon: PlayCircleIcon, tone: "#f1e9fa", ink: "#7040b5" },
+  graphic: { icon: PaletteIcon, tone: "#fdeaf0", ink: "#b83a68" },
+  three: { icon: LayersIcon, tone: "#e4f1f5", ink: "#1f6d80" },
+  audio: { icon: SoundIcon, tone: "#e9f4e8", ink: "#3f7d43" },
+  social: { icon: MobileIcon, tone: "#f7f0e2", ink: "#8a6a1f" },
+};
+
+function typeMeta(id: string) {
+  return TYPE_META[id] || { icon: AppIcon, tone: "#e7efe9", ink: "#1f4d3a" };
+}
+
+function typeStyle(id: string) {
+  const meta = typeMeta(id);
+  return { "--type-tone": meta.tone, "--type-ink": meta.ink };
+}
+
+const TYPE_CHIP_LIMIT = 3;
+
+function shownChildren(item: TypeItem) {
+  return item.children.slice(0, TYPE_CHIP_LIMIT).map(childName);
+}
+
+function extraCount(item: TypeItem) {
+  return Math.max(0, item.children.length - TYPE_CHIP_LIMIT);
+}
 
 const router = useRouter();
 const types = ref<TypeItem[]>([]);
@@ -897,29 +944,52 @@ function onGuideDone() {
 .type-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 .type-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 8px;
+  min-height: 168px;
   text-align: left;
+  overflow: hidden;
   background: #fff;
   color: var(--ink);
   border: 1px solid var(--wb-line);
-  border-radius: 14px;
-  padding: 14px 14px 12px;
+  border-radius: 16px;
+  padding: 16px 16px 14px;
   font-weight: 400;
   box-shadow: 0 1px 2px rgba(40, 32, 20, 0.04);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.type-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--type-ink, var(--brand));
+  opacity: 0.85;
 }
 .type-card:hover {
   background: #fff;
   color: var(--ink);
-  border-color: rgba(31, 77, 58, 0.4);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(40, 32, 20, 0.08);
+  border-color: var(--type-ink, var(--brand));
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(40, 32, 20, 0.1);
+}
+.type-watermark {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--type-tone, var(--brand-soft));
+  letter-spacing: 0;
+  user-select: none;
+  pointer-events: none;
 }
 .type-top {
   display: flex;
@@ -928,16 +998,35 @@ function onGuideDone() {
   width: 100%;
   margin-bottom: 2px;
 }
-.type-seal {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: linear-gradient(145deg, #e7efe9, #d3e4d9);
-  color: var(--brand);
+.type-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
-  font-size: 14px;
-  font-weight: 800;
+  background: var(--type-tone, var(--brand-soft));
+  color: var(--type-ink, var(--brand));
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.type-card:hover .type-badge {
+  transform: scale(1.06) rotate(-3deg);
+}
+.type-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #a8b0a8;
+  background: var(--surface-2);
+  transition: transform 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+.type-card:hover .type-arrow {
+  transform: translateX(3px);
+  color: #fff;
+  background: var(--type-ink, var(--brand));
 }
 .wb-type-seal {
   width: 28px;
@@ -951,23 +1040,62 @@ function onGuideDone() {
   font-weight: 700;
   flex-shrink: 0;
 }
-.type-arrow {
-  color: #a8b0a8;
-  transition: transform 0.18s ease, color 0.18s ease;
-}
-.type-card:hover .type-arrow {
-  transform: translateX(3px);
-  color: var(--brand);
-}
 .type-name {
-  font-size: 15px;
+  position: relative;
+  font-size: 15.5px;
   font-weight: 700;
   color: var(--ink);
+  letter-spacing: 0.01em;
 }
-.type-children {
-  font-size: 12px;
+.type-chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--wb-line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.type-chip-more {
   color: var(--muted);
-  line-height: 1.55;
+  background: #fff;
+  border-style: dashed;
+}
+.type-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--wb-line);
+}
+.type-count {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.type-go {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--type-ink, var(--brand));
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+.type-card:hover .type-go {
+  opacity: 1;
 }
 
 /* 两栏卡片 */

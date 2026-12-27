@@ -49,16 +49,21 @@ def cleanup(account_ids: list[str], project_ids: list[str]) -> None:
         conn.execute("DELETE FROM accounts WHERE id=?", (aid,))
     for pid in project_ids:
         conn.execute("DELETE FROM projects WHERE id=?", (pid,))
+        conn.execute("DELETE FROM trash WHERE id=?", (pid,))
         conn.execute("DELETE FROM conversations WHERE project_id=?", (pid,))
         conn.execute("DELETE FROM usage_log WHERE project_id=?", (pid,))
     conn.commit()
     conn.close()
-    for pid in project_ids:
-        folder = ROOT / "projects" / pid
-        if folder.exists():
-            import shutil
+    import shutil
 
-            shutil.rmtree(folder, ignore_errors=True)
+    for pid in project_ids:
+        for parent in (ROOT / "projects").glob("*"):
+            folder = parent / pid
+            if folder.is_dir():
+                shutil.rmtree(folder, ignore_errors=True)
+            # 临时测试账号的专属目录（如 projects/tmp-role-admin-xxx）清空后一并删掉
+            if parent.is_dir() and parent.name.startswith("tmp-role-") and not any(parent.iterdir()):
+                parent.rmdir()
 
 
 def main() -> int:

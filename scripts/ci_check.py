@@ -1,7 +1,7 @@
 """CI 可跑的轻量自检：只依赖标准库，不需要本机作品和视频素材。
 
 用法：python scripts/ci_check.py
-本机完整的 74 项验收检查仍用 python -m pipeline.constraint_check（需要本机作品与素材）。
+本机验收检查仍用 python -m pipeline.constraint_check（本机验收作品与素材被清理后，文件类检查会标成 skipped 并在结果里写明原因）。
 """
 
 from __future__ import annotations
@@ -380,6 +380,14 @@ def main() -> int:
         all(name in cost_src for name in ("_credit_second_price", "_minute_price", "_char_price"))
         and "积分" in cost_src
         and "万字符" in cost_src,
+    )
+    constraint_src = read("pipeline/constraint_check.py")
+    check(
+        "约束检查在验收素材缺失时标记跳过而不是崩溃",
+        "def _skip(" in constraint_src
+        and '"skipped": skipped' in constraint_src
+        and 'assets["phase2"]' in constraint_src
+        and 'results.append(_skip(' in constraint_src,
     )
     check(
         "列表页已改用 TDesign 表格且无原生表格残留",
