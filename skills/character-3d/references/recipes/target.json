@@ -1,0 +1,11 @@
+{
+  "role": "head",
+  "requires": [
+    "blink",
+    "vowels"
+  ],
+  "ratios": {
+    "width_height": 0.8,
+    "eye_separation": 0.42
+  }
+}

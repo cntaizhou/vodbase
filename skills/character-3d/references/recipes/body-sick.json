@@ -1,0 +1,10 @@
+{
+  "body": "SiroinoSotai_PC",
+  "head": "Face",
+  "leg_scale": 1.035,
+  "hip_scale": 1.02,
+  "shoulder_scale": 0.99,
+  "exclude": [
+    "Socks"
+  ]
+}

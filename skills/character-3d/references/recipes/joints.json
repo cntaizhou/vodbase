@@ -1,0 +1,59 @@
+{
+  "tests": [
+    {
+      "name": "raise",
+      "object": "SiroinoSotai_PC",
+      "bones": {
+        "UpperArm_L": [
+          0,
+          0,
+          45
+        ]
+      }
+    },
+    {
+      "name": "elbow",
+      "object": "SiroinoSotai_PC",
+      "bones": {
+        "LowerArm_L": [
+          70,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "wrist",
+      "object": "SiroinoSotai_PC",
+      "bones": {
+        "Hand_L": [
+          0,
+          50,
+          0
+        ]
+      }
+    },
+    {
+      "name": "knee",
+      "object": "SiroinoSotai_PC",
+      "bones": {
+        "LowerLeg_L": [
+          50,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "index",
+      "object": "SiroinoSotai_PC",
+      "bones": {
+        "IndexProximal_L": [
+          0,
+          0,
+          38
+        ]
+      }
+    }
+  ]
+}

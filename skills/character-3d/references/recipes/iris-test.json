@@ -1,0 +1,49 @@
+{
+  "tests": [
+    {
+      "name": "half",
+      "object": "Face",
+      "companions": [
+        "Echo_EyeL",
+        "Echo_EyeR"
+      ],
+      "keys": {
+        "blink": 0.5
+      }
+    },
+    {
+      "name": "blink",
+      "object": "Face",
+      "companions": [
+        "Echo_EyeL",
+        "Echo_EyeR"
+      ],
+      "keys": {
+        "blink": 1
+      }
+    },
+    {
+      "name": "vowel",
+      "object": "Face",
+      "companions": [
+        "Echo_EyeL",
+        "Echo_EyeR"
+      ],
+      "keys": {
+        "jawOpen": 1
+      }
+    },
+    {
+      "name": "combined",
+      "object": "Face",
+      "companions": [
+        "Echo_EyeL",
+        "Echo_EyeR"
+      ],
+      "keys": {
+        "blink": 1,
+        "jawOpen": 0.55
+      }
+    }
+  ]
+}

@@ -1,0 +1,1295 @@
+{
+ "about": "千幕本地风格目录：只保留 Lemo-Opuscar 风格的名称、分类和用途元数据，用于风格选择；不复制其风格文档（CC BY-NC 4.0）与演示素材。渲染由千幕自写代码完成。",
+ "source": "https://github.com/lemomo-ai/lemo-opuscar",
+ "license_note": "代码 MIT；风格文档 CC BY-NC 4.0（未复制）；演示素材未带入",
+ "count": 99,
+ "styles": [
+  {
+   "slug": "archive-lighttable",
+   "en": "Archive Light Table",
+   "cn": "档案看片台",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Brand history",
+    "Archive stories",
+    "Museums"
+   ],
+   "folder": "archive-lighttable"
+  },
+  {
+   "slug": "art-deco",
+   "en": "Art Deco",
+   "cn": "装饰艺术",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Luxury & hospitality",
+    "Galas",
+    "Invitations"
+   ],
+   "folder": "art-deco"
+  },
+  {
+   "slug": "ascii-crt",
+   "en": "CRT ASCII Terminal",
+   "cn": "CRT 字符终端",
+   "category_en": "Film & Tape",
+   "category_cn": "胶片录像",
+   "uses": [
+    "Developer tools",
+    "Sci-fi",
+    "Tech brands"
+   ],
+   "folder": "ascii-crt"
+  },
+  {
+   "slug": "assembly-line-diagram",
+   "en": "Assembly-Line Diagram",
+   "cn": "流水线图解",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "How a process works",
+    "Biology and medicine",
+    "Supply chains and pipelines"
+   ],
+   "folder": "assembly-line-diagram"
+  },
+  {
+   "slug": "backrooms",
+   "en": "Liminal Found Footage",
+   "cn": "后室录像带",
+   "category_en": "Film & Tape",
+   "category_cn": "胶片录像",
+   "uses": [
+    "Horror",
+    "Mystery & ARG",
+    "Game teasers"
+   ],
+   "folder": "backrooms"
+  },
+  {
+   "slug": "bauhaus-shapes",
+   "en": "Bauhaus Shapes",
+   "cn": "包豪斯几何",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Finance and economics explainers",
+    "Mechanisms and principles",
+    "Titles and chapter cards"
+   ],
+   "folder": "bauhaus-shapes"
+  },
+  {
+   "slug": "blueprint",
+   "en": "Blueprint",
+   "cn": "工程蓝图",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "Engineering",
+    "Hardware launches",
+    "Tech explainers"
+   ],
+   "folder": "blueprint"
+  },
+  {
+   "slug": "brick-toy",
+   "en": "Brick Toy",
+   "cn": "积木玩具",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Toys & kids",
+    "Product builds",
+    "Space"
+   ],
+   "folder": "brick-toy"
+  },
+  {
+   "slug": "briefing-board",
+   "en": "Engineering Briefing Board",
+   "cn": "工程简报板",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Engineering",
+    "Option comparisons",
+    "Briefings"
+   ],
+   "folder": "briefing-board"
+  },
+  {
+   "slug": "caption-news",
+   "en": "Caption News",
+   "cn": "字幕新闻",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "Social news",
+    "Report explainers",
+    "Data shorts"
+   ],
+   "folder": "caption-news"
+  },
+  {
+   "slug": "cel-anime-80s",
+   "en": "80s Cel Anime",
+   "cn": "80 年代赛璐璐动画",
+   "category_en": "Cartoons",
+   "category_cn": "卡通动画",
+   "uses": [
+    "Music videos",
+    "Game trailers",
+    "Nostalgia"
+   ],
+   "folder": "cel-anime-80s"
+  },
+  {
+   "slug": "chalkboard",
+   "en": "Chalkboard",
+   "cn": "黑板粉笔",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Word origins",
+    "Myth-busting",
+    "Lessons"
+   ],
+   "folder": "chalkboard"
+  },
+  {
+   "slug": "circuit-board",
+   "en": "Circuit Board",
+   "cn": "电路板",
+   "category_en": "Light & Lines",
+   "category_cn": "发光线条",
+   "uses": [
+    "Energy",
+    "Supply chains",
+    "Devices"
+   ],
+   "folder": "circuit-board"
+  },
+  {
+   "slug": "city-symphony",
+   "en": "City Symphony",
+   "cn": "城市交响曲",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "City films",
+    "Music montages",
+    "Openers"
+   ],
+   "folder": "city-symphony"
+  },
+  {
+   "slug": "colored-pencil",
+   "en": "Colored-Pencil Science Illustration",
+   "cn": "彩铅科普插画",
+   "category_en": "Painting & Illustration",
+   "category_cn": "绘画插画",
+   "uses": [
+    "Natural-science cutaways",
+    "Picture-book explainers",
+    "Hidden structures and processes"
+   ],
+   "folder": "colored-pencil"
+  },
+  {
+   "slug": "comic-history",
+   "en": "Comic History Cartoon",
+   "cn": "搞笑历史卡通",
+   "category_en": "Cartoons",
+   "category_cn": "卡通动画",
+   "uses": [
+    "Territorial changes in history",
+    "Light explainers on geopolitics",
+    "Market share and turf-war stories"
+   ],
+   "folder": "comic-history"
+  },
+  {
+   "slug": "countdown",
+   "en": "Live Countdown Split-screen",
+   "cn": "实时倒计时分屏",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "Launches",
+    "Countdowns",
+    "Live events"
+   ],
+   "folder": "countdown"
+  },
+  {
+   "slug": "crayon-book",
+   "en": "Crayon Picture Book",
+   "cn": "蜡笔儿童绘本",
+   "category_en": "Painting & Illustration",
+   "category_cn": "绘画插画",
+   "uses": [
+    "Picture books",
+    "Bedtime stories",
+    "Kids' learning"
+   ],
+   "folder": "crayon-book"
+  },
+  {
+   "slug": "crayon-world",
+   "en": "Crayon World 3D",
+   "cn": "蜡笔立体世界",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Short stories",
+    "Tributes",
+    "Journeys"
+   ],
+   "folder": "crayon-world"
+  },
+  {
+   "slug": "dark-documentary",
+   "en": "Radar Sweep Documentary",
+   "cn": "雷达扫描纪录片",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "History of science and engineering",
+    "Archaeology, sites and reconstructions",
+    "Astronomy, deep space and survey"
+   ],
+   "folder": "dark-documentary"
+  },
+  {
+   "slug": "dark-keynote",
+   "en": "Dark Tech Keynote",
+   "cn": "暗色科技发布",
+   "category_en": "Screens & Interfaces",
+   "category_cn": "屏幕界面",
+   "uses": [
+    "Product launches",
+    "SaaS",
+    "Keynotes"
+   ],
+   "folder": "dark-keynote"
+  },
+  {
+   "slug": "data-physical",
+   "en": "Data Physicalization",
+   "cn": "数据实物化",
+   "category_en": "Data & Maps",
+   "category_cn": "数据地图",
+   "uses": [
+    "Annual reports",
+    "Investor decks",
+    "Energy data"
+   ],
+   "folder": "data-physical"
+  },
+  {
+   "slug": "dataviz",
+   "en": "Data Storytelling",
+   "cn": "数据叙事",
+   "category_en": "Data & Maps",
+   "category_cn": "数据地图",
+   "uses": [
+    "Data journalism",
+    "Reports",
+    "Climate & science"
+   ],
+   "folder": "dataviz"
+  },
+  {
+   "slug": "desktop-flythrough",
+   "en": "Tabletop App Flythrough",
+   "cn": "桌面卡片穿梭",
+   "category_en": "Screens & Interfaces",
+   "category_cn": "屏幕界面",
+   "uses": [
+    "App explainers",
+    "Workflows",
+    "Products"
+   ],
+   "folder": "desktop-flythrough"
+  },
+  {
+   "slug": "double-exposure",
+   "en": "Double Exposure",
+   "cn": "双重曝光",
+   "category_en": "Film & Tape",
+   "category_cn": "胶片录像",
+   "uses": [
+    "Brand and city films",
+    "Documentary and series openings",
+    "Music video intros"
+   ],
+   "folder": "double-exposure"
+  },
+  {
+   "slug": "engraving",
+   "en": "Copperplate Engraving",
+   "cn": "铜版画",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Museum labels",
+    "Science explainers",
+    "Brand heritage"
+   ],
+   "folder": "engraving"
+  },
+  {
+   "slug": "firefly-pointillism",
+   "en": "Firefly Pointillism",
+   "cn": "萤火光点",
+   "category_en": "Light & Lines",
+   "category_cn": "发光线条",
+   "uses": [
+    "Picture-book stories",
+    "Many becoming one",
+    "Night and nature lyric"
+   ],
+   "folder": "firefly-pointillism"
+  },
+  {
+   "slug": "flat-space-explainer",
+   "en": "Scale Zoom Explainer",
+   "cn": "扁平尺度漫游",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Science explainers",
+    "Scale and size",
+    "Classroom"
+   ],
+   "folder": "flat-space-explainer"
+  },
+  {
+   "slug": "flow-field",
+   "en": "Flow-field Wind Lines",
+   "cn": "流场风线",
+   "category_en": "Light & Lines",
+   "category_cn": "发光线条",
+   "uses": [
+    "Storms, monsoons and other weather",
+    "Ocean currents and river floods",
+    "Any flow measured against a threshold"
+   ],
+   "folder": "flow-field"
+  },
+  {
+   "slug": "game-show",
+   "en": "Rhythm Game Show",
+   "cn": "节奏综艺",
+   "category_en": "Games",
+   "category_cn": "电子游戏",
+   "uses": [
+    "Tech timelines",
+    "Year in review",
+    "Variety shows"
+   ],
+   "folder": "game-show"
+  },
+  {
+   "slug": "gilded-illumination",
+   "en": "Gilded Illumination",
+   "cn": "金箔彩绘",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Fables and picture-book stories",
+    "Holiday and festival shorts",
+    "Brand and origin stories"
+   ],
+   "folder": "gilded-illumination"
+  },
+  {
+   "slug": "glass-product",
+   "en": "Glass Product Render",
+   "cn": "玻璃质感产品",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Product launches",
+    "Consumer tech",
+    "Beauty"
+   ],
+   "folder": "glass-product"
+  },
+  {
+   "slug": "halftone-dossier",
+   "en": "Halftone Dossier",
+   "cn": "网点档案",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Humour",
+    "Pet content",
+    "Social shorts"
+   ],
+   "folder": "halftone-dossier"
+  },
+  {
+   "slug": "hardcore-info",
+   "en": "Line-Art Cutaway",
+   "cn": "线稿剖面图解",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "Hardware explainers",
+    "Product engineering",
+    "Science education"
+   ],
+   "folder": "hardcore-info"
+  },
+  {
+   "slug": "hd-2d",
+   "en": "2.5D Pixel Art",
+   "cn": "2.5D 像素",
+   "category_en": "Games",
+   "category_cn": "电子游戏",
+   "uses": [
+    "Game trailers",
+    "Fantasy",
+    "Story films"
+   ],
+   "folder": "hd-2d"
+  },
+  {
+   "slug": "hologram-hud",
+   "en": "Sci-fi Hologram HUD",
+   "cn": "科幻全息界面",
+   "category_en": "Screens & Interfaces",
+   "category_cn": "屏幕界面",
+   "uses": [
+    "Spec walkthroughs",
+    "Launch videos",
+    "Trade shows"
+   ],
+   "folder": "hologram-hud"
+  },
+  {
+   "slug": "impasto",
+   "en": "Impasto Oil Painting",
+   "cn": "油画厚涂",
+   "category_en": "Painting & Illustration",
+   "category_cn": "绘画插画",
+   "uses": [
+    "Music videos",
+    "Art & culture",
+    "Emotional ads"
+   ],
+   "folder": "impasto"
+  },
+  {
+   "slug": "ink-wash",
+   "en": "Chinese Ink Wash",
+   "cn": "中国水墨",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Wuxia",
+    "Cultural brands",
+    "Poetry"
+   ],
+   "folder": "ink-wash"
+  },
+  {
+   "slug": "instruction-manual",
+   "en": "Instruction Manual Art",
+   "cn": "说明书插画",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "Assembly and set-up guides",
+    "Safety instructions",
+    "Product onboarding"
+   ],
+   "folder": "instruction-manual"
+  },
+  {
+   "slug": "ipad-sketch",
+   "en": "Tablet Sketch Explainer",
+   "cn": "平板速写讲解",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Food & drink explainers",
+    "Craft and how-to",
+    "Lifestyle science"
+   ],
+   "folder": "ipad-sketch"
+  },
+  {
+   "slug": "iso-infographic",
+   "en": "Isometric Infographic",
+   "cn": "等距信息图",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "Process explainers",
+    "Supply chains",
+    "Annual reports"
+   ],
+   "folder": "iso-infographic"
+  },
+  {
+   "slug": "isometric-picture-book",
+   "en": "Isometric People Scene",
+   "cn": "等距小人场景",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Everyday rules",
+    "Queues",
+    "Comparisons"
+   ],
+   "folder": "isometric-picture-book"
+  },
+  {
+   "slug": "kino-montage",
+   "en": "Constructivist Montage",
+   "cn": "构成主义蒙太奇",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "Industry histories",
+    "Milestones",
+    "Collective effort"
+   ],
+   "folder": "kino-montage"
+  },
+  {
+   "slug": "lidar-survey",
+   "en": "LiDAR Survey",
+   "cn": "点云测绘",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Heritage",
+    "Environment",
+    "Site surveys"
+   ],
+   "folder": "lidar-survey"
+  },
+  {
+   "slug": "living-screencast",
+   "en": "Mascot Screencast",
+   "cn": "像素小人录屏",
+   "category_en": "Screens & Interfaces",
+   "category_cn": "屏幕界面",
+   "uses": [
+    "Product tutorials",
+    "Feature launches",
+    "Onboarding"
+   ],
+   "folder": "living-screencast"
+  },
+  {
+   "slug": "lowpoly-island",
+   "en": "Low-poly Isometric Island",
+   "cn": "低多边形等距",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Game trailers",
+    "World building",
+    "Calm content"
+   ],
+   "folder": "lowpoly-island"
+  },
+  {
+   "slug": "manga-panels",
+   "en": "Manga Panels",
+   "cn": "黑白漫画分格",
+   "category_en": "Cartoons",
+   "category_cn": "卡通动画",
+   "uses": [
+    "Music videos",
+    "Product launches",
+    "Anime openings"
+   ],
+   "folder": "manga-panels"
+  },
+  {
+   "slug": "map-explainer",
+   "en": "3D Map Explainer",
+   "cn": "立体地图解说",
+   "category_en": "Data & Maps",
+   "category_cn": "数据地图",
+   "uses": [
+    "News and geopolitics",
+    "Energy, trade and shipping",
+    "Rivers, borders and terrain"
+   ],
+   "folder": "map-explainer"
+  },
+  {
+   "slug": "marker-paper",
+   "en": "Marker on Paper",
+   "cn": "马克笔白纸速写",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Worked problems",
+    "Science explainers",
+    "Lessons"
+   ],
+   "folder": "marker-paper"
+  },
+  {
+   "slug": "memphis-diorama",
+   "en": "Memphis Diorama",
+   "cn": "孟菲斯微缩景观",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Web heroes",
+    "Ambient loops",
+    "Seasons"
+   ],
+   "folder": "memphis-diorama"
+  },
+  {
+   "slug": "microgame",
+   "en": "Microgame Frenzy",
+   "cn": "微游戏快闪",
+   "category_en": "Games",
+   "category_cn": "电子游戏",
+   "uses": [
+    "Game trailers",
+    "Onboarding",
+    "Social shorts"
+   ],
+   "folder": "microgame"
+  },
+  {
+   "slug": "microscope",
+   "en": "Under the Microscope",
+   "cn": "显微镜下",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Biomedicine",
+    "Materials science",
+    "Skincare science"
+   ],
+   "folder": "microscope"
+  },
+  {
+   "slug": "midcentury-toon",
+   "en": "Mid-century Cartoon",
+   "cn": "50s 扁平卡通",
+   "category_en": "Cartoons",
+   "category_cn": "卡通动画",
+   "uses": [
+    "Set-up guides",
+    "Help centres",
+    "How-to"
+   ],
+   "folder": "midcentury-toon"
+  },
+  {
+   "slug": "neon-tubes",
+   "en": "Neon Tubes",
+   "cn": "霓虹灯管",
+   "category_en": "Light & Lines",
+   "category_cn": "发光线条",
+   "uses": [
+    "Shop openings and mascot stories",
+    "Nightlife and city-pop music videos",
+    "City and festival night idents"
+   ],
+   "folder": "neon-tubes"
+  },
+  {
+   "slug": "news-package",
+   "en": "Broadcast News Package",
+   "cn": "电视新闻包装",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "News round-ups",
+    "Bulletins",
+    "Market updates"
+   ],
+   "folder": "news-package"
+  },
+  {
+   "slug": "newsreel",
+   "en": "1920s Newsreel",
+   "cn": "1920s 新闻影片",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "History stories",
+    "Fads & eras",
+    "Anniversaries"
+   ],
+   "folder": "newsreel"
+  },
+  {
+   "slug": "one-bit-dither",
+   "en": "1-bit Dither",
+   "cn": "1-bit 点阵",
+   "category_en": "Screens & Interfaces",
+   "category_cn": "屏幕界面",
+   "uses": [
+    "History told through a chain of media",
+    "Printing, scanning and signals",
+    "Night scenes and space"
+   ],
+   "folder": "one-bit-dither"
+  },
+  {
+   "slug": "one-line",
+   "en": "One-line Drawing",
+   "cn": "一笔画",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Brand stories",
+    "Life milestones",
+    "Minimal ads"
+   ],
+   "folder": "one-line"
+  },
+  {
+   "slug": "oscilloscope-math",
+   "en": "Oscilloscope Math",
+   "cn": "示波器数学",
+   "category_en": "Light & Lines",
+   "category_cn": "发光线条",
+   "uses": [
+    "Maths and physics lessons",
+    "Signals and electronics",
+    "Science explainers"
+   ],
+   "folder": "oscilloscope-math"
+  },
+  {
+   "slug": "paper-lantern",
+   "en": "Paper-cut Lightbox",
+   "cn": "纸雕灯影",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Journeys and travel",
+    "Farewells and anniversaries",
+    "Places and their stories"
+   ],
+   "folder": "paper-lantern"
+  },
+  {
+   "slug": "paper-popup",
+   "en": "Paper Pop-up Book",
+   "cn": "纸片立体书",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "Children's books",
+    "Game trailers",
+    "Story films"
+   ],
+   "folder": "paper-popup"
+  },
+  {
+   "slug": "papercut-red",
+   "en": "Red Paper-cut",
+   "cn": "红色窗花剪纸",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Lunar New Year",
+    "Festive greetings",
+    "Folk tales"
+   ],
+   "folder": "papercut-red"
+  },
+  {
+   "slug": "pen-plotter",
+   "en": "Pen Plotter",
+   "cn": "笔式绘图仪",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "Maps and terrain",
+    "Measurements and records",
+    "Generative and data drawings"
+   ],
+   "folder": "pen-plotter"
+  },
+  {
+   "slug": "pictogram-motion",
+   "en": "Pictogram Motion",
+   "cn": "象形运动图形",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Public services and city stories",
+    "Brand and event identity films",
+    "Explainers told through signs and objects"
+   ],
+   "folder": "pictogram-motion"
+  },
+  {
+   "slug": "pip-simulation",
+   "en": "Blob Simulation",
+   "cn": "小人模拟实验",
+   "category_en": "Data & Maps",
+   "category_cn": "数据地图",
+   "uses": [
+    "Evolution and natural selection",
+    "Game theory and agent-based models",
+    "Epidemics, queues and markets"
+   ],
+   "folder": "pip-simulation"
+  },
+  {
+   "slug": "pixel-rpg",
+   "en": "16-bit Pixel RPG",
+   "cn": "16-bit 像素 RPG",
+   "category_en": "Games",
+   "category_cn": "电子游戏",
+   "uses": [
+    "Game trailers",
+    "Recaps",
+    "Nostalgia"
+   ],
+   "folder": "pixel-rpg"
+  },
+  {
+   "slug": "pop-art",
+   "en": "Pop Art",
+   "cn": "波普艺术",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Everyday-object explainers",
+    "Brand and product posters",
+    "Small data stories"
+   ],
+   "folder": "pop-art"
+  },
+  {
+   "slug": "precise-mechanism",
+   "en": "Color-Coded Mechanism",
+   "cn": "分色机械图解",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "How machines work",
+    "Product and engineering explainers",
+    "Science teaching"
+   ],
+   "folder": "precise-mechanism"
+  },
+  {
+   "slug": "printed-long-take",
+   "en": "Scratchboard Long Take",
+   "cn": "刮版画长镜头",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Journeys",
+    "Wildlife",
+    "Landscapes"
+   ],
+   "folder": "printed-long-take"
+  },
+  {
+   "slug": "risograph",
+   "en": "Risograph Print",
+   "cn": "孔版印刷",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Indie brands",
+    "Zines",
+    "Lifestyle"
+   ],
+   "folder": "risograph"
+  },
+  {
+   "slug": "rubber-hose",
+   "en": "1930s Rubber Hose Cartoon",
+   "cn": "1930s 橡皮管卡通",
+   "category_en": "Cartoons",
+   "category_cn": "卡通动画",
+   "uses": [
+    "Food & drink",
+    "Retro ads",
+    "Kids"
+   ],
+   "folder": "rubber-hose"
+  },
+  {
+   "slug": "satellite-briefing",
+   "en": "Satellite Briefing",
+   "cn": "卫星简报",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Climate",
+    "News explainers",
+    "Geography"
+   ],
+   "folder": "satellite-briefing"
+  },
+  {
+   "slug": "scifi-toon",
+   "en": "Sci-Fi Sitcom Toon",
+   "cn": "科幻情景喜剧卡通",
+   "category_en": "Cartoons",
+   "category_cn": "卡通动画",
+   "uses": [
+    "Comedy",
+    "Tech brands",
+    "Social shorts"
+   ],
+   "folder": "scifi-toon"
+  },
+  {
+   "slug": "scratch-film",
+   "en": "Scratch Film",
+   "cn": "胶片直刻",
+   "category_en": "Film & Tape",
+   "category_cn": "胶片录像",
+   "uses": [
+    "Things that happen in the dark",
+    "One mark to a whole system",
+    "Small adventures told in light and shadow"
+   ],
+   "folder": "scratch-film"
+  },
+  {
+   "slug": "security-xray",
+   "en": "Security X-ray",
+   "cn": "安检 X 光",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Airport and customs screening",
+    "Parcel and cargo inspection",
+    "Product internals"
+   ],
+   "folder": "security-xray"
+  },
+  {
+   "slug": "shadow-puppet",
+   "en": "Shadow Puppetry",
+   "cn": "皮影戏",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Myths & folklore",
+    "Heritage",
+    "Festivals"
+   ],
+   "folder": "shadow-puppet"
+  },
+  {
+   "slug": "silent-film",
+   "en": "1920s Silent Film",
+   "cn": "1920s 默片",
+   "category_en": "Film & Tape",
+   "category_cn": "胶片录像",
+   "uses": [
+    "Comedy",
+    "Retro brands",
+    "Silent storytelling"
+   ],
+   "folder": "silent-film"
+  },
+  {
+   "slug": "silhouette-rhythm",
+   "en": "Silhouette Rhythm",
+   "cn": "剪影律动",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Music videos",
+    "Sports and team films",
+    "Nature and festival openers"
+   ],
+   "folder": "silhouette-rhythm"
+  },
+  {
+   "slug": "silkscreen-poster",
+   "en": "Silkscreen Travel Poster",
+   "cn": "丝印旅行海报",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Destination guides",
+    "Tourism",
+    "Event posters"
+   ],
+   "folder": "silkscreen-poster"
+  },
+  {
+   "slug": "sketchnote",
+   "en": "Sketchnote",
+   "cn": "视觉笔记",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Lecture notes",
+    "Science explainers",
+    "One-page summaries"
+   ],
+   "folder": "sketchnote"
+  },
+  {
+   "slug": "spreadsheet",
+   "en": "Spreadsheet Film",
+   "cn": "表格动画",
+   "category_en": "Screens & Interfaces",
+   "category_cn": "屏幕界面",
+   "uses": [
+    "Data literacy",
+    "Finance & costs",
+    "Analytics explainers"
+   ],
+   "folder": "spreadsheet"
+  },
+  {
+   "slug": "spy-titles",
+   "en": "60s Spy Title Sequence",
+   "cn": "60s 间谍片头",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Title sequences",
+    "Event openers",
+    "Trailers"
+   ],
+   "folder": "spy-titles"
+  },
+  {
+   "slug": "stained-glass",
+   "en": "Stained Glass",
+   "cn": "彩色玻璃窗",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Legends",
+    "Heritage",
+    "Holiday stories"
+   ],
+   "folder": "stained-glass"
+  },
+  {
+   "slug": "stick-explainer",
+   "en": "Stick-figure Explainer",
+   "cn": "火柴人讲解",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Science explainers",
+    "Networks & social ideas",
+    "Data comparisons"
+   ],
+   "folder": "stick-explainer"
+  },
+  {
+   "slug": "swiss-motion",
+   "en": "Swiss Motion Graphics",
+   "cn": "瑞士动态排版",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Brand identity",
+    "Events",
+    "Design education"
+   ],
+   "folder": "swiss-motion"
+  },
+  {
+   "slug": "teardown",
+   "en": "Exploded Teardown",
+   "cn": "产品拆解",
+   "category_en": "Line Diagrams",
+   "category_cn": "线稿图解",
+   "uses": [
+    "Hardware launches",
+    "Product pages",
+    "Spec explainers"
+   ],
+   "folder": "teardown"
+  },
+  {
+   "slug": "telestrator",
+   "en": "Sports Telestrator",
+   "cn": "体育战术板",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "Sports analysis",
+    "Match recaps",
+    "Coaching"
+   ],
+   "folder": "telestrator"
+  },
+  {
+   "slug": "text-flash-cuts",
+   "en": "Text Flash Cuts",
+   "cn": "文字闪切",
+   "category_en": "Graphic & Type",
+   "category_cn": "平面排版",
+   "uses": [
+    "Suspense & drama trailers",
+    "Title sequences",
+    "Manifesto films"
+   ],
+   "folder": "text-flash-cuts"
+  },
+  {
+   "slug": "thermal-camera",
+   "en": "Thermal Camera",
+   "cn": "热成像",
+   "category_en": "Instruments & Evidence",
+   "category_cn": "仪器实证",
+   "uses": [
+    "Building and energy inspection",
+    "Wildlife at night",
+    "Machines and electrics"
+   ],
+   "folder": "thermal-camera"
+  },
+  {
+   "slug": "tilt-shift",
+   "en": "Tilt-Shift Miniature",
+   "cn": "移轴微缩",
+   "category_en": "3D & Miniature",
+   "category_cn": "立体微缩",
+   "uses": [
+    "City promos",
+    "Real estate",
+    "Transport"
+   ],
+   "folder": "tilt-shift"
+  },
+  {
+   "slug": "transit-map",
+   "en": "Transit Map",
+   "cn": "地铁线路图",
+   "category_en": "Data & Maps",
+   "category_cn": "数据地图",
+   "uses": [
+    "Transport",
+    "Growth over time",
+    "Networks"
+   ],
+   "folder": "transit-map"
+  },
+  {
+   "slug": "ukiyoe",
+   "en": "Ukiyo-e",
+   "cn": "浮世绘",
+   "category_en": "Traditional Crafts",
+   "category_cn": "传统工艺",
+   "uses": [
+    "Travel",
+    "Japanese culture",
+    "Poetry"
+   ],
+   "folder": "ukiyoe"
+  },
+  {
+   "slug": "urban-sketch",
+   "en": "Urban Sketch · Pen & Wash",
+   "cn": "钢笔淡彩",
+   "category_en": "Painting & Illustration",
+   "category_cn": "绘画插画",
+   "uses": [
+    "City & travel",
+    "Architecture",
+    "Lifestyle brands"
+   ],
+   "folder": "urban-sketch"
+  },
+  {
+   "slug": "vintage-collage",
+   "en": "Vintage Engraving Collage",
+   "cn": "复古版画拼贴",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "The history of an object",
+    "Magazine-style explainers on ideas and society",
+    "Archive and collecting stories"
+   ],
+   "folder": "vintage-collage"
+  },
+  {
+   "slug": "visual-investigation",
+   "en": "Visual Investigation",
+   "cn": "视觉调查",
+   "category_en": "Edit & Documentary",
+   "category_cn": "剪辑纪实",
+   "uses": [
+    "Reconstructions",
+    "Fact-checks",
+    "Incident reports"
+   ],
+   "folder": "visual-investigation"
+  },
+  {
+   "slug": "watercolor",
+   "en": "Watercolor Brush",
+   "cn": "水彩笔刷",
+   "category_en": "Painting & Illustration",
+   "category_cn": "绘画插画",
+   "uses": [
+    "Nature documentary",
+    "Travel",
+    "Science explainers"
+   ],
+   "folder": "watercolor"
+  },
+  {
+   "slug": "white-model",
+   "en": "Projection-Mapped Model",
+   "cn": "白模投影",
+   "category_en": "Data & Maps",
+   "category_cn": "数据地图",
+   "uses": [
+    "Urban planning",
+    "Exhibitions",
+    "City data"
+   ],
+   "folder": "white-model"
+  },
+  {
+   "slug": "whiteboard",
+   "en": "Whiteboard Explainer",
+   "cn": "白板讲解",
+   "category_en": "Sketch & Board",
+   "category_cn": "速写板书",
+   "uses": [
+    "Explainers",
+    "Online courses",
+    "Science"
+   ],
+   "folder": "whiteboard"
+  },
+  {
+   "slug": "woodcut",
+   "en": "Woodcut Print",
+   "cn": "木刻版画",
+   "category_en": "Print & Printmaking",
+   "category_cn": "印刷版画",
+   "uses": [
+    "Folk tales",
+    "Craft brands",
+    "Book trailers"
+   ],
+   "folder": "woodcut"
+  }
+ ]
+}

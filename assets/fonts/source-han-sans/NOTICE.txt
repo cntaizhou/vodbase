@@ -1,0 +1,7 @@
+思源黑体 Source Han Sans，简体中国子集 CN。
+
+版权与许可证见同目录 LICENSE.txt。
+许可证：SIL Open Font License 1.1。
+官方地址：https://github.com/adobe-fonts/source-han-sans
+
+可以商用，可以随软件分发。字体本身不能单独出售。再分发时须附带本版权声明和许可证全文。

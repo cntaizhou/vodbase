@@ -1,0 +1,37 @@
+{
+  "tests": [
+    {
+      "name": "half",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "EYE_Close": 0.5
+      }
+    },
+    {
+      "name": "blink",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "EYE_Close": 1
+      }
+    },
+    {
+      "name": "vowel",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "MTH_A": 1
+      }
+    },
+    {
+      "name": "combined",
+      "object": "Face",
+      "companions": [],
+      "keys": {
+        "EYE_Close": 1,
+        "MTH_Fun": 0.5
+      }
+    }
+  ]
+}

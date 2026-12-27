@@ -1,0 +1,301 @@
+{
+  "items": [
+    {
+      "id": "window-side",
+      "nameZh": "窗边单侧日光",
+      "nameEn": "Window side daylight",
+      "key": "主光从一侧窗户进来，脸一侧亮一侧柔暗",
+      "fill": "室内漫反射做弱辅光",
+      "rim": "窗框附近可有细轮廓",
+      "temp": "日光偏白，室内可略暖"
+    },
+    {
+      "id": "overcast",
+      "nameZh": "阴天柔散射",
+      "nameEn": "Overcast soft",
+      "key": "天空整片作主光，几乎没有硬影",
+      "fill": "地面和墙面把光补回来",
+      "rim": "轮廓很弱",
+      "temp": "中性偏冷"
+    },
+    {
+      "id": "noon-top",
+      "nameZh": "正午顶光",
+      "nameEn": "Noon top light",
+      "key": "光从头顶下来，眼窝和鼻下有短影",
+      "fill": "地面反光略补下巴",
+      "rim": "肩顶可有亮边",
+      "temp": "正午白光"
+    },
+    {
+      "id": "golden-side",
+      "nameZh": "黄金时刻侧光",
+      "nameEn": "Golden side",
+      "key": "低角度暖光从侧面扫过脸和地面",
+      "fill": "天空散射做暖辅光",
+      "rim": "发丝和肩线有金边",
+      "temp": "暖金"
+    },
+    {
+      "id": "blue-hour",
+      "nameZh": "蓝调时刻环境光",
+      "nameEn": "Blue hour ambient",
+      "key": "天空剩一层蓝光，地面开始亮灯",
+      "fill": "室内或街灯做局部暖辅",
+      "rim": "人物边缘被蓝光分开",
+      "temp": "冷蓝为主，局部暖"
+    },
+    {
+      "id": "moon-rim",
+      "nameZh": "月光冷轮廓",
+      "nameEn": "Moon rim",
+      "key": "冷光从侧后方勾轮廓，正面很暗",
+      "fill": "极弱环境辅光，只保留形状",
+      "rim": "冷白轮廓清楚",
+      "temp": "冷"
+    },
+    {
+      "id": "lamp-warm",
+      "nameZh": "室内暖台灯",
+      "nameEn": "Warm table lamp",
+      "key": "近处暖灯作主光，照亮桌面和半边脸",
+      "fill": "房间深处很暗，只留一点环境",
+      "rim": "灯罩外侧可有弱轮廓",
+      "temp": "暖黄"
+    },
+    {
+      "id": "corridor-top",
+      "nameZh": "走廊顶灯",
+      "nameEn": "Corridor overhead",
+      "key": "顶灯一盏盏排开，人物走进光斑",
+      "fill": "墙面反射很弱",
+      "rim": "头顶和肩有短亮边",
+      "temp": "冷白或旧暖白"
+    },
+    {
+      "id": "stage-spot",
+      "nameZh": "舞台追光",
+      "nameEn": "Stage spot",
+      "key": "一束硬光圈住主体，周围迅速暗下去",
+      "fill": "几乎没有辅光",
+      "rim": "光束边缘清楚",
+      "temp": "可暖可冷，全片统一"
+    },
+    {
+      "id": "candle-near",
+      "nameZh": "烛光近景",
+      "nameEn": "Candle close",
+      "key": "近处小暖光源照亮脸和手",
+      "fill": "四周沉入暖暗",
+      "rim": "火苗方向有跳动亮边",
+      "temp": "暖橙"
+    },
+    {
+      "id": "neon-mix",
+      "nameZh": "霓虹混合",
+      "nameEn": "Neon mix",
+      "key": "一侧彩光打脸，另一侧保留夜色",
+      "fill": "对侧用弱冷光或弱暖光分开",
+      "rim": "彩光勾出发丝",
+      "temp": "冷暖对撞，全片固定哪一侧是暖"
+    },
+    {
+      "id": "screen-cool",
+      "nameZh": "屏幕冷光",
+      "nameEn": "Screen cool",
+      "key": "屏幕冷光从正面或下方照亮脸",
+      "fill": "房间其余部分更暗",
+      "rim": "肩后可有环境轮廓",
+      "temp": "冷青"
+    },
+    {
+      "id": "car-pass",
+      "nameZh": "车内过路灯",
+      "nameEn": "Passing car lights",
+      "key": "车窗外路灯扫过脸，明暗交替",
+      "fill": "仪表弱光补一点",
+      "rim": "窗框切出轮廓",
+      "temp": "路灯暖，夜色冷"
+    },
+    {
+      "id": "rain-reflect",
+      "nameZh": "雨夜反光",
+      "nameEn": "Rain reflection",
+      "key": "湿地面把灯光反射回人物下半和脸",
+      "fill": "雨雾散射让暗部不死黑",
+      "rim": "雨丝和肩线有亮边",
+      "temp": "冷夜加局部暖灯"
+    },
+    {
+      "id": "snow-bounce",
+      "nameZh": "雪地高反射",
+      "nameEn": "Snow bounce",
+      "key": "雪地向上反光，脸和下巴都被托亮",
+      "fill": "雪地本身就是大辅光",
+      "rim": "冷空气里轮廓发白",
+      "temp": "冷白"
+    },
+    {
+      "id": "back-silhouette",
+      "nameZh": "逆光剪影",
+      "nameEn": "Backlit silhouette",
+      "key": "强光在人物身后，正面只留形状",
+      "fill": "若要看清表情则加弱正面补，否则保持剪影",
+      "rim": "全身轮廓发亮",
+      "temp": "按场景，全片统一"
+    },
+    {
+      "id": "rim-separate",
+      "nameZh": "轮廓光分离",
+      "nameEn": "Rim separate",
+      "key": "正面主光正常，侧后轮廓光把人从背景拉开",
+      "fill": "弱辅光保留暗面细节",
+      "rim": "肩和发一圈清楚亮边",
+      "temp": "主光与轮廓光色温可略不同"
+    },
+    {
+      "id": "butterfly",
+      "nameZh": "正面柔蝶光",
+      "nameEn": "Soft butterfly",
+      "key": "主光从正面略高处下来，鼻下有小蝶影",
+      "fill": "正面下方弱辅光",
+      "rim": "可选很弱轮廓",
+      "temp": "中性或微暖"
+    },
+    {
+      "id": "split-face",
+      "nameZh": "分割光人像",
+      "nameEn": "Split face",
+      "key": "半边脸亮，半边脸沉进暗部",
+      "fill": "暗面几乎不补",
+      "rim": "暗面边缘可留一线轮廓",
+      "temp": "中性"
+    },
+    {
+      "id": "triangle-cheek",
+      "nameZh": "颊三角光",
+      "nameEn": "Cheek triangle",
+      "key": "侧光在暗面脸颊留下一块三角亮斑",
+      "fill": "弱辅光不抹掉三角",
+      "rim": "发际可有轮廓",
+      "temp": "中性偏暖"
+    },
+    {
+      "id": "under-unease",
+      "nameZh": "底光不安",
+      "nameEn": "Under light unease",
+      "key": "光从下方上来，改变五官阴影方向",
+      "fill": "正面极弱，避免完全看不清",
+      "rim": "头顶反而更暗",
+      "temp": "可冷可暖，一场戏只用一种"
+    },
+    {
+      "id": "ring-soft",
+      "nameZh": "环形柔光",
+      "nameEn": "Ring soft",
+      "key": "正面环形柔光，眼神里有一圈亮",
+      "fill": "环形本身较均匀",
+      "rim": "轮廓弱",
+      "temp": "中性"
+    },
+    {
+      "id": "two-key",
+      "nameZh": "双主光对话",
+      "nameEn": "Two keys dialogue",
+      "key": "两人各有一侧主光，对视时互不抢脸",
+      "fill": "中间桌面有共同弱辅",
+      "rim": "各自外侧轮廓",
+      "temp": "同一场保持同一对色温"
+    },
+    {
+      "id": "three-point",
+      "nameZh": "三点均衡",
+      "nameEn": "Three point",
+      "key": "主光一侧，辅光另一侧，轮廓光在后",
+      "fill": "辅光只降对比，不抢主光",
+      "rim": "轮廓把人从背景分开",
+      "temp": "三点色温接近"
+    },
+    {
+      "id": "high-key",
+      "nameZh": "高调明亮",
+      "nameEn": "High key",
+      "key": "整体亮，阴影浅，背景也亮",
+      "fill": "大面积辅光抬起暗部",
+      "rim": "轮廓很淡",
+      "temp": "干净白或微暖"
+    },
+    {
+      "id": "low-key",
+      "nameZh": "低调阴影",
+      "nameEn": "Low key",
+      "key": "大部分画面沉在暗部，只照亮该看的地方",
+      "fill": "辅光很弱",
+      "rim": "用轮廓交代形状",
+      "temp": "冷或暖，一场戏不换"
+    },
+    {
+      "id": "fog-scatter",
+      "nameZh": "雾中散射",
+      "nameEn": "Fog scatter",
+      "key": "光在雾里散开，远近层次变软",
+      "fill": "雾本身抬起暗部",
+      "rim": "光束在雾里可见",
+      "temp": "冷灰或晨雾暖"
+    },
+    {
+      "id": "forest-dapple",
+      "nameZh": "林间斑驳",
+      "nameEn": "Forest dapple",
+      "key": "叶隙光斑落在脸和地面，明暗碎开",
+      "fill": "林下绿反射做辅光",
+      "rim": "发丝可被光斑点亮",
+      "temp": "日光，树荫偏绿"
+    },
+    {
+      "id": "kitchen-work",
+      "nameZh": "厨房工作光",
+      "nameEn": "Kitchen work",
+      "key": "台面上方工作灯照亮手和器物",
+      "fill": "窗光或室内灯补背景",
+      "rim": "蒸汽边缘可亮",
+      "temp": "工作灯偏白，室内可暖"
+    },
+    {
+      "id": "office-even",
+      "nameZh": "办公室均匀光",
+      "nameEn": "Office even",
+      "key": "顶棚均匀光，桌面和脸都清楚",
+      "fill": "几乎处处有光",
+      "rim": "轮廓弱",
+      "temp": "冷白"
+    },
+    {
+      "id": "dusk-mix",
+      "nameZh": "黄昏窗光转室内灯",
+      "nameEn": "Dusk window to lamp",
+      "key": "窗外渐暗，室内灯接手作主光",
+      "fill": "窗光变弱，灯变主",
+      "rim": "窗边仍留一层冷边",
+      "temp": "窗外冷，室内暖"
+    },
+    {
+      "id": "fire-flicker",
+      "nameZh": "篝火暖跳",
+      "nameEn": "Fire flicker",
+      "key": "暖火光从下侧跳动，照亮围坐的脸",
+      "fill": "夜色作暗背景",
+      "rim": "火光勾轮廓",
+      "temp": "暖橙跳动，曝光保持稳定"
+    },
+    {
+      "id": "social-front",
+      "nameZh": "近距正面补光",
+      "nameEn": "Close front fill",
+      "key": "近距正面柔光把脸一次照清楚",
+      "fill": "正面补光本身就是主光",
+      "rim": "可留很弱发丝边",
+      "temp": "中性微暖，适合竖屏近人"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "face": "Face",
+  "also": [
+    "Hair_Bace"
+  ],
+  "landmarks": {
+    "eye": [
+      0.036,
+      -0.077,
+      1.156
+    ],
+    "mouth": [
+      0,
+      -0.094,
+      1.105
+    ],
+    "nose": [
+      0,
+      -0.101,
+      1.128
+    ]
+  },
+  "eye_width": 1.045,
+  "eye_height": 1.06,
+  "eye_distance": 0.97,
+  "eye_tilt": 0.035,
+  "jaw_width": 0.96,
+  "mouth_level": 0.006
+}

@@ -1,0 +1,208 @@
+{
+  "models": [
+    {
+      "version": "sick-head",
+      "role": "head",
+      "object": "Face",
+      "bindings": {
+        "blink": [
+          "vrc_blink"
+        ],
+        "vowels": [
+          "vrc_aa",
+          "vrc_ih",
+          "vrc_ou",
+          "vrc_E",
+          "vrc_oh"
+        ],
+        "jaw": [
+          "jawOpen"
+        ],
+        "wink": [
+          "eyeBlinkLeft",
+          "eyeBlinkRight"
+        ],
+        "smile": [
+          "mouthSmileLeft",
+          "mouthSmileRight"
+        ]
+      },
+      "notes": "保留 Hair_Bace 后脑。优先配同版身体。眨眼和口型有源网格拉伸提示。",
+      "pair": "sick",
+      "source": "sick/Sick.fbx",
+      "profile": {
+        "credit": "MITUBASINA · Sick v1.1 / Siroino Works",
+        "url": "https://booth.pm/ja/items/8664885",
+        "only": [
+          "Body",
+          "Hair_Bace"
+        ],
+        "rename": {
+          "Body": "Face"
+        },
+        "images": {
+          "Body_Base_color.png": "Body_Color.png"
+        },
+        "colors": {
+          "Face": "Face_Color.png",
+          "Translucent": "Face_Color.png",
+          "Hair": "Hair_Color.png"
+        },
+        "license": "CC0-1.0",
+        "sha256": "320ed1613cef3ff2aba3445ece04839eb4ff9d210a00071d13f809d795a2c074"
+      }
+    },
+    {
+      "version": "victoria-head",
+      "role": "head",
+      "object": "Face",
+      "bindings": {
+        "blink": [
+          "EYE_Close"
+        ],
+        "vowels": [
+          "MTH_A",
+          "MTH_I",
+          "MTH_U",
+          "MTH_E",
+          "MTH_O"
+        ],
+        "wink": [
+          "EYE_Close_L",
+          "EYE_Close_R"
+        ],
+        "smile": [
+          "MTH_Fun"
+        ]
+      },
+      "notes": "VRoid β 轻量表情，发型单独保留。",
+      "pair": null,
+      "source": "Victoria_Rubin.vrm",
+      "profile": {
+        "credit": "pixiv VRoid β · Victoria_Rubin",
+        "url": "https://github.com/madjin/vrm-samples/blob/master/vroid/beta/Victoria_Rubin.vrm",
+        "only": [
+          "Face",
+          "Hair001"
+        ],
+        "rename": {},
+        "colors": {},
+        "license": "CC0-1.0",
+        "sha256": "b1372131bdbf233f46320146d565f342a7e4f6f4b8f2aefb301f1a283ec07e1e",
+        "normalize_weights": true
+      }
+    },
+    {
+      "version": "iris-head",
+      "role": "head",
+      "object": "Face",
+      "bindings": {
+        "blink": [
+          "blink"
+        ],
+        "jaw": [
+          "jawOpen"
+        ]
+      },
+      "notes": "无骨架，左右眼需联动。修改部分按 Apache-2.0 保留许可。",
+      "pair": null,
+      "source": "iris.glb",
+      "profile": {
+        "credit": "pixiv · Victoria Rubin / Imprint",
+        "url": "https://github.com/alexandruleca/istaryo/blob/main/imprint/ui/public/models/imprint-iris.glb",
+        "only": [
+          "Echo_Face",
+          "Echo_Eye*",
+          "Echo_Hair"
+        ],
+        "rename": {
+          "Echo_Face": "Face"
+        },
+        "colors": {},
+        "license": "CC0-1.0 + Apache-2.0 modifications",
+        "sha256": "bfc36d9928894b6252470eab37563ab24c1e482694675a2a58a0768db52cd93d",
+        "flat_textures": true
+      }
+    },
+    {
+      "version": "siroino",
+      "role": "body",
+      "object": "SiroinoSotai_PC",
+      "bindings": {
+        "outfit": [
+          "Shoulder_OFF",
+          "Hand_OFF"
+        ],
+        "proportion": [
+          "All_M",
+          "All_L",
+          "Spine_Slim"
+        ]
+      },
+      "notes": "PC 版，60 骨，未带 VRC 扭转约束。",
+      "pair": null,
+      "source": "siroino/SiroinoSotai.blend",
+      "profile": {
+        "credit": "Siroino Works · SiroinoSotai 1.0",
+        "url": "https://booth.pm/ja/items/8268676",
+        "only": [
+          "SiroinoSotai_PC"
+        ],
+        "rename": {},
+        "colors": {},
+        "license": "CC0-1.0",
+        "sha256": "d5bc3c6031d0f095c6ae509b19a71c3e2b33f3f9f1f43fbc4dc5b1132d7dd677"
+      }
+    },
+    {
+      "version": "sick",
+      "role": "assembly",
+      "object": "SiroinoSotai_PC",
+      "bindings": {
+        "outfit": [
+          "Shoulder_OFF",
+          "Hand_OFF"
+        ],
+        "proportion": [
+          "All_M",
+          "All_L",
+          "Spine_Slim"
+        ]
+      },
+      "notes": "配套服装、头发和身体。顶点序与标准 PC 版相同。",
+      "pair": null,
+      "source": "sick/Sick.fbx",
+      "profile": {
+        "credit": "MITUBASINA · Sick v1.1 / Siroino Works",
+        "url": "https://booth.pm/ja/items/8664885",
+        "only": [
+          "Body",
+          "SiroinoSotai_PC",
+          "Hair*",
+          "Cloth",
+          "Socks",
+          "Skirt"
+        ],
+        "rename": {
+          "Body": "Face"
+        },
+        "colors": {
+          "Face": "Face_Color.png",
+          "Translucent": "Face_Color.png",
+          "Body": "Body_Color.png",
+          "Hair": "Hair_Color.png",
+          "Cloth": "Cloth_Base_color.png",
+          "Socks": "Socks_Base_color.png"
+        },
+        "license": "CC0-1.0",
+        "sha256": "320ed1613cef3ff2aba3445ece04839eb4ff9d210a00071d13f809d795a2c074",
+        "outfit": {
+          "file": "Cloth.fbx",
+          "body": "SiroinoSotai_PC",
+          "sha256": "1f52fd73fc994c29ad33bc41f0a7333b480ceb16fcdf313d4a98649e0ee75c79"
+        },
+        "normalize_weights": true
+      }
+    }
+  ]
+}

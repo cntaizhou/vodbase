@@ -1,0 +1,11 @@
+{
+  "body": "SiroinoSotai_PC",
+  "keys": {
+    "All_M": 0.35
+  },
+  "follow_keys": [
+    "Cloth",
+    "Skirt",
+    "Socks"
+  ]
+}

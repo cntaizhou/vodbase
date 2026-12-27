@@ -1,0 +1,850 @@
+{
+  "about": "只读验收快照：记录第一期验收时的作品视图，界面操作不会改动这里。重新生成：python -m pipeline.constraint_check --snapshot-fixtures",
+  "generated_at": "2026-12-25 22:23:18",
+  "projects": {
+    "8d569dc3a8": {
+      "status": "起草",
+      "payload": {
+        "vision_review": {
+          "stage": "preview",
+          "skipped": false,
+          "note": "看图校对已留下记录。",
+          "model": "deepseek-flash",
+          "shots": [
+            {
+              "shot_id": "1",
+              "stage": "preview",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 35.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：画面几乎只是简单图形，看不出分镜要求的茶杯",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "静帧：画面中央只有一个棕色圆环加浅色内圆的扁平图形，没有杯身、杯口厚度、杯柄或投影，无法辨认为茶杯，与剧本要求的“中间一只深色茶杯”不符；按视觉设定，茶杯不能只是圆环或色块。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "自动修正没有完成：这次试跑只校对现有静帧，不重出图",
+                      "fix": "none",
+                      "source": "静帧"
+                    }
+                  ],
+                  "still_issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：画面几乎只是简单图形，看不出分镜要求的茶杯",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "静帧：画面中央只有一个棕色圆环加浅色内圆的扁平图形，没有杯身、杯口厚度、杯柄或投影，无法辨认为茶杯，与剧本要求的“中间一只深色茶杯”不符；按视觉设定，茶杯不能只是圆环或色块。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [],
+                  "fixes_done": 0,
+                  "model": "deepseek-flash"
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "自动修正还没有做成，仍有问题，已保留较好的一版。 剩下的问题：静帧：画面几乎只是简单图形，看不出分镜要求的茶杯；静帧：画面中央只有一个棕色圆环加浅色内圆的扁平图形，没有杯身、杯口厚度、杯柄或投影，无法辨认为茶杯，与剧本要求的“中间一只深色茶杯”不符；按视觉设定，茶杯不能只是圆环或色块。；自动修正没有完成：这次试跑只校对现有静帧，不重出图",
+              "model": "deepseek-flash",
+              "fixes_done": 0,
+              "remaining": [
+                {
+                  "kind": "content",
+                  "detail": "静帧：画面几乎只是简单图形，看不出分镜要求的茶杯",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "content",
+                  "detail": "静帧：画面中央只有一个棕色圆环加浅色内圆的扁平图形，没有杯身、杯口厚度、杯柄或投影，无法辨认为茶杯，与剧本要求的“中间一只深色茶杯”不符；按视觉设定，茶杯不能只是圆环或色块。",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "content",
+                  "detail": "自动修正没有完成：这次试跑只校对现有静帧，不重出图",
+                  "fix": "none",
+                  "source": "静帧"
+                }
+              ]
+            },
+            {
+              "shot_id": "2",
+              "stage": "preview",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 40.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：画面几乎只是简单图形，看不出分镜要求的茶杯",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "静帧：左格只有一个棕色实心圆形色块，看不出茶杯的杯身、杯口或把手，未达到“要茶杯时必须能看出茶杯”的要求；右格绿色三角形勉强可读作小山，但左格内容不成立。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "自动修正没有完成：这次试跑只校对现有静帧，不重出图",
+                      "fix": "none",
+                      "source": "静帧"
+                    }
+                  ],
+                  "still_issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：画面几乎只是简单图形，看不出分镜要求的茶杯",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "静帧：左格只有一个棕色实心圆形色块，看不出茶杯的杯身、杯口或把手，未达到“要茶杯时必须能看出茶杯”的要求；右格绿色三角形勉强可读作小山，但左格内容不成立。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [],
+                  "fixes_done": 0,
+                  "model": "deepseek-flash"
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "自动修正还没有做成，仍有问题，已保留较好的一版。 剩下的问题：静帧：画面几乎只是简单图形，看不出分镜要求的茶杯；静帧：左格只有一个棕色实心圆形色块，看不出茶杯的杯身、杯口或把手，未达到“要茶杯时必须能看出茶杯”的要求；右格绿色三角形勉强可读作小山，但左格内容不成立。；自动修正没有完成：这次试跑只校对现有静帧，不重出图 相邻镜头前后可能不一致。",
+              "model": "deepseek-flash",
+              "fixes_done": 0,
+              "remaining": [
+                {
+                  "kind": "content",
+                  "detail": "静帧：画面几乎只是简单图形，看不出分镜要求的茶杯",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "content",
+                  "detail": "静帧：左格只有一个棕色实心圆形色块，看不出茶杯的杯身、杯口或把手，未达到“要茶杯时必须能看出茶杯”的要求；右格绿色三角形勉强可读作小山，但左格内容不成立。",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "content",
+                  "detail": "自动修正没有完成：这次试跑只校对现有静帧，不重出图",
+                  "fix": "none",
+                  "source": "静帧"
+                }
+              ]
+            }
+          ],
+          "ok": false
+        }
+      }
+    },
+    "c9d1a70bbb": {
+      "status": "待确认剧本",
+      "payload": {
+        "script": "确认稿\n\n整页横式，左右两格等宽并排，每格为正方形，中间隔一条细白缝；整页宽高比约2:1。\n\n左幅：浅米白素面纸底铺满。左下偏中位置有一只深墨绿色茶杯，杯口朝上，杯口呈椭圆可见；杯柄在杯身右侧，杯身素面无字、无图案、无商标。杯底与纸面之间有一小块极淡的灰绿色平涂投影。茶杯的杯口、杯身、杯柄轮廓清晰。除茶杯及其浅投影外，纸面保持素面，无字迹、无印章、无装饰线。\n\n右幅：浅米白素面纸底铺满。中下部有一座低矮单峰小山，山体灰绿色平涂，轮廓清晰，单峰圆缓，山脚左右展开并与纸面平接；山体无字、无标牌、无刻痕。除小山外，纸面保持素面，无字迹、无印章、无装饰线。\n\n整体：两格底色一致；全页画面内不出现任何可读文字、数字、字母、标点、署名、水印、对话框、说明框。\n\n后期叠字说明：无。",
+        "script_confirmed": false
+      }
+    },
+    "a9f2b69abf": {
+      "status": "待确认成片",
+      "payload": {
+        "vision_review": {
+          "stage": "generate",
+          "skipped": false,
+          "note": "看图校对已留下记录。",
+          "model": "Doubao-Seed-Evolving",
+          "shots": [
+            {
+              "shot_id": "1",
+              "stage": "generate",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 84.0,
+                  "issues": [
+                    {
+                      "kind": "garbled",
+                      "detail": "未包装静帧中，纸面中右部、热气末端可见一小段黑色弯曲笔迹，疑似模型自行生成的无法辨认痕迹，导致纸面未保持完全素净。",
+                      "fix": "remake"
+                    }
+                  ],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": 1,
+                  "ok": true,
+                  "score": 96.0,
+                  "issues": [],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": "current-local",
+                  "ok": false,
+                  "issues": [
+                    {
+                      "kind": "text",
+                      "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "still_issues": [
+                    {
+                      "kind": "text",
+                      "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [],
+                  "model": "",
+                  "note": "用当前纸面检查重写已有静帧记录，没有重出图，也没有从成片再抽帧。"
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "按当前本机检查仍有问题。剩下的问题：静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+              "model": "Doubao-Seed-Evolving",
+              "remaining": [
+                {
+                  "kind": "text",
+                  "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                  "fix": "remake",
+                  "source": "静帧"
+                }
+              ]
+            },
+            {
+              "shot_id": "2",
+              "stage": "generate",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 76.0,
+                  "issues": [
+                    {
+                      "kind": "text",
+                      "detail": "静帧中左侧及中间纸面上可见多排疑似细小字迹或印刷痕迹，纸张不够素净，不符合“素净无字的纸面”要求。",
+                      "fix": "remake"
+                    }
+                  ],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": 1,
+                  "ok": false,
+                  "score": 75.0,
+                  "issues": [
+                    {
+                      "kind": "text",
+                      "detail": "未包装静帧中的多张纸面并非素净无字，左侧及中间纸张可见浅淡细密的疑似字迹或乱码纹理，违反“纸面素净无字”的要求。茶杯、木桌、自然光及整体构图基本符合设定。",
+                      "fix": "remake"
+                    }
+                  ],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": 2,
+                  "ok": true,
+                  "score": 70.0,
+                  "issues": [],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": "current-local",
+                  "ok": false,
+                  "issues": [
+                    {
+                      "kind": "text",
+                      "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "still_issues": [
+                    {
+                      "kind": "text",
+                      "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [],
+                  "model": "",
+                  "note": "用当前纸面检查重写已有静帧记录，没有重出图，也没有从成片再抽帧。"
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "按当前本机检查仍有问题。剩下的问题：静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+              "model": "Doubao-Seed-Evolving",
+              "remaining": [
+                {
+                  "kind": "text",
+                  "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                  "fix": "remake",
+                  "source": "静帧"
+                }
+              ]
+            },
+            {
+              "shot_id": "3",
+              "stage": "generate",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 72.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "热茶、蒸汽和窗边斜光均正常，无人物、乱码或黑帧；但杯下浅色衬面更像布质桌旗，缺少清晰完整、位于杯旁且可用于文字定格的素净纸面。左侧大型虚化陶瓷器以及托盘、小碟也超出“一杯茶、一张桌、一纸面”的极简画面限定。",
+                      "fix": "remake"
+                    }
+                  ],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": 1,
+                  "ok": false,
+                  "score": 72.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "未包装静帧中茶杯与茶托直接放在木桌上，未见剧本要求必须出现的素净无字纸面，缺少热气写字及最终文字定格的载体。",
+                      "fix": "remake"
+                    }
+                  ],
+                  "model": "Doubao-Seed-Evolving"
+                },
+                {
+                  "round": 2,
+                  "ok": false,
+                  "score": 55.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：未见必须出现的素净无字纸面",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    }
+                  ],
+                  "model": "Doubao-Seed-Evolving",
+                  "still_issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：未见必须出现的素净无字纸面",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [
+                    {
+                      "kind": "content",
+                      "detail": "包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    }
+                  ]
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "同一镜头已经自动修正和复核 2 轮，仍有问题，已保留较好的一版。 剩下的问题：静帧：未见必须出现的素净无字纸面；包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+              "model": "Doubao-Seed-Evolving",
+              "remaining": [
+                {
+                  "kind": "content",
+                  "detail": "静帧：未见必须出现的素净无字纸面",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "content",
+                  "detail": "包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+                  "fix": "remake",
+                  "source": "包装画面"
+                }
+              ]
+            }
+          ],
+          "ok": false
+        },
+        "film_confirmed": false
+      },
+      "formal_review": {
+        "stage": "generate",
+        "skipped": false,
+        "note": "看图校对已留下记录。",
+        "model": "Doubao-Seed-Evolving",
+        "shots": [
+          {
+            "shot_id": "1",
+            "stage": "generate",
+            "rounds": [
+              {
+                "round": 0,
+                "ok": false,
+                "score": 84.0,
+                "issues": [
+                  {
+                    "kind": "garbled",
+                    "detail": "未包装静帧中，纸面中右部、热气末端可见一小段黑色弯曲笔迹，疑似模型自行生成的无法辨认痕迹，导致纸面未保持完全素净。",
+                    "fix": "remake"
+                  }
+                ],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": 1,
+                "ok": true,
+                "score": 96.0,
+                "issues": [],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": "current-local",
+                "ok": false,
+                "issues": [
+                  {
+                    "kind": "text",
+                    "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                    "fix": "remake",
+                    "source": "静帧"
+                  }
+                ],
+                "still_issues": [
+                  {
+                    "kind": "text",
+                    "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                    "fix": "remake",
+                    "source": "静帧"
+                  }
+                ],
+                "pack_issues": [],
+                "model": "",
+                "note": "用当前纸面检查重写已有静帧记录，没有重出图，也没有从成片再抽帧。"
+              }
+            ],
+            "ok": false,
+            "skipped": false,
+            "note": "按当前本机检查仍有问题。剩下的问题：静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+            "model": "Doubao-Seed-Evolving",
+            "remaining": [
+              {
+                "kind": "text",
+                "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                "fix": "remake",
+                "source": "静帧"
+              }
+            ]
+          },
+          {
+            "shot_id": "2",
+            "stage": "generate",
+            "rounds": [
+              {
+                "round": 0,
+                "ok": false,
+                "score": 76.0,
+                "issues": [
+                  {
+                    "kind": "text",
+                    "detail": "静帧中左侧及中间纸面上可见多排疑似细小字迹或印刷痕迹，纸张不够素净，不符合“素净无字的纸面”要求。",
+                    "fix": "remake"
+                  }
+                ],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": 1,
+                "ok": false,
+                "score": 75.0,
+                "issues": [
+                  {
+                    "kind": "text",
+                    "detail": "未包装静帧中的多张纸面并非素净无字，左侧及中间纸张可见浅淡细密的疑似字迹或乱码纹理，违反“纸面素净无字”的要求。茶杯、木桌、自然光及整体构图基本符合设定。",
+                    "fix": "remake"
+                  }
+                ],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": 2,
+                "ok": true,
+                "score": 70.0,
+                "issues": [],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": "current-local",
+                "ok": false,
+                "issues": [
+                  {
+                    "kind": "text",
+                    "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                    "fix": "remake",
+                    "source": "静帧"
+                  }
+                ],
+                "still_issues": [
+                  {
+                    "kind": "text",
+                    "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                    "fix": "remake",
+                    "source": "静帧"
+                  }
+                ],
+                "pack_issues": [],
+                "model": "",
+                "note": "用当前纸面检查重写已有静帧记录，没有重出图，也没有从成片再抽帧。"
+              }
+            ],
+            "ok": false,
+            "skipped": false,
+            "note": "按当前本机检查仍有问题。剩下的问题：静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+            "model": "Doubao-Seed-Evolving",
+            "remaining": [
+              {
+                "kind": "text",
+                "detail": "静帧：纸面有字迹或浅淡痕迹，没有保持素面",
+                "fix": "remake",
+                "source": "静帧"
+              }
+            ]
+          },
+          {
+            "shot_id": "3",
+            "stage": "generate",
+            "rounds": [
+              {
+                "round": 0,
+                "ok": false,
+                "score": 72.0,
+                "issues": [
+                  {
+                    "kind": "content",
+                    "detail": "热茶、蒸汽和窗边斜光均正常，无人物、乱码或黑帧；但杯下浅色衬面更像布质桌旗，缺少清晰完整、位于杯旁且可用于文字定格的素净纸面。左侧大型虚化陶瓷器以及托盘、小碟也超出“一杯茶、一张桌、一纸面”的极简画面限定。",
+                    "fix": "remake"
+                  }
+                ],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": 1,
+                "ok": false,
+                "score": 72.0,
+                "issues": [
+                  {
+                    "kind": "content",
+                    "detail": "未包装静帧中茶杯与茶托直接放在木桌上，未见剧本要求必须出现的素净无字纸面，缺少热气写字及最终文字定格的载体。",
+                    "fix": "remake"
+                  }
+                ],
+                "model": "Doubao-Seed-Evolving"
+              },
+              {
+                "round": 2,
+                "ok": false,
+                "score": 55.0,
+                "issues": [
+                  {
+                    "kind": "content",
+                    "detail": "静帧：未见必须出现的素净无字纸面",
+                    "fix": "remake",
+                    "source": "静帧"
+                  },
+                  {
+                    "kind": "content",
+                    "detail": "包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+                    "fix": "remake",
+                    "source": "包装画面"
+                  }
+                ],
+                "model": "Doubao-Seed-Evolving",
+                "still_issues": [
+                  {
+                    "kind": "content",
+                    "detail": "静帧：未见必须出现的素净无字纸面",
+                    "fix": "remake",
+                    "source": "静帧"
+                  }
+                ],
+                "pack_issues": [
+                  {
+                    "kind": "content",
+                    "detail": "包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+                    "fix": "remake",
+                    "source": "包装画面"
+                  }
+                ]
+              }
+            ],
+            "ok": false,
+            "skipped": false,
+            "note": "同一镜头已经自动修正和复核 2 轮，仍有问题，已保留较好的一版。 剩下的问题：静帧：未见必须出现的素净无字纸面；包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+            "model": "Doubao-Seed-Evolving",
+            "remaining": [
+              {
+                "kind": "content",
+                "detail": "静帧：未见必须出现的素净无字纸面",
+                "fix": "remake",
+                "source": "静帧"
+              },
+              {
+                "kind": "content",
+                "detail": "包装画面：前景还多出一把茶壶，超出“一杯热茶、窗边木桌、纸面素面”的限定。",
+                "fix": "remake",
+                "source": "包装画面"
+              }
+            ]
+          }
+        ],
+        "ok": false
+      }
+    },
+    "e929c30ed2": {
+      "status": "待确认预览",
+      "payload": {
+        "vision_review": {
+          "stage": "preview",
+          "skipped": false,
+          "note": "看图校对已留下记录。",
+          "model": "deepseek-flash",
+          "shots": [
+            {
+              "shot_id": "1",
+              "stage": "preview",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 55.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：右格是一座小山的区域为空白，只看到浅米白纸底，没有出现必须出现的小山；左格深色茶杯位置、朝向、大小及淡短投影符合，中央窄分隔和素面纸底正常，画面无文字乱码或黑帧。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "text",
+                      "detail": "包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。",
+                      "fix": "overlay",
+                      "source": "包装画面"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "包装画面：右格为空白，没有小山：山体应位于右格居中偏下、约占右格三分之一，低矮、山顶不尖、山脚融入纸底，并与杯底大致同高。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "包装画面：纸底不是均匀的浅米白色，整体偏灰，并有从左暗到右亮的明显明暗渐变；确认稿要求整页铺浅米白纸底。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    }
+                  ],
+                  "still_issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：右格是一座小山的区域为空白，只看到浅米白纸底，没有出现必须出现的小山；左格深色茶杯位置、朝向、大小及淡短投影符合，中央窄分隔和素面纸底正常，画面无文字乱码或黑帧。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [
+                    {
+                      "kind": "text",
+                      "detail": "包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。",
+                      "fix": "overlay",
+                      "source": "包装画面"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "包装画面：右格为空白，没有小山：山体应位于右格居中偏下、约占右格三分之一，低矮、山顶不尖、山脚融入纸底，并与杯底大致同高。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    },
+                    {
+                      "kind": "content",
+                      "detail": "包装画面：纸底不是均匀的浅米白色，整体偏灰，并有从左暗到右亮的明显明暗渐变；确认稿要求整页铺浅米白纸底。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    }
+                  ],
+                  "fixes_done": 0,
+                  "model": "deepseek-flash"
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "按现有画面重写校对，没有重出图。仍有问题，已保留较好的一版。 剩下的问题：静帧：右格是一座小山的区域为空白，只看到浅米白纸底，没有出现必须出现的小山；左格深色茶杯位置、朝向、大小及淡短投影符合，中央窄分隔和素面纸底正常，画面无文字乱码或黑帧。；包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。；包装画面：右格为空白，没有小山：山体应位于右格居中偏下、约占右格三分之一，低矮、山顶不尖、山脚融入纸底，并与杯底大致同高。；包装画面：纸底不是均匀的浅米白色，整体偏灰，并有从左暗到右亮的明显明暗渐变；确认稿要求整页铺浅米白纸底。",
+              "model": "deepseek-flash",
+              "fixes_done": 0,
+              "remaining": [
+                {
+                  "kind": "content",
+                  "detail": "静帧：右格是一座小山的区域为空白，只看到浅米白纸底，没有出现必须出现的小山；左格深色茶杯位置、朝向、大小及淡短投影符合，中央窄分隔和素面纸底正常，画面无文字乱码或黑帧。",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "text",
+                  "detail": "包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。",
+                  "fix": "overlay",
+                  "source": "包装画面"
+                },
+                {
+                  "kind": "content",
+                  "detail": "包装画面：右格为空白，没有小山：山体应位于右格居中偏下、约占右格三分之一，低矮、山顶不尖、山脚融入纸底，并与杯底大致同高。",
+                  "fix": "remake",
+                  "source": "包装画面"
+                },
+                {
+                  "kind": "content",
+                  "detail": "包装画面：纸底不是均匀的浅米白色，整体偏灰，并有从左暗到右亮的明显明暗渐变；确认稿要求整页铺浅米白纸底。",
+                  "fix": "remake",
+                  "source": "包装画面"
+                }
+              ]
+            },
+            {
+              "shot_id": "2",
+              "stage": "preview",
+              "rounds": [
+                {
+                  "round": 0,
+                  "ok": false,
+                  "score": 52.0,
+                  "issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：左格茶杯为浅米白/灰白色，杯身是亮色陶杯，与确认稿要求的“深色茶杯”不符，主体颜色设定错误。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "composition",
+                      "detail": "静帧：左格茶杯在格内偏小，杯身宽度明显不足左格宽度的三分之一，整体体量偏轻，与“杯身约占左格三分之一”“器物近而分量重”的构图要求有差距。",
+                      "fix": "crop",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "text",
+                      "detail": "包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。",
+                      "fix": "overlay",
+                      "source": "包装画面"
+                    },
+                    {
+                      "kind": "composition",
+                      "detail": "包装画面中右格山体横向明显过宽，山脚几乎延伸到右格右侧边缘，与分镜“山体约占右格三分之一”“两侧大面积空白”不符；山顶轮廓也偏尖，不够符合“山顶不尖”的低矮圆钝要求。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    }
+                  ],
+                  "still_issues": [
+                    {
+                      "kind": "content",
+                      "detail": "静帧：左格茶杯为浅米白/灰白色，杯身是亮色陶杯，与确认稿要求的“深色茶杯”不符，主体颜色设定错误。",
+                      "fix": "remake",
+                      "source": "静帧"
+                    },
+                    {
+                      "kind": "composition",
+                      "detail": "静帧：左格茶杯在格内偏小，杯身宽度明显不足左格宽度的三分之一，整体体量偏轻，与“杯身约占左格三分之一”“器物近而分量重”的构图要求有差距。",
+                      "fix": "crop",
+                      "source": "静帧"
+                    }
+                  ],
+                  "pack_issues": [
+                    {
+                      "kind": "text",
+                      "detail": "包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。",
+                      "fix": "overlay",
+                      "source": "包装画面"
+                    },
+                    {
+                      "kind": "composition",
+                      "detail": "包装画面中右格山体横向明显过宽，山脚几乎延伸到右格右侧边缘，与分镜“山体约占右格三分之一”“两侧大面积空白”不符；山顶轮廓也偏尖，不够符合“山顶不尖”的低矮圆钝要求。",
+                      "fix": "remake",
+                      "source": "包装画面"
+                    }
+                  ],
+                  "fixes_done": 0,
+                  "model": "deepseek-flash"
+                }
+              ],
+              "ok": false,
+              "skipped": false,
+              "note": "按现有画面重写校对，没有重出图。仍有问题，已保留较好的一版。 剩下的问题：静帧：左格茶杯为浅米白/灰白色，杯身是亮色陶杯，与确认稿要求的“深色茶杯”不符，主体颜色设定错误。；静帧：左格茶杯在格内偏小，杯身宽度明显不足左格宽度的三分之一，整体体量偏轻，与“杯身约占左格三分之一”“器物近而分量重”的构图要求有差距。；包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。；包装画面中右格山体横向明显过宽，山脚几乎延伸到右格右侧边缘，与分镜“山体约占右格三分之一”“两侧大面积空白”不符；山顶轮廓也偏尖，不够符合“山顶不尖”的低矮圆钝要求。 相邻镜头前后可能不一致。",
+              "model": "deepseek-flash",
+              "fixes_done": 0,
+              "remaining": [
+                {
+                  "kind": "content",
+                  "detail": "静帧：左格茶杯为浅米白/灰白色，杯身是亮色陶杯，与确认稿要求的“深色茶杯”不符，主体颜色设定错误。",
+                  "fix": "remake",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "composition",
+                  "detail": "静帧：左格茶杯在格内偏小，杯身宽度明显不足左格宽度的三分之一，整体体量偏轻，与“杯身约占左格三分之一”“器物近而分量重”的构图要求有差距。",
+                  "fix": "crop",
+                  "source": "静帧"
+                },
+                {
+                  "kind": "text",
+                  "detail": "包装画面出了额外标题「千幕」。确认稿要求画面不要出字，不能加上这几个字。",
+                  "fix": "overlay",
+                  "source": "包装画面"
+                },
+                {
+                  "kind": "composition",
+                  "detail": "包装画面中右格山体横向明显过宽，山脚几乎延伸到右格右侧边缘，与分镜“山体约占右格三分之一”“两侧大面积空白”不符；山顶轮廓也偏尖，不够符合“山顶不尖”的低矮圆钝要求。",
+                  "fix": "remake",
+                  "source": "包装画面"
+                }
+              ]
+            }
+          ],
+          "ok": false
+        },
+        "preview_confirmed": false
+      }
+    }
+  }
+}

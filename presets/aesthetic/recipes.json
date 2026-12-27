@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "id": "plain-life",
+      "nameZh": "素净日间生活",
+      "nameEn": "Plain daylight life",
+      "visible": "日间自然色，物件少而真，纸面和墙面干净",
+      "fit": "生活、家庭、日常产品"
+    },
+    {
+      "id": "film-night",
+      "nameZh": "胶片颗粒夜色",
+      "nameEn": "Film grain night",
+      "visible": "夜色有颗粒和轻微偏色，灯是画面里的光源",
+      "fit": "都市夜、情绪近景"
+    },
+    {
+      "id": "product-clean",
+      "nameZh": "高净产品台面",
+      "nameEn": "Clean product table",
+      "visible": "台面干净，主体轮廓清楚，颜色服从产品本身",
+      "fit": "宣传广告、产品展示"
+    },
+    {
+      "id": "ink-east",
+      "nameZh": "水墨留白",
+      "nameEn": "Ink and blank space",
+      "visible": "留白多，墨色层次清楚，颜色少",
+      "fit": "古风、东方美学"
+    },
+    {
+      "id": "tape-retro",
+      "nameZh": "旧录像带",
+      "nameEn": "Old video tape",
+      "visible": "轻微偏色、软边和旧日生活痕迹，人物仍可认",
+      "fit": "怀旧、回忆"
+    },
+    {
+      "id": "cool-city",
+      "nameZh": "冷调都市",
+      "nameEn": "Cool city",
+      "visible": "玻璃、金属和夜色偏冷，人物皮肤仍正常",
+      "fit": "都市、职场、夜行"
+    },
+    {
+      "id": "social-close",
+      "nameZh": "近距竖屏人像",
+      "nameEn": "Close vertical portrait",
+      "visible": "竖构图，人物近，环境少，光一次交代完",
+      "fit": "社媒视频"
+    }
+  ]
+}
